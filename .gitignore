@@ -30,6 +30,10 @@ db.sqlite3-journal
 /static
 
 # Virtual Environment
+venv/
+env/
+.venv/
+.env/
 backend/venv/
 backend/env/
 backend/.venv/
