@@ -1,0 +1,272 @@
+from rest_framework import viewsets, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+from django.db.models import Q, Count, Sum
+from django.utils import timezone
+from datetime import datetime, timedelta
+from .models import (
+    DireccionEntrega, Repartidor, PedidoOnline, 
+    DetallePedidoOnline, SeguimientoPedido, ConfiguracionDelivery
+)
+from .serializers import (
+    DireccionEntregaSerializer, RepartidorSerializer, 
+    PedidoOnlineSerializer, PedidoOnlineCreateSerializer, PedidoOnlineListSerializer,
+    DetallePedidoOnlineSerializer, SeguimientoPedidoSerializer, 
+    ConfiguracionDeliverySerializer, PedidoEstadoUpdateSerializer,
+    RepartidorAsignacionSerializer, PedidoCalificacionSerializer
+)
+
+class DireccionEntregaViewSet(viewsets.ModelViewSet):
+    queryset = DireccionEntrega.objects.all()
+    serializer_class = DireccionEntregaSerializer
+    
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        cliente_id = self.request.query_params.get('cliente', None)
+        if cliente_id:
+            queryset = queryset.filter(cliente=cliente_id)
+        return queryset.filter(activa=True)
+
+class RepartidorViewSet(viewsets.ModelViewSet):
+    queryset = Repartidor.objects.all()
+    serializer_class = RepartidorSerializer
+    
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        activo = self.request.query_params.get('activo', None)
+        en_servicio = self.request.query_params.get('en_servicio', None)
+        zona = self.request.query_params.get('zona', None)
+        
+        if activo is not None:
+            queryset = queryset.filter(activo=activo.lower() == 'true')
+        if en_servicio is not None:
+            queryset = queryset.filter(en_servicio=en_servicio.lower() == 'true')
+        if zona:
+            queryset = queryset.filter(zona_asignada__icontains=zona)
+            
+        return queryset
+
+    @action(detail=True, methods=['post'])
+    def cambiar_estado_servicio(self, request, pk=None):
+        """Cambiar el estado en_servicio del repartidor"""
+        repartidor = self.get_object()
+        en_servicio = request.data.get('en_servicio')
+        
+        if en_servicio is not None:
+            repartidor.en_servicio = en_servicio
+            repartidor.save()
+            return Response({'status': 'Estado actualizado'})
+        
+        return Response(
+            {'error': 'Debe proporcionar en_servicio'}, 
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    @action(detail=True, methods=['post'])
+    def actualizar_ubicacion(self, request, pk=None):
+        """Actualizar ubicación del repartidor"""
+        repartidor = self.get_object()
+        latitud = request.data.get('latitud')
+        longitud = request.data.get('longitud')
+        
+        if latitud and longitud:
+            repartidor.latitud_actual = latitud
+            repartidor.longitud_actual = longitud
+            repartidor.save()
+            return Response({'status': 'Ubicación actualizada'})
+        
+        return Response(
+            {'error': 'Debe proporcionar latitud y longitud'}, 
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+class PedidoOnlineViewSet(viewsets.ModelViewSet):
+    queryset = PedidoOnline.objects.all()
+    
+    def get_serializer_class(self):
+        if self.action == 'create':
+            return PedidoOnlineCreateSerializer
+        elif self.action == 'list':
+            return PedidoOnlineListSerializer
+        return PedidoOnlineSerializer
+    
+    def get_queryset(self):
+        queryset = super().get_queryset().select_related(
+            'cliente', 'direccion_entrega', 'repartidor'
+        ).prefetch_related('items__producto', 'seguimiento')
+        
+        # Filtros
+        estado = self.request.query_params.get('estado', None)
+        cliente_id = self.request.query_params.get('cliente', None)
+        repartidor_id = self.request.query_params.get('repartidor', None)
+        fecha_desde = self.request.query_params.get('fecha_desde', None)
+        fecha_hasta = self.request.query_params.get('fecha_hasta', None)
+        
+        if estado:
+            queryset = queryset.filter(estado=estado)
+        if cliente_id:
+            queryset = queryset.filter(cliente=cliente_id)
+        if repartidor_id:
+            queryset = queryset.filter(repartidor=repartidor_id)
+        if fecha_desde:
+            queryset = queryset.filter(fecha_pedido__date__gte=fecha_desde)
+        if fecha_hasta:
+            queryset = queryset.filter(fecha_pedido__date__lte=fecha_hasta)
+            
+        return queryset
+
+    @action(detail=True, methods=['post'])
+    def cambiar_estado(self, request, pk=None):
+        """Cambiar estado del pedido"""
+        pedido = self.get_object()
+        serializer = PedidoEstadoUpdateSerializer(
+            pedido, data=request.data, context={'request': request}
+        )
+        
+        if serializer.is_valid():
+            serializer.save()
+            return Response(PedidoOnlineSerializer(pedido).data)
+        
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['post'])
+    def asignar_repartidor(self, request, pk=None):
+        """Asignar repartidor al pedido"""
+        pedido = self.get_object()
+        serializer = RepartidorAsignacionSerializer(pedido, data=request.data)
+        
+        if serializer.is_valid():
+            repartidor_anterior = pedido.repartidor
+            serializer.save()
+            
+            # Crear seguimiento
+            SeguimientoPedido.objects.create(
+                pedido=pedido,
+                estado_anterior=pedido.estado,
+                estado_nuevo=pedido.estado,
+                usuario=request.user,
+                notas=f"Repartidor asignado: {pedido.repartidor.nombre_completo if pedido.repartidor else 'Sin asignar'}"
+            )
+            
+            return Response(PedidoOnlineSerializer(pedido).data)
+        
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['post'])
+    def calificar(self, request, pk=None):
+        """Calificar pedido (solo para clientes)"""
+        pedido = self.get_object()
+        
+        if pedido.estado != 'entregado':
+            return Response(
+                {'error': 'Solo se pueden calificar pedidos entregados'}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        serializer = PedidoCalificacionSerializer(pedido, data=request.data)
+        
+        if serializer.is_valid():
+            serializer.save()
+            return Response(PedidoOnlineSerializer(pedido).data)
+        
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['post'])
+    def cancelar(self, request, pk=None):
+        """Cancelar pedido"""
+        pedido = self.get_object()
+        
+        if not pedido.puede_cancelar:
+            return Response(
+                {'error': 'Este pedido no se puede cancelar'}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        estado_anterior = pedido.estado
+        pedido.estado = 'cancelado'
+        pedido.save()
+        
+        # Crear seguimiento
+        SeguimientoPedido.objects.create(
+            pedido=pedido,
+            estado_anterior=estado_anterior,
+            estado_nuevo='cancelado',
+            usuario=request.user,
+            notas=request.data.get('motivo', 'Pedido cancelado')
+        )
+        
+        return Response(PedidoOnlineSerializer(pedido).data)
+
+    @action(detail=False, methods=['get'])
+    def estadisticas(self, request):
+        """Estadísticas de pedidos"""
+        hoy = timezone.now().date()
+        hace_7_dias = hoy - timedelta(days=7)
+        hace_30_dias = hoy - timedelta(days=30)
+        
+        stats = {
+            'total_pedidos': PedidoOnline.objects.count(),
+            'pedidos_hoy': PedidoOnline.objects.filter(fecha_pedido__date=hoy).count(),
+            'pedidos_semana': PedidoOnline.objects.filter(fecha_pedido__date__gte=hace_7_dias).count(),
+            'pedidos_mes': PedidoOnline.objects.filter(fecha_pedido__date__gte=hace_30_dias).count(),
+            'pedidos_por_estado': dict(
+                PedidoOnline.objects.values('estado').annotate(count=Count('id')).values_list('estado', 'count')
+            ),
+            'ingresos_hoy': PedidoOnline.objects.filter(
+                fecha_pedido__date=hoy, pagado=True
+            ).aggregate(total=Sum('total'))['total'] or 0,
+            'ingresos_mes': PedidoOnline.objects.filter(
+                fecha_pedido__date__gte=hace_30_dias, pagado=True
+            ).aggregate(total=Sum('total'))['total'] or 0,
+        }
+        
+        return Response(stats)
+
+    @action(detail=False, methods=['get'])
+    def pendientes_asignacion(self, request):
+        """Pedidos pendientes de asignación de repartidor"""
+        pedidos = PedidoOnline.objects.filter(
+            estado__in=['confirmado', 'preparando', 'listo'],
+            repartidor__isnull=True
+        )
+        serializer = PedidoOnlineListSerializer(pedidos, many=True)
+        return Response(serializer.data)
+
+class DetallePedidoOnlineViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = DetallePedidoOnline.objects.all()
+    serializer_class = DetallePedidoOnlineSerializer
+    
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        pedido_id = self.request.query_params.get('pedido', None)
+        if pedido_id:
+            queryset = queryset.filter(pedido=pedido_id)
+        return queryset
+
+class SeguimientoPedidoViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = SeguimientoPedido.objects.all()
+    serializer_class = SeguimientoPedidoSerializer
+    
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        pedido_id = self.request.query_params.get('pedido', None)
+        if pedido_id:
+            queryset = queryset.filter(pedido=pedido_id)
+        return queryset
+
+class ConfiguracionDeliveryViewSet(viewsets.ModelViewSet):
+    queryset = ConfiguracionDelivery.objects.all()
+    serializer_class = ConfiguracionDeliverySerializer
+    
+    @action(detail=False, methods=['get'])
+    def activa(self, request):
+        """Obtener la configuración activa"""
+        config = ConfiguracionDelivery.objects.filter(activo=True).first()
+        if config:
+            serializer = ConfiguracionDeliverySerializer(config)
+            return Response(serializer.data)
+        return Response(
+            {'error': 'No hay configuración activa'}, 
+            status=status.HTTP_404_NOT_FOUND
+        )
