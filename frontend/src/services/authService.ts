@@ -37,12 +37,13 @@ export interface RegisterData {
   username: string;
   email: string;
   password: string;
-  password2: string;
+  password_confirm?: string; // Para compatibilidad con backend
+  password2?: string;        // Para compatibilidad con frontend
   first_name: string;
   last_name: string;
   telefono: string;
   direccion: string;
-  rol: 'cliente' | 'admin' | 'repartidor';
+  rol?: 'cliente' | 'admin' | 'repartidor';
 }
 
 // Servicios de autenticación

@@ -1,10 +1,20 @@
 import React, { useState } from 'react';
 import { 
   Button, TextField, Box, Typography, Paper, Alert, CircularProgress,
-  FormControl, InputLabel, Select, MenuItem 
+  FormControl, InputLabel, Select, MenuItem, InputAdornment, IconButton 
 } from '@mui/material';
+import { Visibility, VisibilityOff } from '@mui/icons-material';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context';
+import { 
+  validateUsername, 
+  validateEmail, 
+  validatePassword, 
+  validatePasswordConfirmation,
+  validateName,
+  validateTelefonoChileno,
+  formatTelefonoChileno
+} from '../../utils/validations';
 
 interface RegisterData {
   username: string;
@@ -16,6 +26,28 @@ interface RegisterData {
   telefono: string;
   direccion: string;
   rol: 'cliente' | 'admin' | 'repartidor';
+}
+
+interface BackendRegisterData {
+  username: string;
+  email: string;
+  password: string;
+  password_confirm: string;
+  first_name: string;
+  last_name: string;
+  telefono: string;
+  direccion: string;
+}
+
+interface FormErrors {
+  username?: string;
+  email?: string;
+  password?: string;
+  password2?: string;
+  first_name?: string;
+  last_name?: string;
+  telefono?: string;
+  direccion?: string;
 }
 
 const RegisterForm: React.FC = () => {
@@ -32,34 +64,123 @@ const RegisterForm: React.FC = () => {
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
+  const [touched, setTouched] = useState<{[key: string]: boolean}>({});
+  const [showPassword, setShowPassword] = useState(false);
+  const [showPassword2, setShowPassword2] = useState(false);
   
   const { register } = useAuth();
   const navigate = useNavigate();
 
+  const handleClickShowPassword = () => {
+    setShowPassword(!showPassword);
+  };
+
+  const handleClickShowPassword2 = () => {
+    setShowPassword2(!showPassword2);
+  };
+
+  const handleMouseDownPassword = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+  };
+
+  // Funciones de validación usando las utilidades importadas
+
+  const validateField = (name: string, value: string): string => {
+    switch (name) {
+      case 'username':
+        return validateUsername(value);
+      case 'email':
+        return validateEmail(value);
+      case 'password':
+        return validatePassword(value);
+      case 'password2':
+        return validatePasswordConfirmation(formData.password, value);
+      case 'first_name':
+        return validateName(value, true);
+      case 'last_name':
+        return validateName(value, false);
+      case 'telefono':
+        return validateTelefonoChileno(value, false);
+      default:
+        return '';
+    }
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement> | any) => {
+    const { name, value } = e.target;
+    
+    // Formatear teléfono automáticamente
+    const finalValue = name === 'telefono' ? formatTelefonoChileno(value) : value;
+    
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [name]: finalValue
     });
+
+    // Validar campo en tiempo real si ya fue tocado
+    if (touched[name]) {
+      const fieldError = validateField(name, finalValue);
+      setFieldErrors({
+        ...fieldErrors,
+        [name]: fieldError
+      });
+    }
+
+    // Validar password2 cuando cambie password
+    if (name === 'password' && touched.password2) {
+      const password2Error = validatePasswordConfirmation(value, formData.password2);
+      setFieldErrors({
+        ...fieldErrors,
+        password2: password2Error
+      });
+    }
+
     setError('');
+  };
+
+  const handleBlur = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    
+    setTouched({
+      ...touched,
+      [name]: true
+    });
+
+    const fieldError = validateField(name, value);
+    setFieldErrors({
+      ...fieldErrors,
+      [name]: fieldError
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Validaciones básicas
-    if (!formData.username || !formData.email || !formData.password || !formData.first_name) {
-      setError('Por favor completa todos los campos obligatorios');
-      return;
-    }
+    // Marcar todos los campos como tocados
+    const allTouched = Object.keys(formData).reduce((acc, key) => {
+      acc[key] = true;
+      return acc;
+    }, {} as {[key: string]: boolean});
+    
+    setTouched(allTouched);
 
-    if (formData.password !== formData.password2) {
-      setError('Las contraseñas no coinciden');
-      return;
-    }
+    // Validar todos los campos
+    const errors: FormErrors = {};
+    let hasErrors = false;
 
-    if (formData.password.length < 8) {
-      setError('La contraseña debe tener al menos 8 caracteres');
+    Object.keys(formData).forEach((key) => {
+      const error = validateField(key, formData[key as keyof RegisterData] as string);
+      if (error) {
+        errors[key as keyof FormErrors] = error;
+        hasErrors = true;
+      }
+    });
+
+    setFieldErrors(errors);
+
+    if (hasErrors) {
+      setError('Por favor corrige los errores en el formulario');
       return;
     }
 
@@ -67,7 +188,20 @@ const RegisterForm: React.FC = () => {
     setError('');
 
     try {
-      await register(formData);
+      // Adaptar los datos para el backend
+      const backendData: BackendRegisterData = {
+        username: formData.username,
+        email: formData.email,
+        password: formData.password,
+        password_confirm: formData.password2, // Backend espera password_confirm
+        first_name: formData.first_name,
+        last_name: formData.last_name,
+        telefono: formData.telefono,
+        direccion: formData.direccion
+        // Nota: el campo 'rol' no se maneja en el backend por ahora
+      };
+
+      await register(backendData as any);
       navigate('/dashboard');
     } catch (error: any) {
       console.error('Error de registro:', error);
@@ -112,9 +246,12 @@ const RegisterForm: React.FC = () => {
               name="first_name"
               value={formData.first_name}
               onChange={handleChange}
+              onBlur={handleBlur}
               margin="normal"
               required
               disabled={loading}
+              error={!!fieldErrors.first_name}
+              helperText={fieldErrors.first_name}
             />
             
             <TextField
@@ -123,8 +260,11 @@ const RegisterForm: React.FC = () => {
               name="last_name"
               value={formData.last_name}
               onChange={handleChange}
+              onBlur={handleBlur}
               margin="normal"
               disabled={loading}
+              error={!!fieldErrors.last_name}
+              helperText={fieldErrors.last_name}
             />
           </Box>
 
@@ -134,9 +274,12 @@ const RegisterForm: React.FC = () => {
             name="username"
             value={formData.username}
             onChange={handleChange}
+            onBlur={handleBlur}
             margin="normal"
             required
             disabled={loading}
+            error={!!fieldErrors.username}
+            helperText={fieldErrors.username || 'Solo letras, números y guiones bajos'}
           />
           
           <TextField
@@ -146,9 +289,12 @@ const RegisterForm: React.FC = () => {
             type="email"
             value={formData.email}
             onChange={handleChange}
+            onBlur={handleBlur}
             margin="normal"
             required
             disabled={loading}
+            error={!!fieldErrors.email}
+            helperText={fieldErrors.email}
           />
 
           <TextField
@@ -157,8 +303,12 @@ const RegisterForm: React.FC = () => {
             name="telefono"
             value={formData.telefono}
             onChange={handleChange}
+            onBlur={handleBlur}
             margin="normal"
             disabled={loading}
+            error={!!fieldErrors.telefono}
+            helperText={fieldErrors.telefono || 'Formato: +56 9 1234 5678 o 9 1234 5678'}
+            placeholder="+56 9 1234 5678"
           />
 
           <TextField
@@ -167,10 +317,13 @@ const RegisterForm: React.FC = () => {
             name="direccion"
             value={formData.direccion}
             onChange={handleChange}
+            onBlur={handleBlur}
             margin="normal"
             multiline
             rows={2}
             disabled={loading}
+            error={!!fieldErrors.direccion}
+            helperText={fieldErrors.direccion}
           />
 
           <FormControl fullWidth margin="normal">
@@ -192,24 +345,60 @@ const RegisterForm: React.FC = () => {
             fullWidth
             label="Contraseña *"
             name="password"
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             value={formData.password}
             onChange={handleChange}
+            onBlur={handleBlur}
             margin="normal"
             required
             disabled={loading}
+            error={!!fieldErrors.password}
+            helperText={fieldErrors.password || 'Mínimo 8 caracteres, incluye mayúsculas, minúsculas y números'}
+            InputProps={{
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton
+                    aria-label="toggle password visibility"
+                    onClick={handleClickShowPassword}
+                    onMouseDown={handleMouseDownPassword}
+                    edge="end"
+                    disabled={loading}
+                  >
+                    {showPassword ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            }}
           />
           
           <TextField
             fullWidth
             label="Confirmar Contraseña *"
             name="password2"
-            type="password"
+            type={showPassword2 ? 'text' : 'password'}
             value={formData.password2}
             onChange={handleChange}
+            onBlur={handleBlur}
             margin="normal"
             required
             disabled={loading}
+            error={!!fieldErrors.password2}
+            helperText={fieldErrors.password2}
+            InputProps={{
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton
+                    aria-label="toggle password visibility"
+                    onClick={handleClickShowPassword2}
+                    onMouseDown={handleMouseDownPassword}
+                    edge="end"
+                    disabled={loading}
+                  >
+                    {showPassword2 ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            }}
           />
 
           <Button
