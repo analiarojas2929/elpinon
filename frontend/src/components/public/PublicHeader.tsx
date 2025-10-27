@@ -8,17 +8,20 @@ import {
   Store as StoreIcon
 } from '@mui/icons-material';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth, useCart } from '../../context';
+import { useCart } from '../../context';
+import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
 
 interface PublicHeaderProps {
   onCartClick?: () => void;
 }
 
 const PublicHeader: React.FC<PublicHeaderProps> = ({ onCartClick }) => {
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, logout } = useFirebaseAuth();
   const { getTotalItems } = useCart();
   const navigate = useNavigate();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  
+  const isAuthenticated = !!user;
 
   const handleUserMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);
@@ -86,7 +89,7 @@ const PublicHeader: React.FC<PublicHeaderProps> = ({ onCartClick }) => {
                   onClick={handleUserMenuOpen}
                 >
                   <Avatar sx={{ width: 32, height: 32, bgcolor: 'primary.dark' }}>
-                    {user?.first_name ? user.first_name[0].toUpperCase() : user?.username[0].toUpperCase()}
+                    {user?.displayName ? user.displayName[0].toUpperCase() : user?.email ? user.email[0].toUpperCase() : 'U'}
                   </Avatar>
                 </IconButton>
               </Tooltip>
@@ -106,7 +109,7 @@ const PublicHeader: React.FC<PublicHeaderProps> = ({ onCartClick }) => {
               >
                 <MenuItem disabled>
                   <Typography variant="body2">
-                    {user?.first_name || user?.username}
+                    {user?.displayName || user?.email}
                   </Typography>
                 </MenuItem>
                 

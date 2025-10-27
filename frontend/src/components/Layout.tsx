@@ -12,6 +12,10 @@ import {
   Box,
   CssBaseline,
   IconButton,
+  Button,
+  Menu,
+  MenuItem,
+  Avatar,
 } from '@mui/material';
 import {
   Menu as MenuIcon,
@@ -24,9 +28,12 @@ import {
   Assessment,
   Settings,
   Business,
+  Logout,
+  AccountCircle,
 } from '@mui/icons-material';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
+import { useFirebaseAuth } from '../context/FirebaseAuthContext';
 
 const drawerWidth = 240;
 
@@ -35,23 +42,46 @@ interface LayoutProps {
 }
 
 const menuItems = [
-  { text: 'Dashboard', icon: <Dashboard />, path: '/' },
-  { text: 'Pedidos Online', icon: <LocalShipping />, path: '/pedidos' },
-  { text: 'Productos', icon: <Inventory />, path: '/productos' },
-  { text: 'Categorías', icon: <Category />, path: '/categorias' },
-  { text: 'Proveedores', icon: <Business />, path: '/proveedores' },
-  { text: 'Inventario', icon: <Assessment />, path: '/inventario' },
-  { text: 'Ventas', icon: <ShoppingCart />, path: '/ventas' },
-  { text: 'Clientes', icon: <People />, path: '/clientes' },
-  { text: 'Reportes', icon: <Assessment />, path: '/reportes' },
+  { text: 'Dashboard', icon: <Dashboard />, path: '/dashboard' },
+  { text: 'Pedidos Online', icon: <LocalShipping />, path: '/dashboard/pedidos' },
+  { text: 'Productos', icon: <Inventory />, path: '/dashboard/productos' },
+  { text: 'Categorías', icon: <Category />, path: '/dashboard/categorias' },
+  { text: 'Proveedores', icon: <Business />, path: '/dashboard/proveedores' },
+  { text: 'Inventario', icon: <Assessment />, path: '/dashboard/inventario' },
+  { text: 'Ventas', icon: <ShoppingCart />, path: '/dashboard/ventas' },
+  { text: 'Clientes', icon: <People />, path: '/dashboard/clientes' },
+  { text: 'Reportes', icon: <Assessment />, path: '/dashboard/reportes' },
+  { text: 'Cerrar Sesión', icon: <Logout />, path: '/logout', isAction: true },
 ];
 
 const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useFirebaseAuth();
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
+  };
+
+  const handleMenu = (event: React.MouseEvent<HTMLElement>) => {
+    setAnchorEl(event.currentTarget);
+  };
+
+  const handleClose = () => {
+    setAnchorEl(null);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+      // Redirigir a la página principal pública después del logout
+      navigate('/', { replace: true });
+    } catch (error) {
+      console.error('Error al cerrar sesión:', error);
+    }
+    handleClose();
   };
 
   const drawer = (
@@ -65,9 +95,10 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         {menuItems.map((item) => (
           <ListItem key={item.text} disablePadding>
             <ListItemButton
-              component={Link}
-              to={item.path}
-              selected={location.pathname === item.path}
+              component={item.isAction ? 'div' : Link}
+              to={item.isAction ? undefined : item.path}
+              selected={!item.isAction && location.pathname === item.path}
+              onClick={item.isAction && item.text === 'Cerrar Sesión' ? handleLogout : undefined}
               sx={{
                 '&.Mui-selected': {
                   backgroundColor: 'primary.light',
@@ -76,19 +107,57 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                     backgroundColor: 'primary.main',
                   },
                 },
+                ...(item.isAction && item.text === 'Cerrar Sesión' && {
+                  '&:hover': {
+                    backgroundColor: 'error.light',
+                    color: 'error.contrastText',
+                  },
+                }),
               }}
             >
               <ListItemIcon
                 sx={{
-                  color: location.pathname === item.path ? 'primary.contrastText' : 'inherit',
+                  color: (!item.isAction && location.pathname === item.path) 
+                    ? 'primary.contrastText' 
+                    : item.isAction && item.text === 'Cerrar Sesión' 
+                    ? 'error.main' 
+                    : 'inherit',
                 }}
               >
                 {item.icon}
               </ListItemIcon>
-              <ListItemText primary={item.text} />
+              <ListItemText 
+                primary={item.text}
+                sx={{
+                  color: item.isAction && item.text === 'Cerrar Sesión' ? 'error.main' : 'inherit',
+                }}
+              />
             </ListItemButton>
           </ListItem>
         ))}
+        
+        {/* Información del usuario en el drawer */}
+        {user && (
+          <ListItem divider sx={{ mt: 2, pt: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%' }}>
+              {user.photoURL ? (
+                <Avatar src={user.photoURL} sx={{ width: 32, height: 32 }} />
+              ) : (
+                <Avatar sx={{ width: 32, height: 32 }}>
+                  {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
+                </Avatar>
+              )}
+              <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                <Typography variant="body2" noWrap>
+                  {user.displayName || 'Usuario'}
+                </Typography>
+                <Typography variant="caption" noWrap color="text.secondary">
+                  {user.email}
+                </Typography>
+              </Box>
+            </Box>
+          </ListItem>
+        )}
       </List>
     </div>
   );
@@ -113,9 +182,60 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           >
             <MenuIcon />
           </IconButton>
-          <Typography variant="h6" noWrap component="div">
+          <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
             Sistema de Gestión de Abarrotes
           </Typography>
+          
+          {/* Información del usuario y menú de logout */}
+          {user && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Typography variant="body2" sx={{ display: { xs: 'none', sm: 'block' } }}>
+                {user.displayName || user.email}
+              </Typography>
+              <IconButton
+                size="large"
+                aria-label="account of current user"
+                aria-controls="menu-appbar"
+                aria-haspopup="true"
+                onClick={handleMenu}
+                color="inherit"
+              >
+                {user.photoURL ? (
+                  <Avatar src={user.photoURL} sx={{ width: 32, height: 32 }} />
+                ) : (
+                  <AccountCircle />
+                )}
+              </IconButton>
+              <Menu
+                id="menu-appbar"
+                anchorEl={anchorEl}
+                anchorOrigin={{
+                  vertical: 'top',
+                  horizontal: 'right',
+                }}
+                keepMounted
+                transformOrigin={{
+                  vertical: 'top',
+                  horizontal: 'right',
+                }}
+                open={Boolean(anchorEl)}
+                onClose={handleClose}
+              >
+                <MenuItem onClick={handleClose}>
+                  <ListItemIcon>
+                    <Settings fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText>Configuración</ListItemText>
+                </MenuItem>
+                <MenuItem onClick={handleLogout}>
+                  <ListItemIcon>
+                    <Logout fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText>Cerrar Sesión</ListItemText>
+                </MenuItem>
+              </Menu>
+            </Box>
+          )}
         </Toolbar>
       </AppBar>
       <Box

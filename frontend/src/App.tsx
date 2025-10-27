@@ -3,13 +3,14 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import { AuthProvider, CartProvider } from './context';
+import { FirebaseAuthProvider } from './context/FirebaseAuthContext';
 
 // Componentes públicos
 import PublicLayout from './components/public/PublicLayout';
 import PublicHomePage from './components/public/PublicHomePage';
 import ProductCatalog from './components/public/ProductCatalog';
-import LoginForm from './components/auth/LoginForm';
-import RegisterForm from './components/auth/RegisterForm';
+import FirebaseLoginForm from './components/auth/FirebaseLoginForm';
+import FirebaseRegisterForm from './components/auth/FirebaseRegisterForm';
 
 // Componentes privados (dashboard anterior)
 import Layout from './components/Layout';
@@ -44,9 +45,10 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <AuthProvider>
-        <CartProvider>
-          <Router>
+      <FirebaseAuthProvider>
+        <AuthProvider>
+          <CartProvider>
+            <Router>
             <Routes>
             {/* Rutas públicas */}
             <Route path="/" element={<PublicLayout />}>
@@ -55,8 +57,8 @@ function App() {
             </Route>
             
             {/* Rutas de autenticación */}
-            <Route path="/login" element={<LoginForm />} />
-            <Route path="/register" element={<RegisterForm />} />
+            <Route path="/login" element={<FirebaseLoginForm />} />
+            <Route path="/register" element={<FirebaseRegisterForm />} />
             
             {/* Rutas protegidas (Dashboard) */}
             <Route path="/dashboard/*" element={
@@ -79,10 +81,11 @@ function App() {
             
             {/* Redirigir rutas no encontradas */}
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Router>
-        </CartProvider>
-      </AuthProvider>
+            </Routes>
+          </Router>
+          </CartProvider>
+        </AuthProvider>
+      </FirebaseAuthProvider>
     </ThemeProvider>
   );
 }
