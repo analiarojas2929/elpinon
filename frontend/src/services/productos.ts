@@ -42,7 +42,7 @@ export const proveedorService = {
   toggleStatus: (id: number) => 
     api.post(`/productos/proveedores/${id}/toggle_status/`),
 };
-5665
+
 // Lista de productos simulados para respaldo
 const PRODUCTOS_MOCK: Producto[] = [
   {
