@@ -62,7 +62,8 @@ const ProductCatalog: React.FC = () => {
   });
 
   // Obtener categorías únicas
-  const categories = Array.from(new Set(products.map((product: Product) => product.categoria_nombre)));
+  const categorySet = new Set(products.map((product: Product) => product.categoria_nombre));
+  const categories = Array.from(categorySet);
 
   // Manejar cantidad
   const handleQuantityChange = (productId: number, newQuantity: number) => {

@@ -6,7 +6,13 @@ import {
 import { Visibility, VisibilityOff, Google } from '@mui/icons-material';
 import { Link, useNavigate } from 'react-router-dom';
 import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
-import { validateEmail } from '../../utils/validations';
+// Validación simple de email inline
+const validateEmail = (email: string): string => {
+  if (!email) return 'El email es obligatorio';
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) return 'Ingresa un email válido';
+  return '';
+};
 
 const FirebaseLoginForm: React.FC = () => {
   const [formData, setFormData] = useState({

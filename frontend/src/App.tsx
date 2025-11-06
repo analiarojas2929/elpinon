@@ -6,17 +6,29 @@ import { AuthProvider, CartProvider } from './context';
 import { FirebaseAuthProvider } from './context/FirebaseAuthContext';
 
 // Componentes públicos
-import PublicLayout from './components/public/PublicLayout';
-import PublicHomePage from './components/public/PublicHomePage';
-import ProductCatalog from './components/public/ProductCatalog';
+import PublicHome from './components/public/PublicHome';
+import ProductCatalogNew from './components/public/ProductCatalogNew';
 import FirebaseLoginForm from './components/auth/FirebaseLoginForm';
 import FirebaseRegisterForm from './components/auth/FirebaseRegisterForm';
 
-// Componentes privados (dashboard anterior)
+// Componentes del cliente
+import CustomerDashboard from './components/customer/CustomerDashboard';
+import Checkout from './components/checkout/Checkout';
+
+// Componentes privados (dashboard)
 import Layout from './components/Layout';
 import Dashboard from './components/DashboardSimple';
 import DashboardPedidos from './components/DashboardPedidos';
-import ProtectedRoute from './components/auth/ProtectedRoute';
+import DashboardPedidosOnline from './components/dashboard/DashboardPedidosOnline';
+import DashboardPagos from './components/dashboard/DashboardPagos';
+import DashboardProductos from './components/dashboard/DashboardProductosBasic';
+import DashboardCategorias from './components/dashboard/DashboardCategorias';
+import DashboardProveedores from './components/dashboard/DashboardProveedores';
+import DashboardInventario from './components/dashboard/DashboardInventario';
+import DashboardVentas from './components/dashboard/DashboardVentas';
+import DashboardClientes from './components/dashboard/DashboardClientes';
+import DashboardReportes from './components/dashboard/DashboardReportes';
+import FirebaseProtectedRoute from './components/auth/FirebaseProtectedRoute';
 
 const theme = createTheme({
   palette: {
@@ -51,32 +63,44 @@ function App() {
             <Router>
             <Routes>
             {/* Rutas públicas */}
-            <Route path="/" element={<PublicLayout />}>
-              <Route index element={<PublicHomePage />} />
-              <Route path="productos" element={<ProductCatalog />} />
-            </Route>
+            <Route path="/" element={<PublicHome />} />
+            <Route path="/productos" element={<ProductCatalogNew />} />
             
             {/* Rutas de autenticación */}
             <Route path="/login" element={<FirebaseLoginForm />} />
             <Route path="/register" element={<FirebaseRegisterForm />} />
             
+            {/* Rutas del cliente */}
+            <Route path="/mi-cuenta" element={
+              <FirebaseProtectedRoute>
+                <CustomerDashboard />
+              </FirebaseProtectedRoute>
+            } />
+            <Route path="/checkout" element={
+              <FirebaseProtectedRoute>
+                <Checkout />
+              </FirebaseProtectedRoute>
+            } />
+            
             {/* Rutas protegidas (Dashboard) */}
             <Route path="/dashboard/*" element={
-              <ProtectedRoute>
+              <FirebaseProtectedRoute>
                 <Layout>
                   <Routes>
                     <Route index element={<Dashboard />} />
                     <Route path="pedidos" element={<DashboardPedidos />} />
-                    <Route path="productos" element={<div>Productos - En desarrollo</div>} />
-                    <Route path="categorias" element={<div>Categorías - En desarrollo</div>} />
-                    <Route path="proveedores" element={<div>Proveedores - En desarrollo</div>} />
-                    <Route path="inventario" element={<div>Inventario - En desarrollo</div>} />
-                    <Route path="ventas" element={<div>Ventas - En desarrollo</div>} />
-                    <Route path="clientes" element={<div>Clientes - En desarrollo</div>} />
-                    <Route path="reportes" element={<div>Reportes - En desarrollo</div>} />
+                    <Route path="pedidos-online" element={<DashboardPedidosOnline />} />
+                    <Route path="pagos" element={<DashboardPagos />} />
+                    <Route path="productos" element={<DashboardProductos />} />
+                    <Route path="categorias" element={<DashboardCategorias />} />
+                    <Route path="proveedores" element={<DashboardProveedores />} />
+                    <Route path="inventario" element={<DashboardInventario />} />
+                    <Route path="ventas" element={<DashboardVentas />} />
+                    <Route path="clientes" element={<DashboardClientes />} />
+                    <Route path="reportes" element={<DashboardReportes />} />
                   </Routes>
                 </Layout>
-              </ProtectedRoute>
+              </FirebaseProtectedRoute>
             } />
             
             {/* Redirigir rutas no encontradas */}

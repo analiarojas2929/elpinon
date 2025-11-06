@@ -30,6 +30,8 @@ import {
   Business,
   Logout,
   AccountCircle,
+  Payment,
+  Assignment,
 } from '@mui/icons-material';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
@@ -43,7 +45,9 @@ interface LayoutProps {
 
 const menuItems = [
   { text: 'Dashboard', icon: <Dashboard />, path: '/dashboard' },
-  { text: 'Pedidos Online', icon: <LocalShipping />, path: '/dashboard/pedidos' },
+  { text: 'Pedidos Tradicionales', icon: <Assignment />, path: '/dashboard/pedidos' },
+  { text: 'Pedidos Online', icon: <LocalShipping />, path: '/dashboard/pedidos-online' },
+  { text: 'Pagos Online', icon: <Payment />, path: '/dashboard/pagos' },
   { text: 'Productos', icon: <Inventory />, path: '/dashboard/productos' },
   { text: 'Categorías', icon: <Category />, path: '/dashboard/categorias' },
   { text: 'Proveedores', icon: <Business />, path: '/dashboard/proveedores' },
