@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { firebaseProductService } from './firebaseAdapter';
 
 const API_URL = 'http://localhost:8001/api/productos/productos';
 
@@ -180,6 +181,48 @@ export interface Product {
   necesita_reposicion: boolean;
   margen_ganancia?: number;
 }
+
+// Función para productos por defecto
+const getDefaultProducts = (): Product[] => [
+  {
+    id: 1,
+    codigo: 'PIN001',
+    nombre: 'Piñones Premium 500g',
+    descripcion: 'Piñones de araucaria de la mejor calidad, tostados artesanalmente',
+    precio_venta: 25000,
+    precio_compra: 20000,
+    categoria: 1,
+    categoria_nombre: 'Frutos Secos',
+    stock_actual: 15,
+    stock_minimo: 5,
+    unidad_medida: 'kg',
+    imagen: 'https://images.unsplash.com/photo-1448043552756-e747b7a2b2b8?w=600&h=400&fit=crop',
+    activo: true,
+    fecha_creacion: '2024-01-15',
+    fecha_actualizacion: '2024-01-15',
+    necesita_reposicion: false,
+    margen_ganancia: 25,
+  },
+  {
+    id: 2,
+    codigo: 'MIE001', 
+    nombre: 'Miel de Araucaria 250ml',
+    descripcion: 'Miel pura de flores de araucaria, cosechada artesanalmente',
+    precio_venta: 12000,
+    precio_compra: 9000,
+    categoria: 2,
+    categoria_nombre: 'Mieles',
+    stock_actual: 8,
+    stock_minimo: 3,
+    unidad_medida: 'ml',
+    imagen: 'https://images.unsplash.com/photo-1471943311424-646960669fbc?w=600&h=400&fit=crop',
+    activo: true,
+    fecha_creacion: '2024-01-15',
+    fecha_actualizacion: '2024-01-15',
+    necesita_reposicion: false,
+    margen_ganancia: 33,
+  }
+];
 
 // Productos de respaldo cuando la API local no está disponible
 const getFallbackProducts = (): Product[] => {
@@ -466,11 +509,25 @@ export const productService = {
   // Obtener productos con stock disponible
   async getAvailableProducts(): Promise<Product[]> {
     try {
+      console.log('🔥 Intentando obtener productos desde Firebase...');
+      // Primero intentar Firebase
+      const firebaseProducts = await firebaseProductService.getAvailableProducts();
+      
+      if (firebaseProducts && firebaseProducts.length > 0) {
+        console.log(`✅ ${firebaseProducts.length} productos obtenidos desde Firebase`);
+        return firebaseProducts;
+      }
+
+      // Fallback al API original
+      console.log('⚠️ Firebase vacío, usando API original...');
       const products = await this.getProducts();
       return products.filter(product => product.stock_actual > 0);
     } catch (error) {
-      console.error('Error al obtener productos disponibles:', error);
-      return [];
+      console.error('❌ Error al obtener productos disponibles:', error);
+      
+      // Último fallback: productos por defecto
+      console.log('🔄 Usando productos por defecto como último recurso...');
+      return getDefaultProducts();
     }
   },
 

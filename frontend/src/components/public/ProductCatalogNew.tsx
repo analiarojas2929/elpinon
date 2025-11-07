@@ -14,7 +14,6 @@ import {
   CircularProgress,
   Snackbar,
   Alert,
-  Fab,
   Drawer,
   List,
   ListItem,
@@ -35,6 +34,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { Product, productService, formatPrice, getProductImage } from '../../services';
+import PublicNavigation from '../navigation/PublicNavigation';
 
 // Productos estáticos como fallback (representativo de abarrote chileno)
 const publicProducts = [
@@ -406,18 +406,6 @@ const AddToCartButton = styled(Button)({
   },
 });
 
-const CartFab = styled(Fab)({
-  position: 'fixed',
-  bottom: 20,
-  right: 20,
-  background: 'linear-gradient(45deg, #2e5a33, #4a7c59)',
-  color: 'white',
-  '&:hover': {
-    background: 'linear-gradient(45deg, #1a3d1e, #2e5a33)',
-  },
-  zIndex: 1000,
-});
-
 const PriceTag = styled(Typography)({
   fontWeight: 700,
   fontSize: '18px',
@@ -608,83 +596,16 @@ const ProductCatalog: React.FC = () => {
 
   if (loading) {
     return (
-      <Box>
-        <StyledHeader position="static">
-          <Toolbar>
-            <LogoContainer onClick={() => navigate('/')}>
-              <LogoImage
-                src="https://elpinon2.wpcomstaging.com/wp-content/uploads/2025/11/WhatsApp-Image-2025-11-03-at-16.33.01_e87d08f2.jpg"
-                alt="El Piñón Logo"
-              />
-              <Typography variant="h6" sx={{ fontFamily: "'Playfair Display', serif" }}>
-                EL PIÑÓN MINIMARKET
-              </Typography>
-            </LogoContainer>
-          </Toolbar>
-        </StyledHeader>
-        <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
-          <Typography variant="h6">Cargando productos...</Typography>
-        </Box>
+      <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
+        <Typography variant="h6">Cargando productos...</Typography>
       </Box>
     );
   }
 
   return (
     <Box>
-      {/* Header */}
-      <StyledHeader position="static">
-        <Toolbar>
-          <LogoContainer onClick={() => navigate('/')}>
-            <LogoImage
-              src="https://elpinon2.wpcomstaging.com/wp-content/uploads/2025/11/WhatsApp-Image-2025-11-03-at-16.33.01_e87d08f2.jpg"
-              alt="El Piñón Logo"
-            />
-            <Typography variant="h6" sx={{ fontFamily: "'Playfair Display', serif" }}>
-              EL PIÑÓN MINIMARKET
-            </Typography>
-          </LogoContainer>
-          
-          <Button 
-            color="inherit" 
-            startIcon={<HomeIcon />}
-            onClick={() => navigate('/')}
-            sx={{ mr: 2 }}
-          >
-            Inicio
-          </Button>
-          
-          <Button 
-            color="inherit" 
-            onClick={() => navigate('/mi-cuenta')}
-            sx={{ mr: 2 }}
-          >
-            Mi Cuenta
-          </Button>
-          
-          <Box sx={{ position: 'relative', cursor: 'pointer' }} onClick={() => setCartOpen(true)}>
-            <ShoppingCartIcon sx={{ width: 28, height: 28 }} />
-            {getTotalItems() > 0 && (
-              <Box sx={{
-                position: 'absolute',
-                top: -8,
-                right: -8,
-                backgroundColor: '#f44336',
-                color: 'white',
-                borderRadius: '50%',
-                width: 20,
-                height: 20,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 12,
-                fontWeight: 'bold'
-              }}>
-                {getTotalItems()}
-              </Box>
-            )}
-          </Box>
-        </Toolbar>
-      </StyledHeader>
+      {/* Navegación con menú hamburguesa integrado */}
+      <PublicNavigation />
 
       {/* Catálogo */}
       <CatalogContainer maxWidth="lg">
@@ -853,12 +774,7 @@ const ProductCatalog: React.FC = () => {
           </Box>
         )}
 
-        {/* Carrito Flotante */}
-        <Badge badgeContent={getTotalItems()} color="error">
-          <CartFab onClick={() => setCartOpen(true)}>
-            <ShoppingCartIcon />
-          </CartFab>
-        </Badge>
+
 
         {/* Carrito Lateral */}
         <CartDrawer

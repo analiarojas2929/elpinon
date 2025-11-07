@@ -38,7 +38,7 @@ import {
   Category,
   LocalOffer,
 } from '@mui/icons-material';
-import { productoService, Producto } from '../../services/productos';
+import { productoService, Producto } from '../../../services/productos';
 
 // Styled Components con diseño El Piñón
 const DashboardContainer = styled(Box)({

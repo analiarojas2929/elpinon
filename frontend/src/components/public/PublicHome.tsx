@@ -1,200 +1,12 @@
-import React, { useState } from 'react';
-import { Box, Container, Typography, Card, CardContent, Button, Avatar, Menu, MenuItem, ListItemIcon, ListItemText } from '@mui/material';
+import React from 'react';
+import { Box, Container, Typography, Card, CardContent, Button } from '@mui/material';
 import { styled } from '@mui/material/styles';
-import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
-import PersonIcon from '@mui/icons-material/Person';
-import AccountCircle from '@mui/icons-material/AccountCircle';
-import Dashboard from '@mui/icons-material/Dashboard';
-import Logout from '@mui/icons-material/Logout';
 import { useNavigate } from 'react-router-dom';
 import { useAuthModal } from '../auth/AuthManager';
 import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
+import PublicNavigation from '../navigation/PublicNavigation';
 
 // Styled Components
-const StyledHeader = styled('header')({
-  background: 'linear-gradient(135deg, #4b2e12 0%, #5a3a1e 100%)',
-  color: '#fff',
-  padding: '12px 0',
-  position: 'sticky',
-  top: 0,
-  zIndex: 100,
-  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-});
-
-const StyledNav = styled('nav')({
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  width: '90%',
-  maxWidth: '1400px',
-  margin: 'auto',
-});
-
-const LogoContainer = styled('div')({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '12px',
-  cursor: 'pointer',
-});
-
-const LogoImage = styled('img')({
-  width: '60px',
-  height: '60px',
-  borderRadius: '50%',
-  transition: 'transform 0.3s ease',
-  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)',
-  objectFit: 'cover',
-  '&:hover': {
-    transform: 'scale(1.05) rotate(5deg)',
-  },
-});
-
-const LogoText = styled('div')({
-  '& h3': {
-    fontSize: '20px',
-    fontWeight: 700,
-    margin: 0,
-    lineHeight: 1,
-    fontFamily: "'Playfair Display', serif",
-  },
-  '& p': {
-    fontSize: '11px',
-    letterSpacing: '1px',
-    margin: '3px 0 0 0',
-    opacity: 0.9,
-    fontWeight: 400,
-  },
-});
-
-const NavLinks = styled('ul')({
-  listStyle: 'none',
-  display: 'flex',
-  gap: '30px',
-  padding: 0,
-  margin: 0,
-  '@media (max-width: 768px)': {
-    display: 'none',
-  },
-});
-
-const NavLink = styled('a')({
-  color: '#fff',
-  fontWeight: 500,
-  fontSize: '15px',
-  textDecoration: 'none',
-  transition: 'all 0.3s ease',
-  position: 'relative',
-  paddingBottom: '5px',
-  '&::after': {
-    content: '""',
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    width: 0,
-    height: '2px',
-    backgroundColor: '#ffdb9b',
-    transition: 'width 0.3s ease',
-  },
-  '&:hover::after': {
-    width: '100%',
-  },
-  '&:hover': {
-    color: '#ffdb9b',
-  },
-});
-
-const HeaderRight = styled('div')({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '25px',
-});
-
-const LoginButton = styled(Button)({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '8px',
-  background: 'rgba(255, 255, 255, 0.1)',
-  padding: '8px 20px',
-  borderRadius: '25px',
-  color: '#fff',
-  fontWeight: 500,
-  fontSize: '14px',
-  transition: 'all 0.3s ease',
-  border: '1px solid rgba(255, 255, 255, 0.2)',
-  '&:hover': {
-    background: 'rgba(255, 255, 255, 0.2)',
-    borderColor: '#ffdb9b',
-    color: '#ffdb9b',
-    transform: 'translateY(-2px)',
-  },
-});
-
-const CartContainer = styled('div')({
-  position: 'relative',
-  cursor: 'pointer',
-  transition: 'transform 0.3s ease',
-  '&:hover': {
-    transform: 'scale(1.1)',
-  },
-});
-
-const CartBadge = styled('span')({
-  position: 'absolute',
-  top: '-8px',
-  right: '-8px',
-  background: 'linear-gradient(135deg, #ff4444, #cc0000)',
-  color: 'white',
-  fontSize: '11px',
-  fontWeight: 700,
-  minWidth: '20px',
-  height: '20px',
-  borderRadius: '50%',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: '2px',
-  boxShadow: '0 2px 6px rgba(0, 0, 0, 0.3)',
-});
-
-const UserProfile = styled('div')({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '12px',
-  background: 'rgba(255, 255, 255, 0.1)',
-  padding: '8px 16px',
-  borderRadius: '25px',
-  border: '1px solid rgba(255, 255, 255, 0.2)',
-  cursor: 'pointer',
-  transition: 'all 0.3s ease',
-  '&:hover': {
-    background: 'rgba(255, 255, 255, 0.2)',
-    borderColor: '#ffdb9b',
-    transform: 'translateY(-2px)',
-  },
-});
-
-const UserInfo = styled('div')({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'flex-start',
-  '@media (max-width: 768px)': {
-    display: 'none',
-  },
-});
-
-const UserName = styled(Typography)({
-  color: '#fff',
-  fontSize: '14px',
-  fontWeight: 600,
-  lineHeight: 1.2,
-});
-
-const UserEmail = styled(Typography)({
-  color: 'rgba(255, 255, 255, 0.8)',
-  fontSize: '12px',
-  lineHeight: 1.2,
-});
-
 const HeroSection = styled('section')({
   display: 'flex',
   justifyContent: 'space-between',
@@ -420,98 +232,17 @@ const publicProducts = [
 ];
 
 const PublicHome: React.FC = () => {
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  
   const navigate = useNavigate();
-  const { openLogin, AuthModalComponent } = useAuthModal();
-  const { user, logout, isAuthenticated } = useFirebaseAuth();
+  const { AuthModalComponent } = useAuthModal();
 
   const handleWhatsApp = () => {
     window.open('https://wa.me/56912345678?text=Hola!%20Quiero%20hacer%20un%20pedido', '_blank');
   };
 
-  const handleUserMenuClick = (event: React.MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleUserMenuClose = () => {
-    setAnchorEl(null);
-  };
-
-  const handleDashboard = () => {
-    navigate('/dashboard');
-    handleUserMenuClose();
-  };
-
-  const handleLogout = async () => {
-    try {
-      await logout();
-      handleUserMenuClose();
-    } catch (error) {
-      console.error('Error al cerrar sesión:', error);
-    }
-  };
-
   return (
     <Box>
-      {/* Header */}
-      <StyledHeader>
-        <StyledNav>
-          <LogoContainer onClick={() => navigate('/')}>
-            <LogoImage
-              src="/assets/logos/logo-el-pinon-nuevo.png"
-              alt="El Piñón - Hacienda Las Araucarias Quillota"
-            />
-            <LogoText>
-              <h3>EL PIÑÓN</h3>
-              <p>MINIMARKET</p>
-            </LogoText>
-          </LogoContainer>
-
-          <NavLinks>
-            <li><NavLink href="/productos">Productos</NavLink></li>
-            <li><NavLink href="#nosotros">Nosotros</NavLink></li>
-            <li><NavLink href="#contacto">Contacto</NavLink></li>
-            <li><NavLink href="#promociones">Promociones</NavLink></li>
-            <li><NavLink href="#envios">Envíos y Retiro</NavLink></li>
-          </NavLinks>
-
-          <HeaderRight>
-            {isAuthenticated && user ? (
-              <UserProfile onClick={handleUserMenuClick}>
-                {user.photoURL ? (
-                  <Avatar 
-                    src={user.photoURL} 
-                    sx={{ width: 36, height: 36 }}
-                  />
-                ) : (
-                  <Avatar sx={{ width: 36, height: 36, bgcolor: '#2e5a33' }}>
-                    {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
-                  </Avatar>
-                )}
-                <UserInfo>
-                  <UserName>
-                    {user.displayName || 'Usuario'}
-                  </UserName>
-                  <UserEmail>
-                    {user.email}
-                  </UserEmail>
-                </UserInfo>
-              </UserProfile>
-            ) : (
-              <LoginButton onClick={openLogin}>
-                <PersonIcon sx={{ width: 20, height: 20 }} />
-                Ingresar
-              </LoginButton>
-            )}
-
-            <CartContainer onClick={() => navigate('/productos')}>
-              <ShoppingCartIcon sx={{ width: 32, height: 32, fill: '#fff' }} />
-              <CartBadge>0</CartBadge>
-            </CartContainer>
-          </HeaderRight>
-        </StyledNav>
-      </StyledHeader>
+      {/* Navigation */}
+      <PublicNavigation />
 
       {/* Hero Section */}
       <HeroSection>
@@ -577,10 +308,18 @@ const PublicHome: React.FC = () => {
             mb: 4
           }}>
             <Box textAlign="center">
-              <LogoImage
+              <Box
+                component="img"
                 src="/assets/logos/logo-el-pinon-nuevo.png"
                 alt="El Piñón - Hacienda Las Araucarias Quillota"
-                sx={{ width: 120, height: 120, mx: 'auto', mb: 2 }}
+                sx={{ 
+                  width: 120, 
+                  height: 120, 
+                  mx: 'auto', 
+                  mb: 2,
+                  borderRadius: '50%',
+                  objectFit: 'cover',
+                }}
               />
               <Typography variant="h5" component="h3" sx={{ fontFamily: "'Playfair Display', serif", mb: 1 }}>
                 EL PIÑÓN
@@ -636,48 +375,6 @@ const PublicHome: React.FC = () => {
           </Box>
         </Container>
       </StyledFooter>
-
-      {/* User Menu */}
-      <Menu
-        anchorEl={anchorEl}
-        open={Boolean(anchorEl)}
-        onClose={handleUserMenuClose}
-        anchorOrigin={{
-          vertical: 'bottom',
-          horizontal: 'right',
-        }}
-        transformOrigin={{
-          vertical: 'top',
-          horizontal: 'right',
-        }}
-        sx={{
-          mt: 1,
-          '& .MuiPaper-root': {
-            borderRadius: '12px',
-            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.2)',
-            minWidth: 200,
-          },
-        }}
-      >
-        <MenuItem onClick={() => navigate('/mi-cuenta')}>
-          <ListItemIcon>
-            <AccountCircle fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>Mi Cuenta</ListItemText>
-        </MenuItem>
-        <MenuItem onClick={handleDashboard}>
-          <ListItemIcon>
-            <Dashboard fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>Dashboard Administrador</ListItemText>
-        </MenuItem>
-        <MenuItem onClick={handleLogout}>
-          <ListItemIcon>
-            <Logout fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>Cerrar Sesión</ListItemText>
-        </MenuItem>
-      </Menu>
 
       {/* Auth Modals */}
       <AuthModalComponent />

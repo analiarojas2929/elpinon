@@ -5,9 +5,15 @@ import CssBaseline from '@mui/material/CssBaseline';
 import { AuthProvider, CartProvider } from './context';
 import { FirebaseAuthProvider } from './context/FirebaseAuthContext';
 
+// Layouts
+import MainLayout from './components/layout/MainLayout';
+
 // Componentes públicos
 import PublicHome from './components/public/PublicHome';
 import ProductCatalogNew from './components/public/ProductCatalogNew';
+import AboutPage from './components/pages/AboutPage';
+import ContactPage from './components/pages/ContactPage';
+import CartPage from './components/pages/CartPage';
 import FirebaseLoginForm from './components/auth/FirebaseLoginForm';
 import FirebaseRegisterForm from './components/auth/FirebaseRegisterForm';
 
@@ -15,20 +21,23 @@ import FirebaseRegisterForm from './components/auth/FirebaseRegisterForm';
 import CustomerDashboard from './components/customer/CustomerDashboard';
 import Checkout from './components/checkout/Checkout';
 
-// Componentes privados (dashboard)
-import Layout from './components/Layout';
-import Dashboard from './components/DashboardSimple';
-import DashboardPedidos from './components/DashboardPedidos';
-import DashboardPedidosOnline from './components/dashboard/DashboardPedidosOnline';
-import DashboardPagos from './components/dashboard/DashboardPagos';
-import DashboardProductos from './components/dashboard/DashboardProductosBasic';
-import DashboardCategorias from './components/dashboard/DashboardCategorias';
-import DashboardProveedores from './components/dashboard/DashboardProveedores';
-import DashboardInventario from './components/dashboard/DashboardInventario';
-import DashboardVentas from './components/dashboard/DashboardVentas';
-import DashboardClientes from './components/dashboard/DashboardClientes';
-import DashboardReportes from './components/dashboard/DashboardReportes';
+// Componentes privados (dashboard de administrador)
+import Layout from './components/admin/dashboard/Layout';
+import Dashboard from './components/admin/dashboard/DashboardSimple';
+import DashboardPedidos from './components/admin/dashboard/DashboardPedidos';
+import DashboardPedidosOnline from './components/admin/dashboard/DashboardPedidosOnline';
+import DashboardPagos from './components/admin/dashboard/DashboardPagos';
+import DashboardProductos from './components/admin/dashboard/DashboardProductosBasic';
+import DashboardCategorias from './components/admin/dashboard/DashboardCategorias';
+import DashboardProveedores from './components/admin/dashboard/DashboardProveedores';
+import DashboardInventario from './components/admin/dashboard/DashboardInventario';
+import DashboardVentas from './components/admin/dashboard/DashboardVentas';
+import DashboardClientes from './components/admin/dashboard/DashboardClientes';
+import DashboardReportes from './components/admin/dashboard/DashboardReportes';
 import FirebaseProtectedRoute from './components/auth/FirebaseProtectedRoute';
+import FirebaseInitializer from './components/admin/FirebaseInitializer';
+import FirebaseInit from './components/admin/FirebaseInit';
+import DatabaseManager from './components/admin/DatabaseManager';
 
 const theme = createTheme({
   palette: {
@@ -62,27 +71,73 @@ function App() {
           <CartProvider>
             <Router>
             <Routes>
-            {/* Rutas públicas */}
+            {/* Rutas públicas sin MainLayout - usan PublicNavigation */}
             <Route path="/" element={<PublicHome />} />
             <Route path="/productos" element={<ProductCatalogNew />} />
             
-            {/* Rutas de autenticación */}
-            <Route path="/login" element={<FirebaseLoginForm />} />
-            <Route path="/register" element={<FirebaseRegisterForm />} />
+            {/* Rutas de autenticación con MainLayout */}
+            <Route path="/login" element={
+              <MainLayout>
+                <FirebaseLoginForm />
+              </MainLayout>
+            } />
+            <Route path="/register" element={
+              <MainLayout>
+                <FirebaseRegisterForm />
+              </MainLayout>
+            } />
             
-            {/* Rutas del cliente */}
+            {/* Rutas del cliente con MainLayout */}
             <Route path="/mi-cuenta" element={
-              <FirebaseProtectedRoute>
-                <CustomerDashboard />
-              </FirebaseProtectedRoute>
+              <MainLayout>
+                <FirebaseProtectedRoute>
+                  <CustomerDashboard />
+                </FirebaseProtectedRoute>
+              </MainLayout>
             } />
             <Route path="/checkout" element={
-              <FirebaseProtectedRoute>
-                <Checkout />
-              </FirebaseProtectedRoute>
+              <MainLayout>
+                <FirebaseProtectedRoute>
+                  <Checkout />
+                </FirebaseProtectedRoute>
+              </MainLayout>
             } />
             
-            {/* Rutas protegidas (Dashboard) */}
+            {/* Rutas adicionales */}
+            <Route path="/acerca" element={
+              <MainLayout>
+                <AboutPage />
+              </MainLayout>
+            } />
+            <Route path="/contacto" element={
+              <MainLayout>
+                <ContactPage />
+              </MainLayout>
+            } />
+            <Route path="/carrito" element={
+              <MainLayout>
+                <CartPage />
+              </MainLayout>
+            } />
+            
+            {/* Rutas de administración */}
+            <Route path="/admin/firebase-init" element={
+              <MainLayout>
+                <FirebaseInitializer />
+              </MainLayout>
+            } />
+            <Route path="/admin/init-db" element={
+              <MainLayout>
+                <FirebaseInit />
+              </MainLayout>
+            } />
+            <Route path="/admin/database" element={
+              <MainLayout>
+                <DatabaseManager />
+              </MainLayout>
+            } />
+            
+            {/* Rutas protegidas (Dashboard) - Mantienen su propio Layout */}
             <Route path="/dashboard/*" element={
               <FirebaseProtectedRoute>
                 <Layout>

@@ -22,10 +22,10 @@ import {
   Timeline,
   Notifications,
 } from '@mui/icons-material';
-import { productoService } from '../services/productos';
-import { ventaService } from '../services/ventas';
-import { clienteService } from '../services/ventas';
-import { alertaService } from '../services/inventario';
+import { productoService } from '../../../services/productos';
+import { ventaService } from '../../../services/ventas';
+import { clienteService } from '../../../services/ventas';
+import { alertaService } from '../../../services/inventario';
 
 // Styled Components con temática El Piñón
 const DashboardContainer = styled(Box)({

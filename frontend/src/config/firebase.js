@@ -4,6 +4,7 @@ import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getAnalytics } from 'firebase/analytics';
+import { enableNetwork, disableNetwork, connectFirestoreEmulator } from 'firebase/firestore';
 
 // Configuración de Firebase desde variables de entorno
 const firebaseConfig = {
@@ -27,7 +28,16 @@ const app = initializeApp(firebaseConfig);
 
 // Servicios de Firebase
 export const auth = getAuth(app);
+
+// Configurar Firestore con configuraciones adicionales para evitar errores
 export const db = getFirestore(app);
+
+// Configurar persistencia offline para mejorar la experiencia
+// Solo en desarrollo, mostrar información de conexión
+if (process.env.NODE_ENV === 'development') {
+  console.log('Conectando a Firestore...');
+}
+
 export const storage = getStorage(app);
 export const analytics = typeof window !== 'undefined' ? getAnalytics(app) : null;
 

@@ -1,5 +1,6 @@
 import api from './api';
 import { Categoria, Proveedor, Producto, ProductoFormData, ApiResponse } from '../types';
+import { firebaseProductService } from './firebaseAdapter';
 
 // Servicios para Categorías
 export const categoriaService = {

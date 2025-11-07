@@ -28,7 +28,7 @@ import {
   AttachMoney as MoneyIcon,
   Search as SearchIcon
 } from '@mui/icons-material';
-import { productoService, Producto } from '../../services/productos';
+import { productoService, Producto } from '../../../services/productos';
 
 // Función para formatear moneda
 const formatCurrency = (amount: number): string => {

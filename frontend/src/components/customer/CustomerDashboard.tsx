@@ -5,29 +5,15 @@ import {
   Typography,
   Card,
   CardContent,
-  Button,
   Avatar,
-  Badge,
-  AppBar,
-  Toolbar,
-  IconButton,
-  Menu,
-  MenuItem,
   Tabs,
   Tab,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
-import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
-import PersonIcon from '@mui/icons-material/Person';
 import ShoppingBagIcon from '@mui/icons-material/ShoppingBag';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import PaymentIcon from '@mui/icons-material/Payment';
 import TrackChangesIcon from '@mui/icons-material/TrackChanges';
-import LogoutIcon from '@mui/icons-material/Logout';
-import { useNavigate } from 'react-router-dom';
-import { useCart } from '../../context/CartContext';
-import { auth } from '../../config/firebase';
-import { signOut } from 'firebase/auth';
 
 // Componentes de las diferentes secciones
 import CustomerProfile from './CustomerProfile';
@@ -38,11 +24,6 @@ import CustomerPayments from './CustomerPayments';
 const DashboardContainer = styled(Box)({
   minHeight: '100vh',
   background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
-});
-
-const HeaderBar = styled(AppBar)({
-  background: 'linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%)',
-  boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
 });
 
 const StatsCard = styled(Card)({
@@ -67,27 +48,7 @@ const TabPanel = (props: { children?: React.ReactNode; value: number; index: num
 };
 
 const CustomerDashboard: React.FC = () => {
-  const navigate = useNavigate();
-  const { getTotalItems } = useCart();
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [tabValue, setTabValue] = useState(0);
-
-  const handleMenu = (event: React.MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleClose = () => {
-    setAnchorEl(null);
-  };
-
-  const handleLogout = async () => {
-    try {
-      await signOut(auth);
-      navigate('/');
-    } catch (error) {
-      console.error('Error al cerrar sesión:', error);
-    }
-  };
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
@@ -95,60 +56,21 @@ const CustomerDashboard: React.FC = () => {
 
   return (
     <DashboardContainer>
-      <HeaderBar position="static">
-        <Toolbar>
-          <Typography variant="h6" component="div" sx={{ flexGrow: 1, fontWeight: 'bold' }}>
-            El Piñón - Mi Cuenta
-          </Typography>
-          
-          <IconButton
-            color="inherit"
-            onClick={() => navigate('/productos')}
-            sx={{ mr: 2 }}
-          >
-            <Badge badgeContent={getTotalItems()} color="error">
-              <ShoppingCartIcon />
-            </Badge>
-          </IconButton>
-
-          <IconButton
-            size="large"
-            aria-label="account of current user"
-            aria-controls="menu-appbar"
-            aria-haspopup="true"
-            onClick={handleMenu}
-            color="inherit"
-          >
-            <PersonIcon />
-          </IconButton>
-          <Menu
-            id="menu-appbar"
-            anchorEl={anchorEl}
-            anchorOrigin={{
-              vertical: 'top',
-              horizontal: 'right',
-            }}
-            keepMounted
-            transformOrigin={{
-              vertical: 'top',
-              horizontal: 'right',
-            }}
-            open={Boolean(anchorEl)}
-            onClose={handleClose}
-          >
-            <MenuItem onClick={() => navigate('/')}>
-              <ShoppingBagIcon sx={{ mr: 1 }} />
-              Ir a la tienda
-            </MenuItem>
-            <MenuItem onClick={handleLogout}>
-              <LogoutIcon sx={{ mr: 1 }} />
-              Cerrar Sesión
-            </MenuItem>
-          </Menu>
-        </Toolbar>
-      </HeaderBar>
-
       <Container maxWidth="lg" sx={{ py: 4 }}>
+        {/* Título de la página */}
+        <Box sx={{ mb: 4, textAlign: 'center' }}>
+          <Typography variant="h3" component="h1" sx={{ 
+            fontWeight: 'bold', 
+            color: '#2e5a33',
+            mb: 1,
+            fontFamily: "'Playfair Display', serif"
+          }}>
+            Mi Cuenta
+          </Typography>
+          <Typography variant="h6" color="text.secondary">
+            Gestiona tu perfil y pedidos
+          </Typography>
+        </Box>
         {/* Stats Cards */}
         <Box sx={{ 
           display: 'grid', 
