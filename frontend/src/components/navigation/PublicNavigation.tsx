@@ -43,6 +43,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
 import { useCart } from '../../context/CartContext';
+import LoginModal from '../auth/LoginModal';
+import RegisterModal from '../auth/RegisterModal';
 
 // Styled Components para el header original
 const StyledHeader = styled('header')({
@@ -283,6 +285,8 @@ const PublicNavigation: React.FC = () => {
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [userMenuAnchor, setUserMenuAnchor] = useState<null | HTMLElement>(null);
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [registerModalOpen, setRegisterModalOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
@@ -367,8 +371,37 @@ const PublicNavigation: React.FC = () => {
     if (user) {
       navigate('/checkout');
     } else {
-      navigate('/login', { state: { from: '/checkout' } });
+      setLoginModalOpen(true);
     }
+  };
+
+  // Modal handlers
+  const handleLoginModalOpen = () => {
+    setLoginModalOpen(true);
+    setDrawerOpen(false); // Cerrar drawer si está abierto
+  };
+
+  const handleLoginModalClose = () => {
+    setLoginModalOpen(false);
+  };
+
+  const handleRegisterModalOpen = () => {
+    setRegisterModalOpen(true);
+    setDrawerOpen(false); // Cerrar drawer si está abierto
+  };
+
+  const handleRegisterModalClose = () => {
+    setRegisterModalOpen(false);
+  };
+
+  const handleSwitchToRegister = () => {
+    setLoginModalOpen(false);
+    setRegisterModalOpen(true);
+  };
+
+  const handleSwitchToLogin = () => {
+    setRegisterModalOpen(false);
+    setLoginModalOpen(true);
   };
 
   const formatCurrency = (amount: number) => {
@@ -493,13 +526,13 @@ const PublicNavigation: React.FC = () => {
         </>
       ) : (
         <List>
-          <ListItem onClick={() => handleMenuClick('/login')} sx={{ cursor: 'pointer', '&:hover': { backgroundColor: 'rgba(0, 0, 0, 0.04)' } }}>
+          <ListItem onClick={handleLoginModalOpen} sx={{ cursor: 'pointer', '&:hover': { backgroundColor: 'rgba(0, 0, 0, 0.04)' } }}>
             <ListItemIcon>
               <LoginIcon />
             </ListItemIcon>
             <ListItemText primary="Iniciar Sesión" />
           </ListItem>
-          <ListItem onClick={() => handleMenuClick('/register')} sx={{ cursor: 'pointer', '&:hover': { backgroundColor: 'rgba(0, 0, 0, 0.04)' } }}>
+          <ListItem onClick={handleRegisterModalOpen} sx={{ cursor: 'pointer', '&:hover': { backgroundColor: 'rgba(0, 0, 0, 0.04)' } }}>
             <ListItemIcon>
               <PersonAddIcon />
             </ListItemIcon>
@@ -565,7 +598,7 @@ const PublicNavigation: React.FC = () => {
                 </UserInfo>
               </UserProfile>
             ) : (
-              <LoginButton onClick={() => navigate('/login')}>
+              <LoginButton onClick={handleLoginModalOpen}>
                 <PersonIcon sx={{ width: 20, height: 20 }} />
                 Ingresar
               </LoginButton>
@@ -831,6 +864,19 @@ const PublicNavigation: React.FC = () => {
           )}
         </Box>
       </Drawer>
+
+      {/* Modales de Login y Register */}
+      <LoginModal
+        open={loginModalOpen}
+        onClose={handleLoginModalClose}
+        onSwitchToRegister={handleSwitchToRegister}
+      />
+      
+      <RegisterModal
+        open={registerModalOpen}
+        onClose={handleRegisterModalClose}
+        onSwitchToLogin={handleSwitchToLogin}
+      />
     </>
   );
 };
