@@ -1,16 +1,16 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { Product } from '../services';
+import { Producto } from '../services/firestore-productos';
 
 export interface CartItem {
-  product: Product;
+  product: Producto;
   quantity: number;
 }
 
 interface CartContextType {
   items: CartItem[];
-  addToCart: (product: Product, quantity: number) => void;
-  removeFromCart: (productId: number) => void;
-  updateQuantity: (productId: number, quantity: number) => void;
+  addToCart: (product: Producto, quantity: number) => void;
+  removeFromCart: (productId: string) => void;
+  updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
   getTotalItems: () => number;
   getTotalPrice: () => number;
@@ -50,29 +50,29 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
     localStorage.setItem('abarrotes-cart', JSON.stringify(items));
   }, [items]);
 
-  const addToCart = (product: Product, quantity: number) => {
+  const addToCart = (product: Producto, quantity: number) => {
     setItems(prevItems => {
-      const existingItem = prevItems.find(item => item.product.id === product.id);
+      const existingItem = prevItems.find(item => item.product.id_producto === product.id_producto);
       
       if (existingItem) {
         // Si el producto ya existe, actualizar cantidad
         return prevItems.map(item =>
-          item.product.id === product.id
-            ? { ...item, quantity: Math.min(item.quantity + quantity, product.stock_actual) }
+          item.product.id_producto === product.id_producto
+            ? { ...item, quantity: Math.min(item.quantity + quantity, product.stock_disponible) }
             : item
         );
       } else {
         // Si es un producto nuevo, agregarlo
-        return [...prevItems, { product, quantity: Math.min(quantity, product.stock_actual) }];
+        return [...prevItems, { product, quantity: Math.min(quantity, product.stock_disponible) }];
       }
     });
   };
 
-  const removeFromCart = (productId: number) => {
-    setItems(prevItems => prevItems.filter(item => item.product.id !== productId));
+  const removeFromCart = (productId: string) => {
+    setItems(prevItems => prevItems.filter(item => item.product.id_producto !== productId));
   };
 
-  const updateQuantity = (productId: number, quantity: number) => {
+  const updateQuantity = (productId: string, quantity: number) => {
     if (quantity <= 0) {
       removeFromCart(productId);
       return;
@@ -80,10 +80,10 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 
     setItems(prevItems =>
       prevItems.map(item => {
-        if (item.product.id === productId) {
+        if (item.product.id_producto === productId) {
           return {
             ...item,
-            quantity: Math.min(quantity, item.product.stock_actual)
+            quantity: Math.min(quantity, item.product.stock_disponible)
           };
         }
         return item;
@@ -101,9 +101,7 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 
   const getTotalPrice = (): number => {
     return items.reduce((total, item) => {
-      const price = typeof item.product.precio_venta === 'string' 
-        ? parseFloat(item.product.precio_venta) 
-        : item.product.precio_venta;
+      const price = item.product.precio;
       return total + (price * item.quantity);
     }, 0);
   };

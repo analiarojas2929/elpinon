@@ -5,16 +5,30 @@ import {
   InputAdornment, FormControl, InputLabel, Select, MenuItem
 } from '@mui/material';
 import { Search, Add, Remove, ShoppingCart } from '@mui/icons-material';
-import { productService, Product, formatPrice, getProductImage } from '../../services';
+import { productosFirestore, Producto } from '../../services/firestore-productos';
 import { useCart } from '../../context';
 
+// Función simple para formatear precio
+const formatPrice = (amount: number): string => {
+  return new Intl.NumberFormat('es-CL', {
+    style: 'currency',
+    currency: 'CLP',
+    minimumFractionDigits: 0,
+  }).format(amount);
+};
+
+// Función para obtener imagen del producto
+const getProductImage = (product: Producto): string => {
+  return product.url_imagen || 'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=400&h=300&fit=crop&auto=format';
+};
+
 const ProductCatalog: React.FC = () => {
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<Producto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
-  const [quantities, setQuantities] = useState<{ [key: number]: number }>({});
+  const [quantities, setQuantities] = useState<{ [key: string]: number }>({});
   
   const { addToCart } = useCart();
 
@@ -26,28 +40,30 @@ const ProductCatalog: React.FC = () => {
   const loadProducts = async () => {
     setLoading(true);
     try {
-      console.log('🔄 Iniciando carga de productos...');
-      const data = await productService.getProducts();
-      console.log('📦 Datos recibidos de la API:', data);
+      console.log('🔄 Iniciando carga de productos desde Firestore...');
+      const data = await productosFirestore.getAll();
+      console.log('📦 Datos recibidos de Firestore:', data);
       console.log('📊 Cantidad de productos:', data.length);
       
       // Filtrar solo productos activos con stock disponible
-      const availableProducts = data.filter((product: Product) => {
-        console.log(`Producto ${product.nombre}: activo=${product.activo}, stock=${product.stock_actual}`);
-        return product.activo && product.stock_actual > 0;
+      const availableProducts = data.filter((product: Producto) => {
+        console.log(`Producto ${product.nombre_producto}: activo=${product.esta_activo}, stock=${product.stock_disponible}`);
+        return product.esta_activo && product.stock_disponible > 0;
       });
       console.log('✅ Productos disponibles después del filtro:', availableProducts.length);
       setProducts(availableProducts);
       
       // Inicializar cantidades
-      const initialQuantities: { [key: number]: number } = {};
-      availableProducts.forEach((product: Product) => {
-        initialQuantities[product.id] = 1;
+      const initialQuantities: { [key: string]: number } = {};
+      availableProducts.forEach((product: Producto) => {
+        if (product.id_producto) {
+          initialQuantities[product.id_producto] = 1;
+        }
       });
       setQuantities(initialQuantities);
     } catch (error) {
       console.error('❌ Error al cargar productos:', error);
-      setError('Error al cargar productos: ' + (error as any).message);
+      setError('Error al cargar productos desde Firestore: ' + (error as any).message);
     } finally {
       setLoading(false);
     }
@@ -55,20 +71,20 @@ const ProductCatalog: React.FC = () => {
 
   // Filtrar productos
   const filteredProducts = products.filter(product => {
-    const matchesSearch = product.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         product.descripcion.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = !categoryFilter || product.categoria_nombre === categoryFilter;
+    const matchesSearch = product.nombre_producto.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         (product.descripcion?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
+    const matchesCategory = !categoryFilter || product.id_categoria === categoryFilter;
     return matchesSearch && matchesCategory;
   });
 
   // Obtener categorías únicas
-  const categorySet = new Set(products.map((product: Product) => product.categoria_nombre));
-  const categories = Array.from(categorySet);
+  const categoryIds = new Set(products.map((product: Producto) => product.id_categoria).filter(Boolean));
+  const categories = Array.from(categoryIds);
 
   // Manejar cantidad
-  const handleQuantityChange = (productId: number, newQuantity: number) => {
-    const product = products.find(p => p.id === productId);
-    if (product && newQuantity >= 1 && newQuantity <= product.stock_actual) {
+  const handleQuantityChange = (productId: string, newQuantity: number) => {
+    const product = products.find(p => p.id_producto === productId);
+    if (product && newQuantity >= 1 && newQuantity <= product.stock_disponible) {
       setQuantities({
         ...quantities,
         [productId]: newQuantity
@@ -77,8 +93,8 @@ const ProductCatalog: React.FC = () => {
   };
 
   // Agregar al carrito
-  const handleAddToCart = (product: Product) => {
-    const quantity = quantities[product.id] || 1;
+  const handleAddToCart = (product: Producto) => {
+    const quantity = product.id_producto ? (quantities[product.id_producto] || 1) : 1;
     addToCart(product, quantity);
   };
 
@@ -141,9 +157,9 @@ const ProductCatalog: React.FC = () => {
             label="Categoría"
           >
             <MenuItem value="">Todas las categorías</MenuItem>
-            {categories.map(category => (
-              <MenuItem key={category} value={category}>
-                {category}
+            {categories.map(categoryId => (
+              <MenuItem key={categoryId} value={categoryId}>
+                {categoryId}
               </MenuItem>
             ))}
           </Select>
@@ -157,14 +173,14 @@ const ProductCatalog: React.FC = () => {
           <Typography>Productos después del filtro: {filteredProducts.length}</Typography>
           {products.length > 0 && (
             <Typography variant="body2" sx={{ mt: 1 }}>
-              Productos disponibles: {products.map(p => `${p.nombre} (activo: ${p.activo}, stock: ${p.stock_actual})`).join(', ')}
+              Productos disponibles: {products.map(p => `${p.nombre_producto} (activo: ${p.esta_activo}, stock: ${p.stock_disponible})`).join(', ')}
             </Typography>
           )}
         </Alert>
       ) : (
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(3, 1fr)', lg: 'repeat(4, 1fr)' }, gap: 3 }}>
           {filteredProducts.map((product) => (
-            <Box key={product.id}>
+            <Box key={product.id_producto}>
               <Card 
                 sx={{ 
                   height: '100%',
@@ -181,7 +197,7 @@ const ProductCatalog: React.FC = () => {
                   component="img"
                   height="200"
                   image={getProductImage(product)}
-                  alt={product.nombre}
+                  alt={product.nombre_producto}
                   sx={{ 
                     objectFit: 'cover',
                     backgroundColor: '#f5f5f5'
@@ -196,14 +212,14 @@ const ProductCatalog: React.FC = () => {
                 <CardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
                   {/* Categoría */}
                   <Chip 
-                    label={product.categoria_nombre}
+                    label={product.id_categoria || 'Sin categoría'}
                     size="small"
                     sx={{ alignSelf: 'flex-start', mb: 1 }}
                   />
                   
                   {/* Nombre */}
                   <Typography variant="h6" component="h2" gutterBottom>
-                    {product.nombre}
+                    {product.nombre_producto}
                   </Typography>
                   
                   {/* Descripción */}
@@ -225,35 +241,37 @@ const ProductCatalog: React.FC = () => {
                   {/* Precio y stock */}
                   <Box sx={{ mb: 2 }}>
                     <Typography variant="h6" color="primary" sx={{ mb: 0.5, fontWeight: 'bold' }}>
-                      {formatPrice(product.precio_venta)}
+                      {formatPrice(product.precio)}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      Stock: {product.stock_actual} {product.unidad_medida}
+                      Stock: {product.stock_disponible} unidades
                     </Typography>
                   </Box>
                   
                   {/* Controles de cantidad */}
-                  <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                    <Button
-                      size="small"
-                      onClick={() => handleQuantityChange(product.id, quantities[product.id] - 1)}
-                      disabled={quantities[product.id] <= 1}
-                    >
-                      <Remove />
-                    </Button>
-                    
-                    <Typography sx={{ mx: 2, minWidth: 30, textAlign: 'center' }}>
-                      {quantities[product.id]}
-                    </Typography>
-                    
-                    <Button
-                      size="small"
-                      onClick={() => handleQuantityChange(product.id, quantities[product.id] + 1)}
-                      disabled={quantities[product.id] >= product.stock_actual}
-                    >
-                      <Add />
-                    </Button>
-                  </Box>
+                  {product.id_producto && (
+                    <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                      <Button
+                        size="small"
+                        onClick={() => handleQuantityChange(product.id_producto!, quantities[product.id_producto!] - 1)}
+                        disabled={quantities[product.id_producto!] <= 1}
+                      >
+                        <Remove />
+                      </Button>
+                      
+                      <Typography sx={{ mx: 2, minWidth: 30, textAlign: 'center' }}>
+                        {quantities[product.id_producto!]}
+                      </Typography>
+                      
+                      <Button
+                        size="small"
+                        onClick={() => handleQuantityChange(product.id_producto!, quantities[product.id_producto!] + 1)}
+                        disabled={quantities[product.id_producto!] >= product.stock_disponible}
+                      >
+                        <Add />
+                      </Button>
+                    </Box>
+                  )}
                   
                   {/* Botón agregar al carrito */}
                   <Button

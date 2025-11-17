@@ -2,8 +2,7 @@
  * Script de Migración de Oracle SQL a Firestore
  * El Piñón - Hacienda Las Araucarias
  * 
- * Este archivo contiene funciones para inicializar la estructura de Firestore
- * basada en el esquema SQL de Oracle
+ * Este archivo inicializa Firestore con los mismos nombres de tablas y campos de Oracle
  */
 
 import { 
@@ -22,10 +21,11 @@ import { db } from '../config/firebase';
 /**
  * ============================================
  * PASO 1: INICIALIZAR TABLAS DE REFERENCIA
+ * (Catálogos - mismo contenido que en Oracle)
  * ============================================
  */
 
-// Roles de usuario
+// roles_usuario
 export const initRolesUsuario = async () => {
   const roles = [
     { codigo: 'cliente', descripcion: 'Cliente' },
@@ -41,10 +41,10 @@ export const initRolesUsuario = async () => {
   });
 
   await batch.commit();
-  console.log('✅ Roles de usuario inicializados');
+  console.log('✅ roles_usuario inicializados');
 };
 
-// Estados de pedido
+// estados_pedido
 export const initEstadosPedido = async () => {
   const estados = [
     { codigo: 'recibido', descripcion: 'Recibido' },
@@ -63,10 +63,10 @@ export const initEstadosPedido = async () => {
   });
 
   await batch.commit();
-  console.log('✅ Estados de pedido inicializados');
+  console.log('✅ estados_pedido inicializados');
 };
 
-// Métodos de entrega
+// metodos_entrega
 export const initMetodosEntrega = async () => {
   const metodos = [
     { codigo: 'despacho', descripcion: 'Despacho a domicilio' },
@@ -81,10 +81,10 @@ export const initMetodosEntrega = async () => {
   });
 
   await batch.commit();
-  console.log('✅ Métodos de entrega inicializados');
+  console.log('✅ metodos_entrega inicializados');
 };
 
-// Estados de boleta
+// estados_boleta
 export const initEstadosBoleta = async () => {
   const estados = [
     { codigo: 'pendiente', descripcion: 'Pendiente' },
@@ -100,10 +100,10 @@ export const initEstadosBoleta = async () => {
   });
 
   await batch.commit();
-  console.log('✅ Estados de boleta inicializados');
+  console.log('✅ estados_boleta inicializados');
 };
 
-// Métodos de pago
+// metodos_pago
 export const initMetodosPago = async () => {
   const metodos = [
     { codigo: 'efectivo', descripcion: 'Efectivo' },
@@ -120,10 +120,10 @@ export const initMetodosPago = async () => {
   });
 
   await batch.commit();
-  console.log('✅ Métodos de pago inicializados');
+  console.log('✅ metodos_pago inicializados');
 };
 
-// Estados de pago
+// estados_pago
 export const initEstadosPago = async () => {
   const estados = [
     { codigo: 'pendiente', descripcion: 'Pendiente' },
@@ -140,7 +140,7 @@ export const initEstadosPago = async () => {
   });
 
   await batch.commit();
-  console.log('✅ Estados de pago inicializados');
+  console.log('✅ estados_pago inicializados');
 };
 
 /**
@@ -206,42 +206,39 @@ export const initConfiguracionEnvios = async () => {
 /**
  * ============================================
  * PASO 3: CATEGORÍAS DE EJEMPLO
+ * (Usando nombres exactos de Oracle: nombre_categoria, slug, etc.)
  * ============================================
  */
 
 export const initCategorias = async () => {
   const categorias = [
     {
-      nombreCategoria: 'Menestras',
+      nombre_categoria: 'Menestras',
       slug: 'menestras',
       descripcion: 'Legumbres y granos seleccionados de nuestra hacienda',
-      estaActiva: true,
-      productoCount: 0,
-      createdAt: Timestamp.now()
+      esta_activa: true,
+      fecha_creacion: Timestamp.now()
     },
     {
-      nombreCategoria: 'Cereales',
+      nombre_categoria: 'Cereales',
       slug: 'cereales',
       descripcion: 'Cereales orgánicos cultivados en nuestros campos',
-      estaActiva: true,
-      productoCount: 0,
-      createdAt: Timestamp.now()
+      esta_activa: true,
+      fecha_creacion: Timestamp.now()
     },
     {
-      nombreCategoria: 'Productos Artesanales',
+      nombre_categoria: 'Productos Artesanales',
       slug: 'productos-artesanales',
       descripcion: 'Mermeladas, conservas y productos hechos a mano',
-      estaActiva: true,
-      productoCount: 0,
-      createdAt: Timestamp.now()
+      esta_activa: true,
+      fecha_creacion: Timestamp.now()
     },
     {
-      nombreCategoria: 'Aceites y Vinagres',
+      nombre_categoria: 'Aceites y Vinagres',
       slug: 'aceites-vinagres',
       descripcion: 'Aceites prensados en frío y vinagres artesanales',
-      estaActiva: true,
-      productoCount: 0,
-      createdAt: Timestamp.now()
+      esta_activa: true,
+      fecha_creacion: Timestamp.now()
     }
   ];
 
@@ -253,7 +250,7 @@ export const initCategorias = async () => {
   });
 
   await batch.commit();
-  console.log('✅ Categorías inicializadas');
+  console.log('✅ categorias inicializadas');
 };
 
 /**

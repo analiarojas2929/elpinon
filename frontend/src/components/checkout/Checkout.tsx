@@ -35,7 +35,21 @@ import CreditCardIcon from '@mui/icons-material/CreditCard';
 import SecurityIcon from '@mui/icons-material/Security';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
-import { formatPrice, getProductImage } from '../../services';
+import { Producto } from '../../services/firestore-productos';
+
+// Helper functions locales
+const formatPrice = (price: number): string => {
+  return new Intl.NumberFormat('es-CL', {
+    style: 'currency',
+    currency: 'CLP',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(price);
+};
+
+const getProductImage = (producto: Producto): string => {
+  return producto.url_imagen || '/assets/producto-placeholder.png';
+};
 
 const CheckoutContainer = styled(Container)({
   background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
@@ -205,22 +219,22 @@ const Checkout: React.FC = () => {
             </Typography>
             <List>
               {items.map((item, index) => (
-                <React.Fragment key={item.product.id}>
+                <React.Fragment key={item.product.id_producto}>
                   <ListItem>
                     <ListItemAvatar>
                       <Avatar
                         src={getProductImage(item.product)}
-                        alt={item.product.nombre}
+                        alt={item.product.nombre_producto}
                         sx={{ width: 60, height: 60, borderRadius: '12px' }}
                       />
                     </ListItemAvatar>
                     <ListItemText
-                      primary={item.product.nombre}
-                      secondary={`Cantidad: ${item.quantity} - ${formatPrice(item.product.precio_venta)} c/u`}
+                      primary={item.product.nombre_producto}
+                      secondary={`Cantidad: ${item.quantity} - ${formatPrice(item.product.precio)} c/u`}
                       sx={{ ml: 2 }}
                     />
                     <Typography variant="subtitle1" sx={{ fontWeight: 'bold', color: '#2e5a33' }}>
-                      {formatPrice(Number(item.product.precio_venta) * item.quantity)}
+                      {formatPrice(Number(item.product.precio) * item.quantity)}
                     </Typography>
                   </ListItem>
                   {index < items.length - 1 && <Divider />}
@@ -375,8 +389,8 @@ const Checkout: React.FC = () => {
                   📦 Productos ({getTotalItems()})
                 </Typography>
                 {items.slice(0, 3).map(item => (
-                  <Typography key={item.product.id} variant="body2" color="textSecondary">
-                    • {item.product.nombre} x{item.quantity}
+                  <Typography key={item.product.id_producto} variant="body2" color="textSecondary">
+                    • {item.product.nombre_producto} x{item.quantity}
                   </Typography>
                 ))}
                 {items.length > 3 && (

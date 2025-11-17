@@ -77,17 +77,17 @@ const CartPage: React.FC = () => {
   const { items, updateQuantity, removeFromCart, getTotalItems, getTotalPrice, clearCart } = useCart();
   const { user } = useFirebaseAuth();
 
-  const handleIncrement = (productId: number, currentQuantity: number) => {
+  const handleIncrement = (productId: string, currentQuantity: number) => {
     updateQuantity(productId, currentQuantity + 1);
   };
 
-  const handleDecrement = (productId: number, currentQuantity: number) => {
+  const handleDecrement = (productId: string, currentQuantity: number) => {
     if (currentQuantity > 1) {
       updateQuantity(productId, currentQuantity - 1);
     }
   };
 
-  const handleRemoveItem = (productId: number) => {
+  const handleRemoveItem = (productId: string) => {
     removeFromCart(productId);
   };
 
@@ -164,26 +164,26 @@ const CartPage: React.FC = () => {
           </Box>
 
           {items.map((item) => (
-            <CartItemCard key={item.product.id} elevation={2}>
+            <CartItemCard key={item.product.id_producto} elevation={2}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 {/* Imagen del producto */}
                 <Box sx={{ flexShrink: 0 }}>
                   <ProductImage 
-                    src={item.product.imagen || 'https://via.placeholder.com/80'} 
-                    alt={item.product.nombre}
+                    src={item.product.url_imagen || 'https://via.placeholder.com/80'} 
+                    alt={item.product.nombre_producto}
                   />
                 </Box>
 
                 {/* Información del producto */}
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
-                    {item.product.nombre}
+                    {item.product.nombre_producto}
                   </Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                     {item.product.descripcion}
                   </Typography>
                   <Typography variant="h6" color="primary.main" sx={{ fontWeight: 700 }}>
-                    {formatCurrency(typeof item.product.precio_venta === 'string' ? parseFloat(item.product.precio_venta) : item.product.precio_venta)}
+                    {formatCurrency(item.product.precio)}
                   </Typography>
                 </Box>
 
@@ -191,7 +191,7 @@ const CartPage: React.FC = () => {
                 <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
                   <QuantityButton 
                     size="small"
-                    onClick={() => handleIncrement(item.product.id, item.quantity)}
+                    onClick={() => item.product.id_producto && handleIncrement(item.product.id_producto, item.quantity)}
                   >
                     <AddIcon fontSize="small" />
                   </QuantityButton>
@@ -202,7 +202,7 @@ const CartPage: React.FC = () => {
                   
                   <QuantityButton 
                     size="small"
-                    onClick={() => handleDecrement(item.product.id, item.quantity)}
+                    onClick={() => item.product.id_producto && handleDecrement(item.product.id_producto, item.quantity)}
                   >
                     <RemoveIcon fontSize="small" />
                   </QuantityButton>
@@ -211,12 +211,12 @@ const CartPage: React.FC = () => {
                 {/* Subtotal y eliminar */}
                 <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1, minWidth: 100 }}>
                   <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                    {formatCurrency((typeof item.product.precio_venta === 'string' ? parseFloat(item.product.precio_venta) : item.product.precio_venta) * item.quantity)}
+                    {formatCurrency(item.product.precio * item.quantity)}
                   </Typography>
                   <IconButton 
                     color="error" 
                     size="small"
-                    onClick={() => handleRemoveItem(item.product.id)}
+                    onClick={() => item.product.id_producto && handleRemoveItem(item.product.id_producto)}
                   >
                     <DeleteIcon fontSize="small" />
                   </IconButton>

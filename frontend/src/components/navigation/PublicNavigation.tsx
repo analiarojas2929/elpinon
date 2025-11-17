@@ -352,17 +352,17 @@ const PublicNavigation: React.FC = () => {
     setCartDrawerOpen(!cartDrawerOpen);
   };
 
-  const handleCartIncrement = (productId: number, currentQuantity: number) => {
+  const handleCartIncrement = (productId: string, currentQuantity: number) => {
     updateQuantity(productId, currentQuantity + 1);
   };
 
-  const handleCartDecrement = (productId: number, currentQuantity: number) => {
+  const handleCartDecrement = (productId: string, currentQuantity: number) => {
     if (currentQuantity > 1) {
       updateQuantity(productId, currentQuantity - 1);
     }
   };
 
-  const handleCartRemoveItem = (productId: number) => {
+  const handleCartRemoveItem = (productId: string) => {
     removeFromCart(productId);
   };
 
@@ -732,7 +732,7 @@ const PublicNavigation: React.FC = () => {
               <Box sx={{ flex: 1, overflowY: 'auto', mb: 2 }}>
                 {items.map((item) => (
                   <Box
-                    key={item.product.id}
+                    key={item.product.id_producto}
                     sx={{
                       display: 'flex',
                       alignItems: 'center',
@@ -747,8 +747,8 @@ const PublicNavigation: React.FC = () => {
                     {/* Imagen del producto */}
                     <Box
                       component="img"
-                      src={item.product.imagen || 'https://via.placeholder.com/60'}
-                      alt={item.product.nombre}
+                      src={item.product.url_imagen || 'https://via.placeholder.com/60'}
+                      alt={item.product.nombre_producto}
                       sx={{
                         width: 60,
                         height: 60,
@@ -761,10 +761,10 @@ const PublicNavigation: React.FC = () => {
                     {/* Info del producto */}
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
-                        {item.product.nombre}
+                        {item.product.nombre_producto}
                       </Typography>
                       <Typography variant="body2" color="primary.main" sx={{ fontWeight: 700 }}>
-                        {formatCurrency(typeof item.product.precio_venta === 'string' ? parseFloat(item.product.precio_venta) : item.product.precio_venta)}
+                        {formatCurrency(item.product.precio)}
                       </Typography>
                     </Box>
 
@@ -772,7 +772,7 @@ const PublicNavigation: React.FC = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <IconButton
                         size="small"
-                        onClick={() => handleCartDecrement(item.product.id, item.quantity)}
+                        onClick={() => item.product.id_producto && handleCartDecrement(item.product.id_producto, item.quantity)}
                         sx={{
                           bgcolor: '#2e5a33',
                           color: 'white',
@@ -790,7 +790,7 @@ const PublicNavigation: React.FC = () => {
                       
                       <IconButton
                         size="small"
-                        onClick={() => handleCartIncrement(item.product.id, item.quantity)}
+                        onClick={() => item.product.id_producto && handleCartIncrement(item.product.id_producto, item.quantity)}
                         sx={{
                           bgcolor: '#2e5a33',
                           color: 'white',
@@ -804,7 +804,7 @@ const PublicNavigation: React.FC = () => {
                       
                       <IconButton
                         size="small"
-                        onClick={() => handleCartRemoveItem(item.product.id)}
+                        onClick={() => item.product.id_producto && handleCartRemoveItem(item.product.id_producto)}
                         sx={{ color: 'error.main', ml: 1 }}
                       >
                         <DeleteIcon fontSize="small" />

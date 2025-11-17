@@ -23,7 +23,20 @@ import {
   Delete
 } from '@mui/icons-material';
 import { useCart } from '../../context';
-import { formatPrice, getProductImage } from '../../services';
+import { Producto } from '../../services/firestore-productos';
+
+// Funciones helper
+const formatPrice = (amount: number): string => {
+  return new Intl.NumberFormat('es-CL', {
+    style: 'currency',
+    currency: 'CLP',
+    minimumFractionDigits: 0,
+  }).format(amount);
+};
+
+const getProductImage = (product: Producto): string => {
+  return product.url_imagen || 'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=400&h=300&fit=crop&auto=format';
+};
 
 interface CartDrawerProps {
   open: boolean;
@@ -33,7 +46,7 @@ interface CartDrawerProps {
 export const CartDrawer: React.FC<CartDrawerProps> = ({ open, onClose }) => {
   const { items, updateQuantity, removeFromCart, clearCart, getTotalPrice } = useCart();
 
-  const handleQuantityChange = (productId: number, newQuantity: number) => {
+  const handleQuantityChange = (productId: string, newQuantity: number) => {
     updateQuantity(productId, newQuantity);
   };
 
@@ -77,26 +90,26 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ open, onClose }) => {
         <>
           <List sx={{ flexGrow: 1, maxHeight: 'calc(100vh - 200px)', overflow: 'auto' }}>
             {items.map((item) => (
-              <ListItem key={item.product.id} sx={{ px: 0 }}>
+              <ListItem key={item.product.id_producto} sx={{ px: 0 }}>
                 <ListItemAvatar>
                   <Avatar
                     src={getProductImage(item.product)}
-                    alt={item.product.nombre}
+                    alt={item.product.nombre_producto}
                     sx={{ width: 60, height: 60 }}
                   />
                 </ListItemAvatar>
                 
                 <ListItemText
-                  primary={item.product.nombre}
+                  primary={item.product.nombre_producto}
                   secondary={
                     <>
                       <Typography variant="body2" color="primary">
-                        {formatPrice(item.product.precio_venta)}
+                        {formatPrice(item.product.precio)}
                       </Typography>
                       <Box sx={{ display: 'flex', alignItems: 'center', mt: 1 }}>
                         <IconButton
                           size="small"
-                          onClick={() => handleQuantityChange(item.product.id, item.quantity - 1)}
+                          onClick={() => item.product.id_producto && handleQuantityChange(item.product.id_producto, item.quantity - 1)}
                           disabled={item.quantity <= 1}
                         >
                           <Remove fontSize="small" />
@@ -106,8 +119,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ open, onClose }) => {
                         </Typography>
                         <IconButton
                           size="small"
-                          onClick={() => handleQuantityChange(item.product.id, item.quantity + 1)}
-                          disabled={item.quantity >= item.product.stock_actual}
+                          onClick={() => item.product.id_producto && handleQuantityChange(item.product.id_producto, item.quantity + 1)}
+                          disabled={item.quantity >= item.product.stock_disponible}
                         >
                           <Add fontSize="small" />
                         </IconButton>
@@ -120,15 +133,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ open, onClose }) => {
                 <ListItemSecondaryAction>
                   <Box sx={{ textAlign: 'right' }}>
                     <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-                      {formatPrice(
-                        (typeof item.product.precio_venta === 'string' 
-                          ? parseFloat(item.product.precio_venta) 
-                          : item.product.precio_venta) * item.quantity
-                      )}
+                      {formatPrice(item.product.precio * item.quantity)}
                     </Typography>
                     <IconButton
                       size="small"
-                      onClick={() => removeFromCart(item.product.id)}
+                      onClick={() => item.product.id_producto && removeFromCart(item.product.id_producto)}
                       color="error"
                     >
                       <Delete fontSize="small" />

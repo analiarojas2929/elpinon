@@ -1,320 +1,285 @@
 # Esquema Firestore para El Piñón - Hacienda Las Araucarias
+## Mapeo exacto de Oracle SQL → Firestore NoSQL
 
 ## 📊 Estructura de Colecciones y Documentos
 
-### 🔑 Reglas de diseño NoSQL aplicadas:
-1. **Desnormalización**: Duplicar datos frecuentemente consultados
-2. **Referencias**: Para relaciones muchos-a-muchos
-3. **Subcollections**: Para datos jerárquicos
-4. **Embedding**: Para datos que siempre se consultan juntos
+### 🔑 Principios de diseño aplicados:
+1. **Nombres idénticos**: Mantener los mismos nombres de campos de Oracle
+2. **Desnormalización estratégica**: Solo donde mejore el rendimiento
+3. **Subcollections**: Para relaciones uno-a-muchos
+4. **Embedding limitado**: Solo para datos que siempre se consultan juntos
 
 ---
 
 ## 📁 Colecciones Principales
 
-### 1️⃣ `/users/{userId}`
+### 1️⃣ `/usuarios/{id_usuario}` 
+**Mapeo de tabla: `usuarios`**
+
 ```javascript
 {
-  uid: "firebase_auth_uid",
-  username: "usuario123",
-  nombre: "Juan",
-  apellido: "Pérez",
-  email: "juan@email.com",
+  // ID generado por Firestore (equivale a id_usuario)
+  id_usuario: "auto_generated_id",
+  
+  nombre_usuario: "juan.perez",
+  nombre_completo: "Juan Pérez González",
+  correo_electronico: "juan@email.com",
+  hash_contrasena: "firebase_auth_uid", // En Firestore usamos Firebase Auth
   telefono: "+56912345678",
   rol: "cliente", // "cliente" | "admin" | "repartidor"
-  isActive: true,
-  isStaff: false,
-  isSuperuser: false,
-  createdAt: timestamp,
-  lastLogin: timestamp,
-  
-  // Dirección principal (desnormalizada para acceso rápido)
-  direccionPrincipal: {
-    calle: "Av. Principal",
-    numero: "123",
-    comuna: "Santiago",
-    ciudad: "Santiago",
-    lat: -33.4489,
-    lng: -70.6693
-  }
+  esta_activo: true,
+  es_staff: false,
+  es_superusuario: false,
+  fecha_registro: timestamp,
+  ultimo_acceso: timestamp,
+  fecha_creacion: timestamp
 }
 ```
 
-#### Subcolección: `/users/{userId}/direcciones/{direccionId}`
+#### Subcolección: `/usuarios/{id_usuario}/direcciones/{id_direccion}`
+**Mapeo de tabla: `direcciones`**
+
 ```javascript
 {
-  calle: "Av. Secundaria",
-  numero: "456",
-  comuna: "Providencia",
+  id_direccion: "auto_generated_id",
+  id_usuario: "ref_to_parent", // Referencia al padre
+  calle: "Av. Libertador Bernardo O'Higgins",
+  numero: "1234",
+  comuna: "Santiago",
   ciudad: "Santiago",
-  instrucciones: "Dejar en portería",
-  lat: -33.4372,
-  lng: -70.6506,
-  principal: false,
-  createdAt: timestamp
+  instrucciones_entrega: "Dejar en portería, tocar timbre 301",
+  latitud: -33.4489,
+  longitud: -70.6693,
+  es_principal: true,
+  fecha_creacion: timestamp
 }
 ```
 
 ---
 
-### 2️⃣ `/categorias/{categoriaId}`
+### 2️⃣ `/categorias/{id_categoria}`
+**Mapeo de tabla: `categorias`**
+
 ```javascript
 {
-  nombre: "Menestras",
+  id_categoria: "auto_generated_id",
+  nombre_categoria: "Menestras",
   slug: "menestras",
-  descripcion: "Productos artesanales de la hacienda",
-  activo: true,
-  productoCount: 25, // Contador desnormalizado
-  createdAt: timestamp
+  descripcion: "Legumbres y granos seleccionados de nuestra hacienda",
+  esta_activa: true,
+  fecha_creacion: timestamp
 }
 ```
 
 ---
 
-### 3️⃣ `/productos/{productoId}`
+### 3️⃣ `/productos/{id_producto}`
+**Mapeo de tabla: `productos`**
+
 ```javascript
 {
-  categoriaId: "ref_to_categoria",
-  categoriaNombre: "Menestras", // Desnormalizado
-  nombre: "Porotos Negros 1kg",
-  descripcion: "Porotos negros orgánicos...",
+  id_producto: "auto_generated_id",
+  id_categoria: "ref_to_categoria",
+  nombre_producto: "Porotos Negros 1kg",
+  descripcion: "Porotos negros orgánicos cultivados en nuestra hacienda...",
   precio: 3500,
-  stock: 150,
-  imagenUrl: "https://storage.googleapis.com/.../producto.jpg",
-  sku: "PON-1KG-001",
-  activo: true,
-  
-  // Métricas desnormalizadas
-  rating: 4.5,
-  reviewCount: 12,
-  ventasTotales: 234,
-  
-  createdAt: timestamp,
-  updatedAt: timestamp
+  stock_disponible: 150,
+  url_imagen: "https://storage.googleapis.com/.../producto.jpg",
+  codigo_sku: "PON-1KG-001",
+  esta_activo: true,
+  fecha_creacion: timestamp,
+  fecha_actualizacion: timestamp
 }
 ```
 
-#### Subcolección: `/productos/{productoId}/reviews/{reviewId}`
+#### Subcolección: `/productos/{id_producto}/resenas_producto/{id_resena}`
+**Mapeo de tabla: `resenas_producto`**
+
 ```javascript
 {
-  usuarioId: "user_ref",
-  usuarioNombre: "Juan Pérez", // Desnormalizado
+  id_resena: "auto_generated_id",
+  id_producto: "ref_to_parent",
+  id_usuario: "ref_to_user",
   calificacion: 5,
-  comentario: "Excelente producto",
-  createdAt: timestamp
+  comentario: "Excelente producto, muy frescos",
+  fecha_creacion: timestamp
 }
 ```
 
-#### Subcolección: `/productos/{productoId}/stockMovimientos/{movimientoId}`
+#### Subcolección: `/productos/{id_producto}/movimientos_stock/{id_movimiento}`
+**Mapeo de tabla: `movimientos_stock`**
+
 ```javascript
 {
-  tipo: "entrada", // "entrada" | "salida" | "ajuste"
+  id_movimiento: "auto_generated_id",
+  id_producto: "ref_to_parent",
+  tipo_movimiento: "ingreso", // "ingreso" | "venta" | "ajuste" | "devolucion"
   cantidad: 50,
-  stockAnterior: 100,
-  stockNuevo: 150,
   origen: "Compra a proveedor X",
-  notas: "Lote 2024-11",
-  creadoEn: timestamp,
-  creadoPor: "admin_user_id"
+  notas: "Lote 2024-11-17",
+  fecha_movimiento: timestamp
 }
 ```
 
 ---
 
-### 4️⃣ `/pedidos/{pedidoId}`
+### 4️⃣ `/pedidos/{id_pedido}`
+**Mapeo de tabla: `pedidos`**
+
 ```javascript
 {
-  // IDs de referencia
-  usuarioId: "user_ref",
-  direccionId: "direccion_ref",
-  repartidorId: "repartidor_ref", // null si es retiro en tienda
+  id_pedido: "auto_generated_id",
+  id_usuario: "ref_to_user",
+  id_direccion: "ref_to_direccion",
+  id_repartidor: "ref_to_repartidor", // null si es retiro en tienda
   
-  // Datos desnormalizados del usuario
-  usuarioNombre: "Juan Pérez",
-  usuarioEmail: "juan@email.com",
-  usuarioTelefono: "+56912345678",
-  
-  // Dirección de entrega (desnormalizada)
-  direccionEntrega: {
-    calle: "Av. Principal",
-    numero: "123",
-    comuna: "Santiago",
-    ciudad: "Santiago",
-    instrucciones: "Dejar en portería",
-    lat: -33.4489,
-    lng: -70.6693
-  },
-  
-  // Datos del pedido
-  numeroOrden: "PED-2024-001234",
-  fechaCreacion: timestamp,
-  montoSubtotal: 15000,
-  montoEnvio: 2000,
-  montoTotal: 17000,
-  
-  // Estados
-  estado: "recibido", // "recibido" | "en_preparacion" | "listo_para_entrega" | "en_transito" | "entregado" | "cancelado"
-  metodoEntrega: "despacho", // "despacho" | "retiro_tienda"
-  
-  // Tracking
-  historialEstados: [
-    {
-      estado: "recibido",
-      fecha: timestamp,
-      nota: "Pedido recibido"
-    },
-    {
-      estado: "en_preparacion",
-      fecha: timestamp,
-      nota: "En preparación"
-    }
-  ],
-  
-  // Items del pedido (desnormalizados - datos congelados)
-  items: [
-    {
-      productoId: "prod_ref",
-      nombreProducto: "Porotos Negros 1kg",
-      sku: "PON-1KG-001",
-      cantidad: 2,
-      precioUnitario: 3500,
-      subtotal: 7000,
-      imagenUrl: "https://..."
-    },
-    {
-      productoId: "prod_ref_2",
-      nombreProducto: "Lentejas 500g",
-      sku: "LEN-500G-001",
-      cantidad: 3,
-      precioUnitario: 2500,
-      subtotal: 7500,
-      imagenUrl: "https://..."
-    }
-  ],
-  
-  notas: "Llamar antes de entregar",
-  createdAt: timestamp,
-  updatedAt: timestamp
+  fecha_pedido: timestamp,
+  monto_total: 17000,
+  estado: "recibido", // ver tabla estados_pedido
+  metodo_entrega: "despacho", // ver tabla metodos_entrega
+  notas_pedido: "Llamar antes de entregar",
+  fecha_creacion: timestamp
+}
+```
+
+#### Subcolección: `/pedidos/{id_pedido}/detalle_pedido/{id_detalle}`
+**Mapeo de tabla: `detalle_pedido`**
+
+```javascript
+{
+  id_detalle: "auto_generated_id",
+  id_pedido: "ref_to_parent",
+  id_producto: "ref_to_producto",
+  cantidad: 2,
+  precio_unitario: 3500, // Precio congelado al momento de la compra
+  nombre_producto: "Porotos Negros 1kg", // Nombre congelado
+  subtotal: 7000
 }
 ```
 
 ---
 
-### 5️⃣ `/boletas/{boletaId}`
+### 5️⃣ `/boletas/{id_boleta}`
+**Mapeo de tabla: `boletas`**
+
 ```javascript
 {
-  // Identificación
-  folio: "BOL-2024-001234",
+  id_boleta: "auto_generated_id",
+  folio_boleta: "B-2025-001234",
+  id_usuario: "ref_to_user",
+  id_pedido: "ref_to_pedido",
   
-  // Referencias
-  usuarioId: "user_ref",
-  pedidoId: "pedido_ref",
-  
-  // Datos desnormalizados
-  usuarioNombre: "Juan Pérez",
-  usuarioEmail: "juan@email.com",
-  
-  // Montos
-  fecha: timestamp,
+  fecha_emision: timestamp,
   subtotal: 15000,
   impuestos: 2850, // 19% IVA
   descuento: 0,
   total: 17850,
-  
-  // Pago
-  metodoPago: "transferencia", // "efectivo" | "tarjeta" | "transferencia" | "otro"
-  estado: "emitida", // "pendiente" | "emitida" | "anulada"
-  
-  // Items (congelados del pedido)
-  items: [
-    {
-      productoId: "prod_ref",
-      nombreProducto: "Porotos Negros 1kg",
-      cantidad: 2,
-      precioUnitario: 3500,
-      subtotal: 7000
-    }
-  ],
-  
-  notas: "",
-  createdAt: timestamp
+  metodo_pago: "transferencia", // ver tabla metodos_pago
+  estado: "emitida", // ver tabla estados_boleta
+  notas_boleta: "",
+  fecha_creacion: timestamp
+}
+```
+
+#### Subcolección: `/boletas/{id_boleta}/detalle_boleta/{id_detalle_boleta}`
+**Mapeo de tabla: `detalle_boleta`**
+
+```javascript
+{
+  id_detalle_boleta: "auto_generated_id",
+  id_boleta: "ref_to_parent",
+  id_producto: "ref_to_producto",
+  nombre_producto: "Porotos Negros 1kg", // Congelado
+  cantidad: 2,
+  precio_unitario: 3500, // Congelado
+  subtotal: 7000
 }
 ```
 
 ---
 
-### 6️⃣ `/pagos/{pagoId}`
+### 6️⃣ `/pagos/{id_pago}`
+**Mapeo de tabla: `pagos`**
+
 ```javascript
 {
-  usuarioId: "user_ref",
-  pedidoId: "pedido_ref",
-  boletaId: "boleta_ref",
+  id_pago: "auto_generated_id",
+  id_usuario: "ref_to_user",
+  id_pedido: "ref_to_pedido",
+  id_boleta: "ref_to_boleta",
   
-  // Datos del proveedor de pago
-  proveedor: "webpay", // "webpay" | "mercadopago" | "khipu" | "manual"
-  referenciaProveedor: "TRX-123456789",
-  transactionId: "external_transaction_id",
-  
-  // Montos
+  proveedor_pago: "webpay",
+  referencia_externa: "TRX-123456789",
   monto: 17850,
-  metodoPago: "transferencia",
-  estado: "confirmado", // "pendiente" | "confirmado" | "fallido" | "revertido"
+  metodo_pago: "transferencia", // ver tabla metodos_pago
+  estado: "confirmado", // ver tabla estados_pago
   
-  // Metadata
-  metadata: {
-    banco: "Banco Estado",
-    numeroOperacion: "OP-987654",
-    fechaTransferencia: timestamp
-  },
-  
-  creadoEn: timestamp,
-  actualizadoEn: timestamp
+  fecha_pago: timestamp,
+  fecha_actualizacion: timestamp
 }
 ```
 
 ---
 
-### 7️⃣ `/configuracion/{settingKey}`
-Configuraciones globales del sistema:
+## 📋 Colecciones de Catálogo/Referencia
+
+### 7️⃣ `/roles_usuario/{codigo}`
+**Mapeo de tabla: `roles_usuario`**
 
 ```javascript
-// Documento: /configuracion/general
 {
-  nombreTienda: "El Piñón - Hacienda Las Araucarias",
-  email: "contacto@elpinon.com",
-  telefono: "+56912345678",
-  direccion: "Camino Las Araucarias km 15",
-  horarioAtencion: {
-    lunes: "09:00-18:00",
-    martes: "09:00-18:00",
-    miercoles: "09:00-18:00",
-    jueves: "09:00-18:00",
-    viernes: "09:00-18:00",
-    sabado: "10:00-14:00",
-    domingo: "Cerrado"
-  },
-  redesSociales: {
-    facebook: "https://facebook.com/elpinon",
-    instagram: "https://instagram.com/elpinon"
-  }
+  codigo: "cliente", // PK
+  descripcion: "Cliente"
 }
+```
 
-// Documento: /configuracion/envios
+### 8️⃣ `/estados_pedido/{codigo}`
+**Mapeo de tabla: `estados_pedido`**
+
+```javascript
 {
-  costoEnvioBase: 2000,
-  envioGratisDesde: 30000,
-  zonasEntrega: [
-    {
-      nombre: "Santiago Centro",
-      comunas: ["Santiago", "Providencia", "Ñuñoa"],
-      costoAdicional: 0
-    },
-    {
-      nombre: "Santiago Oriente",
-      comunas: ["Las Condes", "Vitacura", "Lo Barnechea"],
-      costoAdicional: 1000
-    }
-  ]
+  codigo: "recibido", // PK
+  descripcion: "Recibido"
+}
+```
+
+### 9️⃣ `/metodos_entrega/{codigo}`
+**Mapeo de tabla: `metodos_entrega`**
+
+```javascript
+{
+  codigo: "despacho", // PK
+  descripcion: "Despacho a domicilio"
+}
+```
+
+### 🔟 `/estados_boleta/{codigo}`
+**Mapeo de tabla: `estados_boleta`**
+
+```javascript
+{
+  codigo: "emitida", // PK
+  descripcion: "Emitida"
+}
+```
+
+### 1️⃣1️⃣ `/metodos_pago/{codigo}`
+**Mapeo de tabla: `metodos_pago`**
+
+```javascript
+{
+  codigo: "efectivo", // PK
+  descripcion: "Efectivo"
+}
+```
+
+### 1️⃣2️⃣ `/estados_pago/{codigo}`
+**Mapeo de tabla: `estados_pago`**
+
+```javascript
+{
+  codigo: "pendiente", // PK
+  descripcion: "Pendiente"
 }
 ```
 

@@ -38,7 +38,7 @@ import {
   Category,
   LocalOffer,
 } from '@mui/icons-material';
-import { productoService, Producto } from '../../../services/productos';
+import { productosFirestore, Producto } from '../../../services/firestore-productos';
 
 // Styled Components con diseño El Piñón
 const DashboardContainer = styled(Box)({
@@ -137,9 +137,8 @@ const DashboardProductosBasic: React.FC = () => {
     // Aplicar filtro de búsqueda
     if (searchTerm) {
       const filtered = productos.filter(producto =>
-        producto.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        producto.descripcion?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        producto.categoria_nombre.toLowerCase().includes(searchTerm.toLowerCase())
+        producto.nombre_producto.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        producto.descripcion?.toLowerCase().includes(searchTerm.toLowerCase())
       );
       setFilteredProductos(filtered);
     } else {
@@ -151,21 +150,22 @@ const DashboardProductosBasic: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const data = await productoService.getProductos();
+      const data = await productosFirestore.getAll();
       setProductos(data);
       console.log('✅ Productos cargados:', data.length);
     } catch (error) {
       console.error('❌ Error al cargar productos:', error);
-      setError('Error al cargar productos. Mostrando datos de respaldo.');
+      setError('Error al cargar productos. Verifica la conexión a Firestore.');
+      setProductos([]);
     } finally {
       setLoading(false);
     }
   };
 
   const getStockStatus = (producto: Producto) => {
-    if (producto.stock_actual === 0) {
+    if (producto.stock_disponible === 0) {
       return { label: 'Sin Stock', color: 'error' as const };
-    } else if (producto.stock_actual <= producto.stock_minimo) {
+    } else if (producto.stock_disponible <= 10) { // Stock bajo si <= 10 unidades
       return { label: 'Stock Bajo', color: 'warning' as const };
     } else {
       return { label: 'Stock OK', color: 'success' as const };
@@ -217,7 +217,7 @@ const DashboardProductosBasic: React.FC = () => {
               Productos Activos
             </Typography>
             <Typography variant="h4">
-              {productos.filter(p => p.activo).length}
+              {productos.filter(p => p.esta_activo).length}
             </Typography>
           </CardContent>
         </Card>
@@ -228,7 +228,7 @@ const DashboardProductosBasic: React.FC = () => {
               Stock Bajo
             </Typography>
             <Typography variant="h4">
-              {productos.filter(p => p.stock_actual <= p.stock_minimo && p.stock_actual > 0).length}
+              {productos.filter(p => p.stock_disponible <= 10 && p.stock_disponible > 0).length}
             </Typography>
           </CardContent>
         </Card>
@@ -239,7 +239,7 @@ const DashboardProductosBasic: React.FC = () => {
               Sin Stock
             </Typography>
             <Typography variant="h4">
-              {productos.filter(p => p.stock_actual === 0).length}
+              {productos.filter(p => p.stock_disponible === 0).length}
             </Typography>
           </CardContent>
         </Card>
@@ -286,10 +286,10 @@ const DashboardProductosBasic: React.FC = () => {
             {filteredProductos.map((producto) => {
               const stockStatus = getStockStatus(producto);
               return (
-                <TableRow key={producto.id}>
+                <TableRow key={producto.id_producto}>
                   <TableCell>
                     <Typography variant="subtitle2">
-                      {producto.nombre}
+                      {producto.nombre_producto}
                     </Typography>
                     <Typography variant="body2" color="textSecondary">
                       {producto.descripcion}
@@ -297,20 +297,20 @@ const DashboardProductosBasic: React.FC = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2" color="textSecondary">
-                      {producto.codigo}
+                      {producto.codigo_sku}
                     </Typography>
                   </TableCell>
                   <TableCell>
                     <Typography variant="subtitle2">
-                      {formatCurrency(producto.precio_venta)}
+                      {formatCurrency(producto.precio)}
                     </Typography>
                   </TableCell>
                   <TableCell>
                     <Typography variant="subtitle2">
-                      {producto.stock_actual} {producto.unidad_medida}
+                      {producto.stock_disponible}
                     </Typography>
                     <Typography variant="caption" color="textSecondary">
-                      Min: {producto.stock_minimo}
+                      Unidades disponibles
                     </Typography>
                   </TableCell>
                   <TableCell>
@@ -321,8 +321,8 @@ const DashboardProductosBasic: React.FC = () => {
                         size="small"
                       />
                       <Chip
-                        label={producto.activo ? 'Activo' : 'Inactivo'}
-                        color={producto.activo ? 'success' : 'default'}
+                        label={producto.esta_activo ? 'Activo' : 'Inactivo'}
+                        color={producto.esta_activo ? 'success' : 'default'}
                         size="small"
                         variant="outlined"
                       />
@@ -330,7 +330,7 @@ const DashboardProductosBasic: React.FC = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2">
-                      {producto.categoria_nombre}
+                      {producto.id_categoria || 'Sin categoría'}
                     </Typography>
                   </TableCell>
                 </TableRow>
