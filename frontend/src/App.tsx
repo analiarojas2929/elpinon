@@ -13,6 +13,8 @@ import PublicHome from './components/public/PublicHome';
 import ProductCatalogNew from './components/public/ProductCatalogNew';
 import AboutPage from './components/pages/AboutPage';
 import ContactPage from './components/pages/ContactPage';
+import PromotionsPage from './components/pages/PromotionsPage';
+import ShippingPage from './components/pages/ShippingPage';
 import CartPage from './components/pages/CartPage';
 import FirebaseLoginForm from './components/auth/FirebaseLoginForm';
 import FirebaseRegisterForm from './components/auth/FirebaseRegisterForm';
@@ -27,14 +29,19 @@ import Dashboard from './components/admin/dashboard/DashboardSimple';
 import DashboardPedidos from './components/admin/dashboard/DashboardPedidos';
 import DashboardPedidosOnline from './components/admin/dashboard/DashboardPedidosOnline';
 import DashboardPagos from './components/admin/dashboard/DashboardPagos';
-import DashboardProductos from './components/admin/dashboard/DashboardProductosBasic';
+import DashboardProductos from './components/admin/dashboard/DashboardProductos';
 import DashboardCategorias from './components/admin/dashboard/DashboardCategorias';
 import DashboardProveedores from './components/admin/dashboard/DashboardProveedores';
 import DashboardInventario from './components/admin/dashboard/DashboardInventario';
 import DashboardVentas from './components/admin/dashboard/DashboardVentas';
 import DashboardClientes from './components/admin/dashboard/DashboardClientes';
 import DashboardReportes from './components/admin/dashboard/DashboardReportes';
+import DashboardUsuarios from './components/DashboardUsuarios';
+import InitRolesButton from './components/InitRolesButton';
+import TestUserRole from './components/TestUserRole';
+import SyncUsersFromAuth from './components/SyncUsersFromAuth';
 import FirebaseProtectedRoute from './components/auth/FirebaseProtectedRoute';
+import AdminProtectedRoute from './components/auth/AdminProtectedRoute';
 import FirebaseInitializer from './components/admin/FirebaseInitializer';
 import FirebaseInit from './components/admin/FirebaseInit';
 import DatabaseManager from './components/admin/DatabaseManager';
@@ -115,37 +122,55 @@ function App() {
                 <ContactPage />
               </MainLayout>
             } />
+            <Route path="/promociones" element={
+              <MainLayout>
+                <PromotionsPage />
+              </MainLayout>
+            } />
+            <Route path="/envios" element={
+              <MainLayout>
+                <ShippingPage />
+              </MainLayout>
+            } />
             <Route path="/carrito" element={
               <MainLayout>
                 <CartPage />
               </MainLayout>
             } />
             
-            {/* Rutas de administración */}
+            {/* Rutas de administración - Solo para administradores */}
             <Route path="/admin/firebase-init" element={
               <MainLayout>
-                <FirebaseInitializer />
+                <AdminProtectedRoute>
+                  <FirebaseInitializer />
+                </AdminProtectedRoute>
               </MainLayout>
             } />
             <Route path="/admin/init-db" element={
               <MainLayout>
-                <FirebaseInit />
+                <AdminProtectedRoute>
+                  <FirebaseInit />
+                </AdminProtectedRoute>
               </MainLayout>
             } />
             <Route path="/admin/database" element={
               <MainLayout>
-                <DatabaseManager />
+                <AdminProtectedRoute>
+                  <DatabaseManager />
+                </AdminProtectedRoute>
               </MainLayout>
             } />
             <Route path="/admin/database-migration" element={
               <MainLayout>
-                <DatabaseMigrationPage />
+                <AdminProtectedRoute>
+                  <DatabaseMigrationPage />
+                </AdminProtectedRoute>
               </MainLayout>
             } />
             
-            {/* Rutas protegidas (Dashboard) - Mantienen su propio Layout */}
+            {/* Rutas protegidas (Dashboard) - Solo para administradores */}
             <Route path="/dashboard/*" element={
-              <FirebaseProtectedRoute>
+              <AdminProtectedRoute>
                 <Layout>
                   <Routes>
                     <Route index element={<Dashboard />} />
@@ -154,14 +179,17 @@ function App() {
                     <Route path="pagos" element={<DashboardPagos />} />
                     <Route path="productos" element={<DashboardProductos />} />
                     <Route path="categorias" element={<DashboardCategorias />} />
+                    <Route path="usuarios" element={<DashboardUsuarios />} />
                     <Route path="proveedores" element={<DashboardProveedores />} />
                     <Route path="inventario" element={<DashboardInventario />} />
                     <Route path="ventas" element={<DashboardVentas />} />
                     <Route path="clientes" element={<DashboardClientes />} />
                     <Route path="reportes" element={<DashboardReportes />} />
+                    <Route path="test-roles" element={<TestUserRole />} />
+                    <Route path="sync-users" element={<SyncUsersFromAuth />} />
                   </Routes>
                 </Layout>
-              </FirebaseProtectedRoute>
+              </AdminProtectedRoute>
             } />
             
             {/* Redirigir rutas no encontradas */}

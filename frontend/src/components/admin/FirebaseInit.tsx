@@ -23,7 +23,7 @@ import {
   Category,
   Inventory
 } from '@mui/icons-material';
-import { populateFirebaseWithInitialData } from '../../scripts/populateFirebase';
+// import { populateFirebaseWithInitialData } from '../../scripts/populateFirebase';
 import { productosFirebaseService, categoriasFirebaseService } from '../../services/firebaseServices';
 
 const FirebaseInit: React.FC = () => {
@@ -66,7 +66,8 @@ const FirebaseInit: React.FC = () => {
 
       // Ejecutar población
       addLog('📦 Creando productos iniciales...');
-      await populateFirebaseWithInitialData();
+      // await populateFirebaseWithInitialData();
+      addLog('⚠️ Esta función está deshabilitada. Usa DatabaseMigrationPage en su lugar.');
       setProgress(80);
 
       // Verificar resultados

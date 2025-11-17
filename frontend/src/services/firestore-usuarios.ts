@@ -36,6 +36,7 @@ export interface Usuario {
 
 export interface RolUsuario {
   id_rol?: string;
+  codigo: string; // 'cliente', 'admin', 'repartidor'
   nombre_rol: string;
   descripcion?: string;
 }
@@ -301,6 +302,31 @@ export const rolesUsuarioFirestore = {
       throw error;
     }
   },
+
+  // Obtener rol por código
+  getByCode: async (codigo: string): Promise<RolUsuario | null> => {
+    try {
+      const q = query(
+        collection(db, 'roles_usuario'),
+        where('codigo', '==', codigo)
+      );
+      
+      const snapshot = await getDocs(q);
+      
+      if (!snapshot.empty) {
+        const doc = snapshot.docs[0];
+        return {
+          id_rol: doc.id,
+          ...doc.data()
+        } as RolUsuario;
+      }
+      
+      return null;
+    } catch (error) {
+      console.error('Error al obtener rol por código:', error);
+      throw error;
+    }
+  },
 };
 
 /**
@@ -480,6 +506,73 @@ export const direccionesFirestore = {
       await deleteDoc(docRef);
     } catch (error) {
       console.error('Error al eliminar dirección:', error);
+      throw error;
+    }
+  },
+};
+
+/**
+ * ============================================
+ * SERVICIO DE ROLES DE USUARIO
+ * ============================================
+ */
+
+export const rolesFirestore = {
+  // Obtener todos los roles
+  getAll: async (): Promise<RolUsuario[]> => {
+    try {
+      const snapshot = await getDocs(collection(db, 'roles_usuario'));
+      return snapshot.docs.map(doc => ({
+        id_rol: doc.id,
+        ...doc.data()
+      } as RolUsuario));
+    } catch (error) {
+      console.error('Error al obtener roles:', error);
+      throw error;
+    }
+  },
+
+  // Obtener rol por ID
+  getById: async (id_rol: string): Promise<RolUsuario | null> => {
+    try {
+      const docRef = doc(db, 'roles_usuario', id_rol);
+      const docSnap = await getDoc(docRef);
+      
+      if (docSnap.exists()) {
+        return {
+          id_rol: docSnap.id,
+          ...docSnap.data()
+        } as RolUsuario;
+      }
+      
+      return null;
+    } catch (error) {
+      console.error('Error al obtener rol:', error);
+      throw error;
+    }
+  },
+
+  // Obtener rol por código
+  getByCode: async (codigo: string): Promise<RolUsuario | null> => {
+    try {
+      const q = query(
+        collection(db, 'roles_usuario'),
+        where('codigo', '==', codigo)
+      );
+      
+      const snapshot = await getDocs(q);
+      
+      if (!snapshot.empty) {
+        const doc = snapshot.docs[0];
+        return {
+          id_rol: doc.id,
+          ...doc.data()
+        } as RolUsuario;
+      }
+      
+      return null;
+    } catch (error) {
+      console.error('Error al obtener rol por código:', error);
       throw error;
     }
   },

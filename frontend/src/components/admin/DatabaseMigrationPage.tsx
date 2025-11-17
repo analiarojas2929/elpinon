@@ -42,6 +42,7 @@ import {
   initConfiguracionGeneral,
   initConfiguracionEnvios,
   initCategorias,
+  initProductosDemo,
 } from '../../services/firestore-migration';
 
 interface MigrationStep {
@@ -118,6 +119,13 @@ const DatabaseMigrationPage: React.FC = () => {
       description: 'Crear categorías iniciales de productos',
       status: 'pending',
       action: initCategorias,
+    },
+    {
+      id: 'productos',
+      label: 'Productos de Demostración',
+      description: 'Crear 5 productos de ejemplo en categoría Menestras',
+      status: 'pending',
+      action: initProductosDemo,
     },
   ]);
 

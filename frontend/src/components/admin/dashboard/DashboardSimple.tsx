@@ -10,6 +10,7 @@ import {
   Grid,
   Avatar,
   Chip,
+  Button,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import {
@@ -21,11 +22,14 @@ import {
   Store,
   Timeline,
   Notifications,
+  Sync as SyncIcon,
 } from '@mui/icons-material';
 import { productoService } from '../../../services/productos';
 import { ventaService } from '../../../services/ventas';
 import { clienteService } from '../../../services/ventas';
 import { alertaService } from '../../../services/inventario';
+import InitRolesButton from '../../InitRolesButton';
+import { useNavigate } from 'react-router-dom';
 
 // Styled Components con temática El Piñón
 const DashboardContainer = styled(Box)({
@@ -97,6 +101,7 @@ interface DashboardStats {
 }
 
 const Dashboard: React.FC = () => {
+  const navigate = useNavigate();
   const [stats, setStats] = useState<DashboardStats>({
     totalProductos: 0,
     productosStockBajo: 0,
@@ -248,6 +253,30 @@ const Dashboard: React.FC = () => {
         </CardContent>
       </WelcomeCard>
       
+      {/* Botón para inicializar roles */}
+      <Box sx={{ mb: 3 }}>
+        <InitRolesButton />
+      </Box>
+
+      {/* Botón para sincronizar usuarios */}
+      <Box sx={{ mb: 3 }}>
+        <Button
+          variant="contained"
+          color="secondary"
+          startIcon={<SyncIcon />}
+          onClick={() => navigate('/dashboard/sync-users')}
+          sx={{ mb: 2 }}
+        >
+          Sincronizar Usuarios de Firebase Auth
+        </Button>
+        <Alert severity="info">
+          <Typography variant="body2">
+            Si ya tienes usuarios registrados pero no aparecen en el Dashboard de Usuarios,
+            usa este botón para sincronizarlos y asignarles el rol de "Cliente" automáticamente.
+          </Typography>
+        </Alert>
+      </Box>
+
       {/* Stats Cards */}
       <Box 
         sx={{

@@ -32,6 +32,7 @@ import {
   AccountCircle,
   Payment,
   Assignment,
+  ManageAccounts,
 } from '@mui/icons-material';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
@@ -50,6 +51,7 @@ const menuItems = [
   { text: 'Pagos Online', icon: <Payment />, path: '/dashboard/pagos' },
   { text: 'Productos', icon: <Inventory />, path: '/dashboard/productos' },
   { text: 'Categorías', icon: <Category />, path: '/dashboard/categorias' },
+  { text: 'Usuarios', icon: <ManageAccounts />, path: '/dashboard/usuarios' },
   { text: 'Proveedores', icon: <Business />, path: '/dashboard/proveedores' },
   { text: 'Inventario', icon: <Assessment />, path: '/dashboard/inventario' },
   { text: 'Ventas', icon: <ShoppingCart />, path: '/dashboard/ventas' },

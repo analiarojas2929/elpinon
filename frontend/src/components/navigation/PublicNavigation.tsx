@@ -37,12 +37,16 @@ import {
   Remove as RemoveIcon,
   Delete as DeleteIcon,
   ShoppingBag as ShoppingBagIcon,
+  LocalOffer as LocalOfferIcon,
+  LocalShipping as LocalShippingIcon,
 } from '@mui/icons-material';
 import { styled } from '@mui/material/styles';
 import { useNavigate, useLocation } from 'react-router-dom';
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
 import { useCart } from '../../context/CartContext';
+import { useUserRole } from '../../hooks/useUserRole';
+import { auth } from '../../config/firebase';
 import LoginModal from '../auth/LoginModal';
 import RegisterModal from '../auth/RegisterModal';
 
@@ -293,13 +297,19 @@ const PublicNavigation: React.FC = () => {
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const { user, logout } = useFirebaseAuth();
   const { items, updateQuantity, removeFromCart, getTotalItems, getTotalPrice, clearCart } = useCart();
+  
+  // Obtener el rol del usuario
+  const firebaseUser = auth.currentUser;
+  const { isAdmin } = useUserRole(firebaseUser);
 
   const publicMenuItems: MenuItem[] = [
     { text: 'Inicio', icon: <HomeIcon />, path: '/' },
     { text: 'Productos', icon: <StoreIcon />, path: '/productos' },
-    { text: 'Mi Carrito', icon: <ShoppingCartIcon />, path: '/carrito' },
+    { text: 'Promociones', icon: <LocalOfferIcon />, path: '/promociones' },
+    { text: 'Envíos y Retiro', icon: <LocalShippingIcon />, path: '/envios' },
     { text: 'Acerca de', icon: <InfoIcon />, path: '/acerca' },
     { text: 'Contacto', icon: <ContactIcon />, path: '/contacto' },
+    { text: 'Mi Carrito', icon: <ShoppingCartIcon />, path: '/carrito' },
   ];
 
   const authMenuItems: MenuItem[] = [
@@ -661,12 +671,14 @@ const PublicNavigation: React.FC = () => {
           </ListItemIcon>
           <ListItemText>Mi Cuenta</ListItemText>
         </MenuItem>
-        <MenuItem onClick={handleDashboard}>
-          <ListItemIcon>
-            <DashboardIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>Dashboard Admin</ListItemText>
-        </MenuItem>
+        {isAdmin && (
+          <MenuItem onClick={handleDashboard}>
+            <ListItemIcon>
+              <DashboardIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Dashboard Admin</ListItemText>
+          </MenuItem>
+        )}
         <MenuItem onClick={handleLogout}>
           <ListItemIcon>
             <LogoutIcon fontSize="small" />

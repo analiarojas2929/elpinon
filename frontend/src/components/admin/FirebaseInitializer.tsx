@@ -20,7 +20,7 @@ import {
   Info,
   Storage,
 } from '@mui/icons-material';
-import { populateFirebaseWithInitialData } from '../../scripts/populateFirebase';
+// import { populateFirebaseWithInitialData } from '../../scripts/populateFirebase';
 
 const FirebaseInitializer: React.FC = () => {
   const [loading, setLoading] = useState(false);
@@ -43,7 +43,8 @@ const FirebaseInitializer: React.FC = () => {
         originalLog(...args);
       };
 
-      await populateFirebaseWithInitialData();
+      // await populateFirebaseWithInitialData();
+      setLogs(prev => [...prev, '⚠️ Esta función está deshabilitada. Usa DatabaseMigrationPage en su lugar.']);
       
       // Restaurar console.log original
       console.log = originalLog;

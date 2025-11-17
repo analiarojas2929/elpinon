@@ -258,14 +258,25 @@ export const productosFirestore = {
       // Subir imagen si existe
       if (imagen) {
         url_imagen = await productosFirestore.uploadImage(imagen);
+      } else if (data.url_imagen) {
+        url_imagen = data.url_imagen;
       }
       
-      const nuevoProducto = {
-        ...data,
-        url_imagen,
+      // Construir el objeto del producto sin campos undefined
+      const nuevoProducto: any = {
+        nombre_producto: data.nombre_producto,
+        id_categoria: data.id_categoria,
+        precio: data.precio,
+        stock_disponible: data.stock_disponible,
+        esta_activo: data.esta_activo,
         fecha_creacion: Timestamp.now(),
         fecha_actualizacion: Timestamp.now(),
       };
+      
+      // Solo agregar campos opcionales si tienen valor
+      if (data.descripcion) nuevoProducto.descripcion = data.descripcion;
+      if (data.codigo_sku) nuevoProducto.codigo_sku = data.codigo_sku;
+      if (url_imagen) nuevoProducto.url_imagen = url_imagen;
       
       const docRef = await addDoc(collection(db, 'productos'), nuevoProducto);
       return docRef.id;
@@ -291,12 +302,23 @@ export const productosFirestore = {
         url_imagen = await productosFirestore.uploadImage(imagen);
       }
       
-      const docRef = doc(db, 'productos', id_producto);
-      await updateDoc(docRef, {
-        ...data,
-        url_imagen,
+      // Construir objeto de actualización sin campos undefined
+      const updateData: any = {
         fecha_actualizacion: Timestamp.now(),
-      } as DocumentData);
+      };
+      
+      // Solo agregar campos que tienen valor
+      if (data.nombre_producto !== undefined) updateData.nombre_producto = data.nombre_producto;
+      if (data.descripcion !== undefined) updateData.descripcion = data.descripcion;
+      if (data.id_categoria !== undefined) updateData.id_categoria = data.id_categoria;
+      if (data.precio !== undefined) updateData.precio = data.precio;
+      if (data.stock_disponible !== undefined) updateData.stock_disponible = data.stock_disponible;
+      if (data.codigo_sku !== undefined) updateData.codigo_sku = data.codigo_sku;
+      if (data.esta_activo !== undefined) updateData.esta_activo = data.esta_activo;
+      if (url_imagen !== undefined) updateData.url_imagen = url_imagen;
+      
+      const docRef = doc(db, 'productos', id_producto);
+      await updateDoc(docRef, updateData);
     } catch (error) {
       console.error('Error al actualizar producto:', error);
       throw error;

@@ -21,6 +21,9 @@ import {
   TableHead,
   TableRow,
   InputAdornment,
+  Snackbar,
+  Alert,
+  CircularProgress,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import {
@@ -33,6 +36,8 @@ import {
   Visibility,
   VisibilityOff,
 } from '@mui/icons-material';
+import { categoriasFirestore, Categoria, productosFirestore } from '../../../services/firestore-productos';
+import { Timestamp } from 'firebase/firestore';
 
 // Styled Components con diseño El Piñón
 const DashboardContainer = styled(Box)({
@@ -81,15 +86,9 @@ const ActionButton = styled(Button)({
   },
 });
 
-// Interfaces
-interface Categoria {
-  id: string;
-  nombre: string;
-  descripcion: string;
-  activa: boolean;
-  totalProductos: number;
-  fechaCreacion: string;
-  color: string;
+// Interface para mostrar
+interface CategoriaDisplay extends Categoria {
+  totalProductos?: number;
 }
 
 interface StatCardProps {
@@ -133,88 +132,74 @@ const StatCard: React.FC<StatCardProps> = ({ title, value, icon, color, subtitle
 );
 
 const DashboardCategorias: React.FC = () => {
-  const [categorias, setCategorias] = useState<Categoria[]>([]);
-  const [filteredCategorias, setFilteredCategorias] = useState<Categoria[]>([]);
+  const [categorias, setCategorias] = useState<CategoriaDisplay[]>([]);
+  const [filteredCategorias, setFilteredCategorias] = useState<CategoriaDisplay[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingCategoria, setEditingCategoria] = useState<Categoria | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [editingCategoria, setEditingCategoria] = useState<CategoriaDisplay | null>(null);
+  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' as 'success' | 'error' });
   const [formData, setFormData] = useState({
-    nombre: '',
+    nombre_categoria: '',
     descripcion: '',
-    activa: true,
-    color: '#2e5a33',
+    slug: '',
+    esta_activa: true,
   });
 
-  // Mock data
+  // Cargar categorías desde Firestore
   useEffect(() => {
-    const mockCategorias: Categoria[] = [
-      {
-        id: '1',
-        nombre: 'Frutos Secos Premium',
-        descripcion: 'Piñones, almendras y nueces de alta calidad',
-        activa: true,
-        totalProductos: 12,
-        fechaCreacion: '2024-01-15',
-        color: '#2e5a33',
-      },
-      {
-        id: '2',
-        nombre: 'Mieles Artesanales',
-        descripcion: 'Mieles naturales de diferentes flores',
-        activa: true,
-        totalProductos: 8,
-        fechaCreacion: '2024-02-10',
-        color: '#d4942b',
-      },
-      {
-        id: '3',
-        nombre: 'Aceites Orgánicos',
-        descripcion: 'Aceites de oliva y araucaria prensados en frío',
-        activa: true,
-        totalProductos: 5,
-        fechaCreacion: '2024-03-05',
-        color: '#8bc34a',
-      },
-      {
-        id: '4',
-        nombre: 'Condimentos',
-        descripcion: 'Especias y hierbas aromáticas',
-        activa: false,
-        totalProductos: 15,
-        fechaCreacion: '2024-01-20',
-        color: '#ff9800',
-      },
-    ];
-    
-    setCategorias(mockCategorias);
-    setFilteredCategorias(mockCategorias);
+    loadCategorias();
   }, []);
+
+  const loadCategorias = async () => {
+    try {
+      setLoading(true);
+      const data = await categoriasFirestore.getAll(false); // false para incluir inactivas
+      
+      // Obtener todos los productos para contar por categoría
+      const productos = await productosFirestore.getAll();
+      
+      // Contar productos por categoría
+      const categoriasConProductos = data.map(cat => {
+        const totalProductos = productos.filter(p => p.id_categoria === cat.id_categoria).length;
+        return { ...cat, totalProductos };
+      });
+      
+      setCategorias(categoriasConProductos);
+      console.log('✅ Categorías cargadas:', data.length);
+    } catch (error) {
+      console.error('❌ Error al cargar categorías:', error);
+      setSnackbar({ open: true, message: 'Error al cargar categorías', severity: 'error' });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Search filter
   useEffect(() => {
     const filtered = categorias.filter(categoria =>
-      categoria.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      categoria.descripcion.toLowerCase().includes(searchTerm.toLowerCase())
+      categoria.nombre_categoria.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      categoria.descripcion?.toLowerCase().includes(searchTerm.toLowerCase())
     );
     setFilteredCategorias(filtered);
   }, [searchTerm, categorias]);
 
-  const handleOpenDialog = (categoria?: Categoria) => {
-    if (categoria) {
+  const handleOpenDialog = (categoria?: CategoriaDisplay) => {
+    if (categoria && categoria.id_categoria) {
       setEditingCategoria(categoria);
       setFormData({
-        nombre: categoria.nombre,
-        descripcion: categoria.descripcion,
-        activa: categoria.activa,
-        color: categoria.color,
+        nombre_categoria: categoria.nombre_categoria,
+        descripcion: categoria.descripcion || '',
+        slug: categoria.slug,
+        esta_activa: categoria.esta_activa,
       });
     } else {
       setEditingCategoria(null);
       setFormData({
-        nombre: '',
+        nombre_categoria: '',
         descripcion: '',
-        activa: true,
-        color: '#2e5a33',
+        slug: '',
+        esta_activa: true,
       });
     }
     setDialogOpen(true);
@@ -225,45 +210,89 @@ const DashboardCategorias: React.FC = () => {
     setEditingCategoria(null);
   };
 
-  const handleSave = () => {
-    if (editingCategoria) {
-      // Actualizar categoría existente
-      setCategorias(categorias.map(cat => 
-        cat.id === editingCategoria.id 
-          ? { ...cat, ...formData }
-          : cat
-      ));
-    } else {
-      // Crear nueva categoría
-      const nuevaCategoria: Categoria = {
-        id: Date.now().toString(),
-        ...formData,
-        totalProductos: 0,
-        fechaCreacion: new Date().toISOString().split('T')[0],
+  const handleSave = async () => {
+    try {
+      // Validaciones
+      if (!formData.nombre_categoria.trim()) {
+        setSnackbar({ open: true, message: 'El nombre es requerido', severity: 'error' });
+        return;
+      }
+
+      // Generar slug si está vacío
+      const slug = formData.slug || formData.nombre_categoria
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, '-')
+        .replace(/[^\w-]+/g, '');
+
+      const categoriaData = {
+        nombre_categoria: formData.nombre_categoria.trim(),
+        descripcion: formData.descripcion.trim() || undefined,
+        slug,
+        esta_activa: formData.esta_activa,
+        fecha_creacion: Timestamp.now(),
       };
-      setCategorias([...categorias, nuevaCategoria]);
+
+      if (editingCategoria && editingCategoria.id_categoria) {
+        // Actualizar categoría existente
+        await categoriasFirestore.update(editingCategoria.id_categoria, categoriaData);
+        setSnackbar({ open: true, message: '✅ Categoría actualizada', severity: 'success' });
+      } else {
+        // Crear nueva categoría
+        await categoriasFirestore.create(categoriaData);
+        setSnackbar({ open: true, message: '✅ Categoría creada', severity: 'success' });
+      }
+
+      handleCloseDialog();
+      loadCategorias();
+    } catch (error) {
+      console.error('Error al guardar categoría:', error);
+      setSnackbar({ open: true, message: '❌ Error al guardar la categoría', severity: 'error' });
     }
-    handleCloseDialog();
   };
 
-  const toggleEstado = (id: string) => {
-    setCategorias(categorias.map(cat => 
-      cat.id === id ? { ...cat, activa: !cat.activa } : cat
-    ));
+  const toggleEstado = async (id: string) => {
+    try {
+      await categoriasFirestore.toggleStatus(id);
+      setSnackbar({ open: true, message: '✅ Estado actualizado', severity: 'success' });
+      loadCategorias();
+    } catch (error) {
+      console.error('Error al cambiar estado:', error);
+      setSnackbar({ open: true, message: '❌ Error al cambiar el estado', severity: 'error' });
+    }
   };
 
-  const eliminarCategoria = (id: string) => {
-    if (window.confirm('¿Estás seguro de que deseas eliminar esta categoría?')) {
-      setCategorias(categorias.filter(cat => cat.id !== id));
+  const eliminarCategoria = async (id: string) => {
+    if (!window.confirm('¿Estás seguro de que deseas eliminar esta categoría?')) {
+      return;
+    }
+
+    try {
+      await categoriasFirestore.delete(id);
+      setSnackbar({ open: true, message: '✅ Categoría eliminada', severity: 'success' });
+      loadCategorias();
+    } catch (error) {
+      console.error('Error al eliminar:', error);
+      setSnackbar({ open: true, message: '❌ Error al eliminar la categoría', severity: 'error' });
     }
   };
 
   const stats = {
     total: categorias.length,
-    activas: categorias.filter(c => c.activa).length,
-    inactivas: categorias.filter(c => !c.activa).length,
-    totalProductos: categorias.reduce((sum, c) => sum + c.totalProductos, 0),
+    activas: categorias.filter(c => c.esta_activa).length,
+    inactivas: categorias.filter(c => !c.esta_activa).length,
+    totalProductos: categorias.reduce((sum, c) => sum + (c.totalProductos || 0), 0),
   };
+
+  if (loading) {
+    return (
+      <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
+        <CircularProgress />
+        <Typography sx={{ ml: 2 }}>Cargando categorías...</Typography>
+      </Box>
+    );
+  }
 
   return (
     <DashboardContainer>
@@ -372,12 +401,12 @@ const DashboardCategorias: React.FC = () => {
             </TableHead>
             <TableBody>
               {filteredCategorias.map((categoria) => (
-                <TableRow key={categoria.id} hover>
+                <TableRow key={categoria.id_categoria} hover>
                   <TableCell>
                     <Box display="flex" alignItems="center" gap={2}>
                       <Avatar 
                         sx={{ 
-                          backgroundColor: categoria.color, 
+                          backgroundColor: '#2e5a33', 
                           color: 'white',
                           width: 40,
                           height: 40 
@@ -385,32 +414,32 @@ const DashboardCategorias: React.FC = () => {
                       >
                         <Category />
                       </Avatar>
-                      <Typography fontWeight={600}>{categoria.nombre}</Typography>
+                      <Typography fontWeight={600}>{categoria.nombre_categoria}</Typography>
                     </Box>
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2" color="text.secondary">
-                      {categoria.descripcion}
+                      {categoria.descripcion || 'Sin descripción'}
                     </Typography>
                   </TableCell>
                   <TableCell>
                     <Chip
-                      label={categoria.activa ? 'Activa' : 'Inactiva'}
-                      color={categoria.activa ? 'success' : 'default'}
+                      label={categoria.esta_activa ? 'Activa' : 'Inactiva'}
+                      color={categoria.esta_activa ? 'success' : 'default'}
                       size="small"
-                      onClick={() => toggleEstado(categoria.id)}
+                      onClick={() => categoria.id_categoria && toggleEstado(categoria.id_categoria)}
                       sx={{ cursor: 'pointer' }}
                     />
                   </TableCell>
                   <TableCell>
                     <Chip
-                      label={categoria.totalProductos}
+                      label={categoria.totalProductos || 0}
                       color="primary"
                       size="small"
                     />
                   </TableCell>
                   <TableCell>
-                    {new Date(categoria.fechaCreacion).toLocaleDateString('es-CL')}
+                    {categoria.fecha_creacion?.toDate().toLocaleDateString('es-CL') || 'N/A'}
                   </TableCell>
                   <TableCell>
                     <Box display="flex" gap={1}>
@@ -423,7 +452,7 @@ const DashboardCategorias: React.FC = () => {
                       </IconButton>
                       <IconButton
                         size="small"
-                        onClick={() => eliminarCategoria(categoria.id)}
+                        onClick={() => categoria.id_categoria && eliminarCategoria(categoria.id_categoria)}
                         sx={{ color: '#d32f2f' }}
                       >
                         <Delete />
@@ -452,11 +481,18 @@ const DashboardCategorias: React.FC = () => {
         <DialogContent>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, paddingTop: 2 }}>
             <TextField
-              label="Nombre de la categoría"
+              label="Nombre de la categoría *"
               fullWidth
-              value={formData.nombre}
-              onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
+              value={formData.nombre_categoria}
+              onChange={(e) => setFormData({ ...formData, nombre_categoria: e.target.value })}
               required
+            />
+            <TextField
+              label="Slug (URL amigable)"
+              fullWidth
+              value={formData.slug}
+              onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
+              helperText="Se genera automáticamente si se deja vacío"
             />
             <TextField
               label="Descripción"
@@ -466,19 +502,12 @@ const DashboardCategorias: React.FC = () => {
               value={formData.descripcion}
               onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
             />
-            <TextField
-              label="Color"
-              type="color"
-              value={formData.color}
-              onChange={(e) => setFormData({ ...formData, color: e.target.value })}
-              sx={{ width: 120 }}
-            />
             <Box display="flex" alignItems="center" gap={1}>
               <Typography>Estado:</Typography>
               <Chip
-                label={formData.activa ? 'Activa' : 'Inactiva'}
-                color={formData.activa ? 'success' : 'default'}
-                onClick={() => setFormData({ ...formData, activa: !formData.activa })}
+                label={formData.esta_activa ? 'Activa' : 'Inactiva'}
+                color={formData.esta_activa ? 'success' : 'default'}
+                onClick={() => setFormData({ ...formData, esta_activa: !formData.esta_activa })}
                 sx={{ cursor: 'pointer' }}
               />
             </Box>
@@ -491,6 +520,22 @@ const DashboardCategorias: React.FC = () => {
           </ActionButton>
         </DialogActions>
       </Dialog>
+
+      {/* Snackbar para notificaciones */}
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert 
+          onClose={() => setSnackbar({ ...snackbar, open: false })} 
+          severity={snackbar.severity}
+          sx={{ width: '100%' }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </DashboardContainer>
   );
 };

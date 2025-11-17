@@ -377,6 +377,107 @@ export const limpiarBaseDatos = async () => {
   console.log('✅ Base de datos limpiada');
 };
 
+/**
+ * ============================================
+ * INICIALIZAR PRODUCTOS DE DEMOSTRACIÓN
+ * ============================================
+ */
+
+export const initProductosDemo = async () => {
+  try {
+    // Primero obtener la categoría "Menestras"
+    const categoriasSnapshot = await getDocs(
+      query(collection(db, 'categorias'), where('nombre_categoria', '==', 'Menestras'))
+    );
+
+    if (categoriasSnapshot.empty) {
+      console.warn('⚠️ No se encontró la categoría "Menestras". Crea las categorías primero.');
+      throw new Error('Categoría "Menestras" no encontrada. Ejecuta primero el paso de categorías.');
+    }
+
+    const categoriaId = categoriasSnapshot.docs[0].id;
+    console.log(`✅ Categoría "Menestras" encontrada: ${categoriaId}`);
+
+    const productos = [
+      {
+        nombre_producto: 'Lentejas Premium 500g',
+        descripcion: 'Lentejas de primera calidad, ideales para guisos y sopas nutritivas',
+        id_categoria: categoriaId,
+        precio: 1500,
+        stock_disponible: 50,
+        codigo_sku: 'LEN-500',
+        url_imagen: 'https://images.unsplash.com/photo-1587593810167-a84920ea0781?w=400',
+        esta_activo: true,
+        fecha_creacion: Timestamp.now(),
+        fecha_actualizacion: Timestamp.now(),
+      },
+      {
+        nombre_producto: 'Porotos Negros 1kg',
+        descripcion: 'Porotos negros seleccionados, ricos en proteínas y fibra',
+        id_categoria: categoriaId,
+        precio: 2200,
+        stock_disponible: 40,
+        codigo_sku: 'POR-NEG-1K',
+        url_imagen: 'https://images.unsplash.com/photo-1584270354949-c26b0d5b4a0c?w=400',
+        esta_activo: true,
+        fecha_creacion: Timestamp.now(),
+        fecha_actualizacion: Timestamp.now(),
+      },
+      {
+        nombre_producto: 'Garbanzos 500g',
+        descripcion: 'Garbanzos grandes y tiernos para sus mejores recetas',
+        id_categoria: categoriaId,
+        precio: 1800,
+        stock_disponible: 35,
+        codigo_sku: 'GAR-500',
+        url_imagen: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=400',
+        esta_activo: true,
+        fecha_creacion: Timestamp.now(),
+        fecha_actualizacion: Timestamp.now(),
+      },
+      {
+        nombre_producto: 'Arroz Grado 2 - 1kg',
+        descripcion: 'Arroz grado 2 de excelente calidad para el consumo diario',
+        id_categoria: categoriaId,
+        precio: 1200,
+        stock_disponible: 100,
+        codigo_sku: 'ARR-G2-1K',
+        url_imagen: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=400',
+        esta_activo: true,
+        fecha_creacion: Timestamp.now(),
+        fecha_actualizacion: Timestamp.now(),
+      },
+      {
+        nombre_producto: 'Arvejas Partidas 500g',
+        descripcion: 'Arvejas partidas ideales para sopas y purés cremosos',
+        id_categoria: categoriaId,
+        precio: 1400,
+        stock_disponible: 45,
+        codigo_sku: 'ARV-500',
+        url_imagen: 'https://images.unsplash.com/photo-1590165482129-1b8b27698780?w=400',
+        esta_activo: true,
+        fecha_creacion: Timestamp.now(),
+        fecha_actualizacion: Timestamp.now(),
+      },
+    ];
+
+    const batch = writeBatch(db);
+    let count = 0;
+
+    for (const producto of productos) {
+      const docRef = doc(collection(db, 'productos'));
+      batch.set(docRef, producto);
+      count++;
+    }
+
+    await batch.commit();
+    console.log(`✅ ${count} productos de demostración creados exitosamente`);
+  } catch (error) {
+    console.error('❌ Error al crear productos:', error);
+    throw error;
+  }
+};
+
 export default {
   runFullMigration,
   verificarMigracion,
@@ -389,5 +490,6 @@ export default {
   initEstadosPago,
   initConfiguracionGeneral,
   initConfiguracionEnvios,
-  initCategorias
+  initCategorias,
+  initProductosDemo,
 };
