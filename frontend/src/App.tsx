@@ -38,6 +38,7 @@ import FirebaseProtectedRoute from './components/auth/FirebaseProtectedRoute';
 import FirebaseInitializer from './components/admin/FirebaseInitializer';
 import FirebaseInit from './components/admin/FirebaseInit';
 import DatabaseManager from './components/admin/DatabaseManager';
+import DatabaseMigrationPage from './components/admin/DatabaseMigrationPage';
 
 const theme = createTheme({
   palette: {
@@ -134,6 +135,11 @@ function App() {
             <Route path="/admin/database" element={
               <MainLayout>
                 <DatabaseManager />
+              </MainLayout>
+            } />
+            <Route path="/admin/database-migration" element={
+              <MainLayout>
+                <DatabaseMigrationPage />
               </MainLayout>
             } />
             
