@@ -588,8 +588,8 @@ const PublicNavigation: React.FC = () => {
             <li><NavLink onClick={() => navigate('/productos')}>Productos</NavLink></li>
             <li><NavLink onClick={() => navigate('/acerca')}>Nosotros</NavLink></li>
             <li><NavLink onClick={() => navigate('/contacto')}>Contacto</NavLink></li>
-            <li><NavLink href="#promociones">Promociones</NavLink></li>
-            <li><NavLink href="#envios">Envíos y Retiro</NavLink></li>
+            <li><NavLink onClick={() => navigate('/promociones')}>Promociones</NavLink></li>
+            <li><NavLink onClick={() => navigate('/envios')}>Envíos y Retiro</NavLink></li>
           </NavLinks>
 
           <HeaderRight>
