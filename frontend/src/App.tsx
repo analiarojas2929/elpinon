@@ -37,8 +37,7 @@ import DashboardVentas from './components/admin/dashboard/DashboardVentas';
 import DashboardClientes from './components/admin/dashboard/DashboardClientes';
 import DashboardReportes from './components/admin/dashboard/DashboardReportes';
 import DashboardUsuarios from './components/DashboardUsuarios';
-import InitRolesButton from './components/InitRolesButton';
-import TestUserRole from './components/TestUserRole';
+// import TestUserRole from './components/TestUserRole';
 import SyncUsersFromAuth from './components/SyncUsersFromAuth';
 import FirebaseProtectedRoute from './components/auth/FirebaseProtectedRoute';
 import AdminProtectedRoute from './components/auth/AdminProtectedRoute';
@@ -185,7 +184,7 @@ function App() {
                     <Route path="ventas" element={<DashboardVentas />} />
                     <Route path="clientes" element={<DashboardClientes />} />
                     <Route path="reportes" element={<DashboardReportes />} />
-                    <Route path="test-roles" element={<TestUserRole />} />
+                    {/* <Route path="test-roles" element={<TestUserRole />} /> */}
                     <Route path="sync-users" element={<SyncUsersFromAuth />} />
                   </Routes>
                 </Layout>

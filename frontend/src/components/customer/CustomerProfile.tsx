@@ -11,14 +11,17 @@ import {
   IconButton,
   Alert,
   Snackbar,
+  CircularProgress,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import EditIcon from '@mui/icons-material/Edit';
 import SaveIcon from '@mui/icons-material/Save';
 import CancelIcon from '@mui/icons-material/Cancel';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
-import { auth } from '../../config/firebase';
+import { auth, db } from '../../config/firebase';
 import { updateProfile } from 'firebase/auth';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
 
 const ProfileCard = styled(Card)({
   borderRadius: '20px',
@@ -45,21 +48,31 @@ const CameraButton = styled(IconButton)({
 });
 
 interface UserProfile {
-  displayName: string;
-  email: string;
-  phone: string;
-  birthDate: string;
-  preferredLanguage: string;
+  nombre_completo: string;
+  correo_electronico: string;
+  telefono: string;
+  direccion: string;
+  fecha_nacimiento: string;
+  id_rol: string;
+  esta_activo: boolean;
+  uid_firebase: string;
+  fecha_registro?: any;
 }
 
 const CustomerProfile: React.FC = () => {
+  const { user } = useFirebaseAuth();
   const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [originalProfile, setOriginalProfile] = useState<UserProfile | null>(null);
   const [profile, setProfile] = useState<UserProfile>({
-    displayName: auth.currentUser?.displayName || '',
-    email: auth.currentUser?.email || '',
-    phone: '',
-    birthDate: '',
-    preferredLanguage: 'es',
+    nombre_completo: '',
+    correo_electronico: user?.email || '',
+    telefono: '',
+    direccion: '',
+    fecha_nacimiento: '',
+    id_rol: 'cliente',
+    esta_activo: true,
+    uid_firebase: user?.uid || '',
   });
   const [snackbar, setSnackbar] = useState({
     open: false,
@@ -68,13 +81,50 @@ const CustomerProfile: React.FC = () => {
   });
 
   useEffect(() => {
-    // Cargar datos adicionales del perfil desde localStorage o API
-    const savedProfile = localStorage.getItem('userProfile');
-    if (savedProfile) {
-      const parsedProfile = JSON.parse(savedProfile);
-      setProfile(prev => ({ ...prev, ...parsedProfile }));
-    }
-  }, []);
+    const fetchProfile = async () => {
+      if (!user) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        console.log('📥 Cargando perfil desde Firebase...', user.uid);
+        const userDoc = await getDoc(doc(db, 'usuarios', user.uid));
+        
+        if (userDoc.exists()) {
+          const data = userDoc.data() as UserProfile;
+          console.log('✅ Perfil cargado:', data);
+          setProfile(data);
+          setOriginalProfile(data);
+        } else {
+          console.log('⚠️ No existe perfil, usando datos iniciales');
+          const initialProfile: UserProfile = {
+            nombre_completo: user.displayName || '',
+            correo_electronico: user.email || '',
+            telefono: '',
+            direccion: '',
+            fecha_nacimiento: '',
+            id_rol: 'cliente',
+            esta_activo: true,
+            uid_firebase: user.uid,
+          };
+          setProfile(initialProfile);
+          setOriginalProfile(initialProfile);
+        }
+      } catch (error) {
+        console.error('❌ Error al cargar perfil:', error);
+        setSnackbar({
+          open: true,
+          message: 'Error al cargar datos del perfil',
+          severity: 'error'
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProfile();
+  }, [user]);
 
   const handleEdit = () => {
     setEditing(true);
@@ -83,52 +133,132 @@ const CustomerProfile: React.FC = () => {
   const handleCancel = () => {
     setEditing(false);
     // Restaurar datos originales
-    const savedProfile = localStorage.getItem('userProfile');
-    if (savedProfile) {
-      const parsedProfile = JSON.parse(savedProfile);
-      setProfile(prev => ({ ...prev, ...parsedProfile }));
+    if (originalProfile) {
+      setProfile(originalProfile);
     }
   };
 
   const handleSave = async () => {
+    if (!user) return;
+
+    // Validación de campos obligatorios
+    if (!profile.nombre_completo || profile.nombre_completo.trim() === '') {
+      setSnackbar({
+        open: true,
+        message: 'El nombre completo es obligatorio',
+        severity: 'error'
+      });
+      return;
+    }
+
     try {
-      // Actualizar en Firebase Auth
-      if (auth.currentUser) {
+      console.log('💾 [INICIO] Guardando perfil en Firebase...');
+      console.log('📋 [PERFIL ACTUAL]:', profile);
+      console.log('👤 [USER UID]:', user.uid);
+      
+      // Actualizar displayName en Firebase Auth
+      if (auth.currentUser && profile.nombre_completo !== auth.currentUser.displayName) {
+        console.log('🔄 [AUTH] Actualizando displayName...');
         await updateProfile(auth.currentUser, {
-          displayName: profile.displayName,
+          displayName: profile.nombre_completo,
         });
+        console.log('✅ [AUTH] Firebase Auth actualizado');
       }
 
-      // Guardar datos adicionales en localStorage (en una app real, sería en una base de datos)
-      localStorage.setItem('userProfile', JSON.stringify(profile));
+      // Preparar datos para Firestore
+      const profileData = {
+        nombre_completo: profile.nombre_completo,
+        correo_electronico: profile.correo_electronico,
+        telefono: profile.telefono || '',
+        direccion: profile.direccion || '',
+        fecha_nacimiento: profile.fecha_nacimiento || '',
+        id_rol: profile.id_rol || 'cliente',
+        esta_activo: profile.esta_activo !== undefined ? profile.esta_activo : true,
+        uid_firebase: user.uid,
+        ...(originalProfile?.fecha_registro ? {} : { fecha_registro: serverTimestamp() }),
+      };
+
+      console.log('📦 [DATOS A GUARDAR]:', profileData);
       
+      // Guardar en Firestore
+      const userRef = doc(db, 'usuarios', user.uid);
+      console.log('📍 [RUTA FIRESTORE]:', `usuarios/${user.uid}`);
+      
+      await setDoc(userRef, profileData, { merge: true });
+      
+      console.log('✅ [FIRESTORE] Documento guardado exitosamente');
+      
+      // Verificar que se guardó leyendo de nuevo
+      const verifyDoc = await getDoc(userRef);
+      console.log('🔍 [VERIFICACIÓN] Datos guardados en Firebase:', verifyDoc.data());
+      
+      setOriginalProfile(profile);
       setEditing(false);
+      
+      // Mostrar mensaje de éxito
       setSnackbar({
         open: true,
-        message: 'Perfil actualizado exitosamente',
+        message: '✅ Perfil actualizado exitosamente',
         severity: 'success'
       });
+      
+      console.log('✅ [FIN] Proceso completado con éxito');
     } catch (error) {
-      console.error('Error al actualizar perfil:', error);
+      console.error('❌ [ERROR COMPLETO]:', error);
+      console.error('❌ [ERROR MENSAJE]:', error instanceof Error ? error.message : 'Error desconocido');
       setSnackbar({
         open: true,
-        message: 'Error al actualizar el perfil',
+        message: `❌ Error: ${error instanceof Error ? error.message : 'Error al actualizar el perfil'}`,
         severity: 'error'
       });
     }
   };
 
   const handleChange = (field: keyof UserProfile) => (event: React.ChangeEvent<HTMLInputElement>) => {
+    let value = event.target.value;
+    
+    // Formateo automático para teléfono chileno
+    if (field === 'telefono') {
+      // Eliminar todo excepto números
+      const numbers = value.replace(/\D/g, '');
+      
+      // Si está vacío, permitir
+      if (numbers.length === 0) {
+        value = '';
+      } else if (numbers.startsWith('56')) {
+        // Si ya empieza con 56, formatear: +56 9 XXXX XXXX
+        const phoneNumbers = numbers.substring(2);
+        if (phoneNumbers.length === 0) {
+          value = '+56 ';
+        } else if (phoneNumbers.length <= 1) {
+          value = `+56 ${phoneNumbers}`;
+        } else if (phoneNumbers.length <= 5) {
+          value = `+56 ${phoneNumbers.substring(0, 1)} ${phoneNumbers.substring(1)}`;
+        } else {
+          value = `+56 ${phoneNumbers.substring(0, 1)} ${phoneNumbers.substring(1, 5)} ${phoneNumbers.substring(5, 9)}`;
+        }
+      } else {
+        // Si no empieza con 56, agregar +56 y formatear
+        if (numbers.length <= 1) {
+          value = `+56 ${numbers}`;
+        } else if (numbers.length <= 5) {
+          value = `+56 ${numbers.substring(0, 1)} ${numbers.substring(1)}`;
+        } else {
+          value = `+56 ${numbers.substring(0, 1)} ${numbers.substring(1, 5)} ${numbers.substring(5, 9)}`;
+        }
+      }
+    }
+    
     setProfile(prev => ({
       ...prev,
-      [field]: event.target.value
+      [field]: value
     }));
   };
 
   const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      // En una app real, aquí subirías la imagen a un servidor
+      // En una app real, aquí subirías la imagen a Firebase Storage
       console.log('Nueva foto de perfil:', file);
       setSnackbar({
         open: true,
@@ -137,6 +267,32 @@ const CustomerProfile: React.FC = () => {
       });
     }
   };
+
+  const formatDate = (timestamp: any) => {
+    if (!timestamp) return 'Reciente';
+    
+    let date: Date;
+    if (timestamp.toDate) {
+      date = timestamp.toDate();
+    } else if (timestamp instanceof Date) {
+      date = timestamp;
+    } else {
+      date = new Date(timestamp);
+    }
+    
+    return date.toLocaleDateString('es-CL', {
+      year: 'numeric',
+      month: 'long',
+    });
+  };
+
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+        <CircularProgress sx={{ color: '#2e5a33' }} />
+      </Box>
+    );
+  }
 
   return (
     <Box>
@@ -151,10 +307,10 @@ const CustomerProfile: React.FC = () => {
               <AvatarContainer>
                 <Avatar
                   src={auth.currentUser?.photoURL || ''}
-                  alt={profile.displayName}
+                  alt={profile.nombre_completo}
                   sx={{ width: 120, height: 120, mx: 'auto', mb: 2 }}
                 >
-                  {profile.displayName.charAt(0).toUpperCase()}
+                  {profile.nombre_completo?.charAt(0).toUpperCase() || 'U'}
                 </Avatar>
                 {editing && (
                   <>
@@ -174,10 +330,10 @@ const CustomerProfile: React.FC = () => {
                 )}
               </AvatarContainer>
               <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>
-                {profile.displayName || 'Usuario'}
+                {profile.nombre_completo || 'Usuario'}
               </Typography>
               <Typography variant="body2" color="textSecondary">
-                Cliente desde marzo 2024
+                Cliente desde {formatDate(profile.fecha_registro)}
               </Typography>
             </Grid>
 
@@ -187,8 +343,8 @@ const CustomerProfile: React.FC = () => {
                   <TextField
                     fullWidth
                     label="Nombre completo"
-                    value={profile.displayName}
-                    onChange={handleChange('displayName')}
+                    value={profile.nombre_completo}
+                    onChange={handleChange('nombre_completo')}
                     disabled={!editing}
                     variant={editing ? 'outlined' : 'filled'}
                   />
@@ -197,7 +353,7 @@ const CustomerProfile: React.FC = () => {
                   <TextField
                     fullWidth
                     label="Correo electrónico"
-                    value={profile.email}
+                    value={profile.correo_electronico}
                     disabled
                     variant="filled"
                     helperText="No se puede modificar el email"
@@ -207,8 +363,8 @@ const CustomerProfile: React.FC = () => {
                   <TextField
                     fullWidth
                     label="Teléfono móvil"
-                    value={profile.phone}
-                    onChange={handleChange('phone')}
+                    value={profile.telefono}
+                    onChange={handleChange('telefono')}
                     disabled={!editing}
                     variant={editing ? 'outlined' : 'filled'}
                     placeholder="+56 9 XXXX XXXX"
@@ -219,8 +375,8 @@ const CustomerProfile: React.FC = () => {
                     fullWidth
                     label="Fecha de nacimiento"
                     type="date"
-                    value={profile.birthDate}
-                    onChange={handleChange('birthDate')}
+                    value={profile.fecha_nacimiento}
+                    onChange={handleChange('fecha_nacimiento')}
                     disabled={!editing}
                     variant={editing ? 'outlined' : 'filled'}
                     InputLabelProps={{
@@ -231,19 +387,24 @@ const CustomerProfile: React.FC = () => {
                 <Grid size={{ xs: 12 }}>
                   <TextField
                     fullWidth
-                    select
-                    label="Idioma preferido"
-                    value={profile.preferredLanguage}
-                    onChange={handleChange('preferredLanguage')}
+                    label="Dirección"
+                    value={profile.direccion}
+                    onChange={handleChange('direccion')}
                     disabled={!editing}
                     variant={editing ? 'outlined' : 'filled'}
-                    SelectProps={{
-                      native: true,
-                    }}
-                  >
-                    <option value="es">Español</option>
-                    <option value="en">English</option>
-                  </TextField>
+                    placeholder="Calle, número, comuna, ciudad"
+                    multiline
+                    rows={2}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    fullWidth
+                    label="Rol de usuario"
+                    value={profile.id_rol === 'admin' ? 'Administrador' : 'Cliente'}
+                    disabled
+                    variant="filled"
+                  />
                 </Grid>
               </Grid>
             </Grid>
@@ -297,11 +458,13 @@ const CustomerProfile: React.FC = () => {
         open={snackbar.open}
         autoHideDuration={6000}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
         <Alert 
           onClose={() => setSnackbar({ ...snackbar, open: false })} 
           severity={snackbar.severity}
           sx={{ width: '100%' }}
+          variant="filled"
         >
           {snackbar.message}
         </Alert>

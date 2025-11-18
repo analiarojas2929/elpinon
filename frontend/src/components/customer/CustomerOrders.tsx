@@ -17,26 +17,17 @@ import {
   ListItemText,
   Divider,
   Alert,
-  Container,
-  Grid,
+  CircularProgress,
 } from '@mui/material';
-import {
-  Timeline,
-  TimelineItem,
-  TimelineSeparator,
-  TimelineConnector,
-  TimelineContent,
-  TimelineDot,
-} from '@mui/lab';
 import { styled } from '@mui/material/styles';
-import ShoppingBagIcon from '@mui/icons-material/ShoppingBag';
-import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import PaymentIcon from '@mui/icons-material/Payment';
-import InventoryIcon from '@mui/icons-material/Inventory';
-import { formatPrice } from '../../services';
+import CancelIcon from '@mui/icons-material/Cancel';
+import { db } from '../../config/firebase';
+import { collection, query, where, getDocs, orderBy } from 'firebase/firestore';
+import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
 
 const OrderCard = styled(Card)({
   borderRadius: '15px',
@@ -50,109 +41,132 @@ const OrderCard = styled(Card)({
 });
 
 interface OrderItem {
-  id: number;
   nombre: string;
   cantidad: number;
   precio: number;
-  imagen: string;
-}
-
-interface Order {
-  id: string;
-  fecha: string;
-  estado: 'pendiente' | 'procesando' | 'enviado' | 'entregado' | 'cancelado';
   total: number;
-  productos: OrderItem[];
-  direccion: string;
-  metodoPago: string;
-  numeroSeguimiento?: string;
-  fechaEntregaEstimada?: string;
-  timeline: Array<{
-    fecha: string;
-    estado: string;
-    descripcion: string;
-    completado: boolean;
-  }>;
+  imagen_url?: string;
 }
 
-// Datos de ejemplo de pedidos
-const mockOrders: Order[] = [
-  {
-    id: 'ORD-2024-001',
-    fecha: '2024-11-01T10:30:00',
-    estado: 'enviado',
-    total: 15750,
-    productos: [
-      { id: 1, nombre: 'Leche Entera 1L', cantidad: 2, precio: 1200, imagen: 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=100&h=100&fit=crop' },
-      { id: 2, nombre: 'Pan Hallulla x6', cantidad: 1, precio: 1500, imagen: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=100&h=100&fit=crop' },
-      { id: 3, nombre: 'Huevos Rojos x12', cantidad: 1, precio: 2800, imagen: 'https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=100&h=100&fit=crop' },
-    ],
-    direccion: 'Av. Las Condes 1234, Las Condes, Santiago',
-    metodoPago: 'MercadoPago - Tarjeta de Crédito',
-    numeroSeguimiento: 'SP123456789CL',
-    fechaEntregaEstimada: '2024-11-05',
-    timeline: [
-      { fecha: '2024-11-01T10:30:00', estado: 'Pedido Realizado', descripcion: 'Tu pedido ha sido confirmado', completado: true },
-      { fecha: '2024-11-01T14:20:00', estado: 'Pago Confirmado', descripcion: 'Pago procesado exitosamente', completado: true },
-      { fecha: '2024-11-02T09:15:00', estado: 'Preparando Pedido', descripcion: 'Estamos preparando tus productos', completado: true },
-      { fecha: '2024-11-03T16:45:00', estado: 'En Camino', descripcion: 'Tu pedido está en camino', completado: true },
-      { fecha: '', estado: 'Entregado', descripcion: 'Pedido entregado al destinatario', completado: false },
-    ]
-  },
-  {
-    id: 'ORD-2024-002',
-    fecha: '2024-10-28T15:45:00',
-    estado: 'entregado',
-    total: 8900,
-    productos: [
-      { id: 4, nombre: 'Arroz Grano Largo 1kg', cantidad: 1, precio: 1800, imagen: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=100&h=100&fit=crop' },
-      { id: 5, nombre: 'Aceite Vegetal 900ml', cantidad: 1, precio: 2200, imagen: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=100&h=100&fit=crop' },
-    ],
-    direccion: 'Pasaje Los Álamos 567, Ñuñoa, Santiago',
-    metodoPago: 'MercadoPago - Débito',
-    timeline: [
-      { fecha: '2024-10-28T15:45:00', estado: 'Pedido Realizado', descripcion: 'Tu pedido ha sido confirmado', completado: true },
-      { fecha: '2024-10-28T16:30:00', estado: 'Pago Confirmado', descripcion: 'Pago procesado exitosamente', completado: true },
-      { fecha: '2024-10-29T10:20:00', estado: 'Preparando Pedido', descripcion: 'Estamos preparando tus productos', completado: true },
-      { fecha: '2024-10-30T14:15:00', estado: 'En Camino', descripcion: 'Tu pedido está en camino', completado: true },
-      { fecha: '2024-10-30T17:30:00', estado: 'Entregado', descripcion: 'Pedido entregado exitosamente', completado: true },
-    ]
-  },
-];
+interface FirebaseOrder {
+  id: string;
+  orden_id: string;
+  fecha_creacion: any;
+  estado: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  monto: number;
+  productos: OrderItem[];
+  usuario_email: string;
+  metodo_pago: 'mercadopago' | 'google_pay';
+  fecha_aprobacion?: any;
+  fecha_actualizacion?: any;
+}
 
-const getStatusColor = (estado: Order['estado']) => {
+const formatPrice = (price: number) => {
+  return new Intl.NumberFormat('es-CL', {
+    style: 'currency',
+    currency: 'CLP',
+    minimumFractionDigits: 0
+  }).format(price);
+};
+
+const getStatusColor = (estado: FirebaseOrder['estado']) => {
   switch (estado) {
-    case 'pendiente': return '#ff9800';
-    case 'procesando': return '#2196f3';
-    case 'enviado': return '#9c27b0';
-    case 'entregado': return '#4caf50';
-    case 'cancelado': return '#f44336';
+    case 'pending': return '#ff9800';
+    case 'approved': return '#4caf50';
+    case 'rejected': return '#f44336';
+    case 'cancelled': return '#757575';
     default: return '#757575';
   }
 };
 
-const getStatusIcon = (estado: Order['estado']) => {
+const getStatusIcon = (estado: FirebaseOrder['estado']) => {
   switch (estado) {
-    case 'pendiente': return <AccessTimeIcon />;
-    case 'procesando': return <InventoryIcon />;
-    case 'enviado': return <LocalShippingIcon />;
-    case 'entregado': return <CheckCircleIcon />;
-    default: return <ShoppingBagIcon />;
+    case 'pending': return <AccessTimeIcon />;
+    case 'approved': return <CheckCircleIcon />;
+    case 'rejected': return <CancelIcon />;
+    case 'cancelled': return <CancelIcon />;
+    default: return <AccessTimeIcon />;
+  }
+};
+
+const getStatusLabel = (estado: FirebaseOrder['estado']) => {
+  switch (estado) {
+    case 'pending': return 'Pendiente';
+    case 'approved': return 'Aprobado';
+    case 'rejected': return 'Rechazado';
+    case 'cancelled': return 'Cancelado';
+    default: return 'Desconocido';
+  }
+};
+
+const getPaymentMethodLabel = (metodo: string) => {
+  switch (metodo) {
+    case 'mercadopago': return 'MercadoPago';
+    case 'google_pay': return 'Google Pay';
+    default: return metodo;
   }
 };
 
 const CustomerOrders: React.FC = () => {
-  const [orders] = useState<Order[]>(mockOrders);
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [orders, setOrders] = useState<FirebaseOrder[]>([]);
+  const [selectedOrder, setSelectedOrder] = useState<FirebaseOrder | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const { user } = useFirebaseAuth();
 
-  const handleViewDetails = (order: Order) => {
+  useEffect(() => {
+    const fetchOrders = async () => {
+      if (!user) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const ordersQuery = query(
+          collection(db, 'transacciones'),
+          where('usuario_id', '==', user.uid),
+          orderBy('fecha_creacion', 'desc')
+        );
+        
+        const querySnapshot = await getDocs(ordersQuery);
+        const fetchedOrders: FirebaseOrder[] = [];
+
+        querySnapshot.forEach((doc) => {
+          fetchedOrders.push({
+            id: doc.id,
+            ...doc.data()
+          } as FirebaseOrder);
+        });
+
+        setOrders(fetchedOrders);
+      } catch (error) {
+        console.error('Error fetching orders:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchOrders();
+  }, [user]);
+
+  const handleViewDetails = (order: FirebaseOrder) => {
     setSelectedOrder(order);
     setDialogOpen(true);
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('es-CL', {
+  const formatDate = (timestamp: any) => {
+    if (!timestamp) return 'Fecha no disponible';
+    
+    let date: Date;
+    if (timestamp.toDate) {
+      date = timestamp.toDate();
+    } else if (timestamp instanceof Date) {
+      date = timestamp;
+    } else {
+      date = new Date(timestamp);
+    }
+    
+    return date.toLocaleDateString('es-CL', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -160,6 +174,14 @@ const CustomerOrders: React.FC = () => {
       minute: '2-digit'
     });
   };
+
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+        <CircularProgress sx={{ color: '#2e5a33' }} />
+      </Box>
+    );
+  }
 
   return (
     <Box>
@@ -182,7 +204,7 @@ const CustomerOrders: React.FC = () => {
                       Pedido #{order.id}
                     </Typography>
                     <Typography variant="body2" color="textSecondary">
-                      {formatDate(order.fecha)}
+                      {formatDate(order.fecha_creacion)}
                     </Typography>
                   </Box>
                   <Chip
@@ -202,10 +224,10 @@ const CustomerOrders: React.FC = () => {
                       Productos ({order.productos.length})
                     </Typography>
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                      {order.productos.slice(0, 3).map((producto) => (
+                      {order.productos.slice(0, 3).map((producto, idx) => (
                         <Avatar
-                          key={producto.id}
-                          src={producto.imagen}
+                          key={idx}
+                          src={producto.imagen_url || '/placeholder.png'}
                           alt={producto.nombre}
                           sx={{ width: 40, height: 40 }}
                         />
@@ -222,7 +244,7 @@ const CustomerOrders: React.FC = () => {
                       Total
                     </Typography>
                     <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#2e5a33' }}>
-                      {formatPrice(order.total)}
+                      {formatPrice(order.monto)}
                     </Typography>
                   </Box>
                   <Box sx={{ flex: '0 1 200px' }}>
@@ -232,27 +254,13 @@ const CustomerOrders: React.FC = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                       <PaymentIcon fontSize="small" color="action" />
                       <Typography variant="body2">
-                        {order.metodoPago.split(' - ')[1] || 'MercadoPago'}
+                        {getPaymentMethodLabel(order.metodo_pago)}
                       </Typography>
                     </Box>
                   </Box>
                 </Box>
 
-                  {order.numeroSeguimiento && (
-                    <Box sx={{ mb: 2, p: 2, bgcolor: '#f5f5f5', borderRadius: '10px' }}>
-                      <Typography variant="body2" color="textSecondary" gutterBottom>
-                        Número de Seguimiento
-                      </Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 'bold', fontFamily: 'monospace' }}>
-                        {order.numeroSeguimiento}
-                      </Typography>
-                    </Box>
-                  )}
-
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Typography variant="body2" color="textSecondary">
-                      {order.direccion.length > 50 ? `${order.direccion.substring(0, 50)}...` : order.direccion}
-                    </Typography>
+                  <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
                     <Button
                       variant="outlined"
                       startIcon={<VisibilityIcon />}
@@ -297,17 +305,17 @@ const CustomerOrders: React.FC = () => {
                   </Typography>
                   <List>
                     {selectedOrder.productos.map((producto, index) => (
-                      <React.Fragment key={producto.id}>
+                      <React.Fragment key={index}>
                         <ListItem>
                           <ListItemAvatar>
-                            <Avatar src={producto.imagen} alt={producto.nombre} />
+                            <Avatar src={producto.imagen_url || '/placeholder.png'} alt={producto.nombre} />
                           </ListItemAvatar>
                           <ListItemText
                             primary={producto.nombre}
                             secondary={`Cantidad: ${producto.cantidad} - ${formatPrice(producto.precio)} c/u`}
                           />
                           <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>
-                            {formatPrice(producto.precio * producto.cantidad)}
+                            {formatPrice(producto.total)}
                           </Typography>
                         </ListItem>
                         {index < selectedOrder.productos.length - 1 && <Divider />}
@@ -316,44 +324,40 @@ const CustomerOrders: React.FC = () => {
                   </List>
                   <Box sx={{ mt: 2, p: 2, bgcolor: '#f5f5f5', borderRadius: '10px' }}>
                     <Typography variant="h6" sx={{ fontWeight: 'bold', textAlign: 'right' }}>
-                      Total: {formatPrice(selectedOrder.total)}
+                      Total: {formatPrice(selectedOrder.monto)}
                     </Typography>
                   </Box>
                 </Box>
                 <Box sx={{ flex: 1 }}>
                   <Typography variant="subtitle1" sx={{ fontWeight: 'bold', mb: 2 }}>
-                    Seguimiento del Pedido
+                    Estado del Pedido
                   </Typography>
-                  <Timeline>
-                    {selectedOrder.timeline.map((step, index) => (
-                      <TimelineItem key={index}>
-                        <TimelineSeparator>
-                          <TimelineDot
-                            sx={{
-                              bgcolor: step.completado ? '#4caf50' : '#e0e0e0',
-                              color: 'white',
-                            }}
-                          >
-                            {step.completado ? <CheckCircleIcon fontSize="small" /> : <AccessTimeIcon fontSize="small" />}
-                          </TimelineDot>
-                          {index < selectedOrder.timeline.length - 1 && <TimelineConnector />}
-                        </TimelineSeparator>
-                        <TimelineContent>
-                          <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>
-                            {step.estado}
-                          </Typography>
-                          <Typography variant="body2" color="textSecondary">
-                            {step.descripcion}
-                          </Typography>
-                          {step.fecha && (
-                            <Typography variant="caption" color="textSecondary">
-                              {formatDate(step.fecha)}
-                            </Typography>
-                          )}
-                        </TimelineContent>
-                      </TimelineItem>
-                    ))}
-                  </Timeline>
+                  <Box sx={{ p: 3, bgcolor: '#f5f5f5', borderRadius: '10px' }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+                      {getStatusIcon(selectedOrder.estado)}
+                      <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
+                        {getStatusLabel(selectedOrder.estado)}
+                      </Typography>
+                    </Box>
+                    <Typography variant="body2" color="textSecondary" gutterBottom>
+                      Fecha de creación: {formatDate(selectedOrder.fecha_creacion)}
+                    </Typography>
+                    {selectedOrder.fecha_aprobacion && (
+                      <Typography variant="body2" color="textSecondary">
+                        Fecha de aprobación: {formatDate(selectedOrder.fecha_aprobacion)}
+                      </Typography>
+                    )}
+                    {selectedOrder.estado === 'approved' && (
+                      <Alert severity="success" sx={{ mt: 2 }}>
+                        ¡Tu pago fue procesado exitosamente!
+                      </Alert>
+                    )}
+                    {selectedOrder.estado === 'rejected' && (
+                      <Alert severity="error" sx={{ mt: 2 }}>
+                        El pago fue rechazado. Por favor intenta nuevamente.
+                      </Alert>
+                    )}
+                  </Box>
                 </Box>
               </Box>
             </DialogContent>

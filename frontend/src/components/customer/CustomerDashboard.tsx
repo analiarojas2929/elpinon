@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Box,
   Container,
@@ -8,12 +8,16 @@ import {
   Avatar,
   Tabs,
   Tab,
+  CircularProgress,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import ShoppingBagIcon from '@mui/icons-material/ShoppingBag';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import PaymentIcon from '@mui/icons-material/Payment';
 import TrackChangesIcon from '@mui/icons-material/TrackChanges';
+import { db } from '../../config/firebase';
+import { collection, query, where, getDocs, orderBy } from 'firebase/firestore';
+import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
 
 // Componentes de las diferentes secciones
 import CustomerProfile from './CustomerProfile';
@@ -23,11 +27,9 @@ import CustomerPayments from './CustomerPayments';
 
 const DashboardContainer = styled(Box)({
   minHeight: '100vh',
-  background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
 });
 
 const StatsCard = styled(Card)({
-  background: 'linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%)',
   borderRadius: '20px',
   boxShadow: '0 8px 30px rgba(0,0,0,0.08)',
   border: '1px solid rgba(46, 90, 51, 0.1)',
@@ -49,10 +51,99 @@ const TabPanel = (props: { children?: React.ReactNode; value: number; index: num
 
 const CustomerDashboard: React.FC = () => {
   const [tabValue, setTabValue] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({
+    totalOrders: 0,
+    pendingOrders: 0,
+    totalSpent: 0,
+    addressCount: 0,
+  });
+  const { user } = useFirebaseAuth();
+
+  // Detectar parámetro 'tab' en la URL para abrir pestaña específica
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const tabParam = urlParams.get('tab');
+    
+    if (tabParam) {
+      const tabMap: { [key: string]: number } = {
+        'profile': 0,
+        'orders': 1,
+        'addresses': 2,
+        'payments': 3,
+      };
+      
+      const tabIndex = tabMap[tabParam];
+      if (tabIndex !== undefined) {
+        setTabValue(tabIndex);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const fetchUserStats = async () => {
+      if (!user) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        // Obtener todas las transacciones del usuario
+        const transaccionesQuery = query(
+          collection(db, 'transacciones'),
+          where('usuario_id', '==', user.uid),
+          orderBy('fecha_creacion', 'desc')
+        );
+        const transaccionesSnapshot = await getDocs(transaccionesQuery);
+        
+        let total = 0;
+        let pending = 0;
+        let totalSpent = 0;
+
+        transaccionesSnapshot.forEach((doc) => {
+          const data = doc.data();
+          total++;
+          
+          if (data.estado === 'pending') {
+            pending++;
+          }
+          
+          if (data.estado === 'approved') {
+            totalSpent += data.monto || 0;
+          }
+        });
+
+        // Obtener direcciones (si tienes colección de direcciones)
+        // Por ahora, usar un valor predeterminado
+        const addressCount = 0; // TODO: Implementar cuando tengas colección de direcciones
+
+        setStats({
+          totalOrders: total,
+          pendingOrders: pending,
+          totalSpent: totalSpent,
+          addressCount: addressCount,
+        });
+      } catch (error) {
+        console.error('Error fetching user stats:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchUserStats();
+  }, [user]);
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
   };
+
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh' }}>
+        <CircularProgress sx={{ color: '#2e5a33' }} />
+      </Box>
+    );
+  }
 
   return (
     <DashboardContainer>
@@ -88,7 +179,7 @@ const CustomerDashboard: React.FC = () => {
                 <ShoppingBagIcon />
               </Avatar>
               <Typography variant="h4" sx={{ fontWeight: 'bold', color: '#2e5a33', mb: 1 }}>
-                12
+                {stats.totalOrders}
               </Typography>
               <Typography variant="body2" color="textSecondary">
                 Pedidos Realizados
@@ -102,7 +193,7 @@ const CustomerDashboard: React.FC = () => {
                 <TrackChangesIcon />
               </Avatar>
               <Typography variant="h4" sx={{ fontWeight: 'bold', color: '#ff9800', mb: 1 }}>
-                2
+                {stats.pendingOrders}
               </Typography>
               <Typography variant="body2" color="textSecondary">
                 Pedidos Pendientes
@@ -116,7 +207,7 @@ const CustomerDashboard: React.FC = () => {
                 <PaymentIcon />
               </Avatar>
               <Typography variant="h4" sx={{ fontWeight: 'bold', color: '#4caf50', mb: 1 }}>
-                $45.750
+                ${stats.totalSpent.toLocaleString('es-CL')}
               </Typography>
               <Typography variant="body2" color="textSecondary">
                 Total Gastado
@@ -130,7 +221,7 @@ const CustomerDashboard: React.FC = () => {
                 <LocationOnIcon />
               </Avatar>
               <Typography variant="h4" sx={{ fontWeight: 'bold', color: '#f44336', mb: 1 }}>
-                3
+                {stats.addressCount}
               </Typography>
               <Typography variant="body2" color="textSecondary">
                 Direcciones Guardadas

@@ -15,6 +15,7 @@ import {
   Alert,
   Snackbar,
   Grid,
+  CircularProgress,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
@@ -24,6 +25,9 @@ import HomeIcon from '@mui/icons-material/Home';
 import WorkIcon from '@mui/icons-material/Work';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import StarIcon from '@mui/icons-material/Star';
+import { db } from '../../config/firebase';
+import { collection, query, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
 
 const AddressCard = styled(Card)({
   borderRadius: '15px',
@@ -51,55 +55,41 @@ const AddAddressCard = styled(Card)({
 
 interface Address {
   id: string;
-  alias: string;
+  alias?: string;
   tipo: 'casa' | 'trabajo' | 'otro';
-  direccion: string;
+  calle: string;
+  numero: string;
   comuna: string;
   region: string;
-  codigoPostal: string;
-  referencia: string;
+  instrucciones_entrega: string;
   telefono: string;
-  predeterminada: boolean;
+  es_principal: boolean;
+  latitud?: number;
+  longitud?: number;
 }
 
-// Direcciones de ejemplo
-const initialAddresses: Address[] = [
-  {
-    id: '1',
-    alias: 'Mi Casa',
-    tipo: 'casa',
-    direccion: 'Av. Las Condes 1234, Depto 501',
-    comuna: 'Las Condes',
-    region: 'Región Metropolitana',
-    codigoPostal: '7550000',
-    referencia: 'Edificio color beige, portón negro',
-    telefono: '+56 9 8765 4321',
-    predeterminada: true,
-  },
-  {
-    id: '2',
-    alias: 'Oficina',
-    tipo: 'trabajo',
-    direccion: 'Paseo Huérfanos 670, Piso 12',
-    comuna: 'Santiago Centro',
-    region: 'Región Metropolitana',
-    codigoPostal: '8320000',
-    referencia: 'Torre empresarial, recepción en el primer piso',
-    telefono: '+56 2 2234 5678',
-    predeterminada: false,
-  },
-];
+interface Region {
+  id: string;
+  nombre: string;
+  codigo: string;
+}
+
+interface Comuna {
+  id: string;
+  nombre: string;
+  region_id: string;
+}
 
 const emptyAddress: Omit<Address, 'id'> = {
   alias: '',
   tipo: 'casa',
-  direccion: '',
+  calle: '',
+  numero: '',
   comuna: '',
-  region: 'Región Metropolitana',
-  codigoPostal: '',
-  referencia: '',
+  region: '',
+  instrucciones_entrega: '',
   telefono: '',
-  predeterminada: false,
+  es_principal: false,
 };
 
 const getAddressIcon = (tipo: Address['tipo']) => {
@@ -111,8 +101,13 @@ const getAddressIcon = (tipo: Address['tipo']) => {
 };
 
 const CustomerAddresses: React.FC = () => {
-  const [addresses, setAddresses] = useState<Address[]>(initialAddresses);
+  const { user } = useFirebaseAuth();
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [regiones, setRegiones] = useState<Region[]>([]);
+  const [comunas, setComunas] = useState<Comuna[]>([]);
+  const [comunasFiltradas, setComunasFiltradas] = useState<Comuna[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
   const [formData, setFormData] = useState(emptyAddress);
   const [snackbar, setSnackbar] = useState({
@@ -121,85 +116,293 @@ const CustomerAddresses: React.FC = () => {
     severity: 'success' as 'success' | 'error' | 'warning' | 'info'
   });
 
+  // Cargar regiones y comunas desde Firestore
+  useEffect(() => {
+    const fetchRegionesYComunas = async () => {
+      try {
+        console.log('📥 [REGIONES] Cargando desde Firebase...');
+        
+        // Cargar regiones
+        const regionesRef = collection(db, 'regiones');
+        const regionesSnapshot = await getDocs(regionesRef);
+        const regionesData: Region[] = [];
+        regionesSnapshot.forEach((doc) => {
+          regionesData.push({
+            id: doc.id,
+            ...doc.data()
+          } as Region);
+        });
+        setRegiones(regionesData);
+        console.log('✅ [REGIONES] Cargadas:', regionesData.length);
+
+        // Cargar comunas
+        const comunasRef = collection(db, 'comunas');
+        const comunasSnapshot = await getDocs(comunasRef);
+        const comunasData: Comuna[] = [];
+        comunasSnapshot.forEach((doc) => {
+          comunasData.push({
+            id: doc.id,
+            ...doc.data()
+          } as Comuna);
+        });
+        setComunas(comunasData);
+        console.log('✅ [COMUNAS] Cargadas:', comunasData.length);
+      } catch (error) {
+        console.error('❌ [REGIONES/COMUNAS] Error al cargar:', error);
+      }
+    };
+
+    fetchRegionesYComunas();
+  }, []);
+
+  useEffect(() => {
+    const fetchAddresses = async () => {
+      if (!user) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        console.log('📥 [DIRECCIONES] Cargando desde Firebase...', user.uid);
+        const addressesRef = collection(db, 'usuarios', user.uid, 'direcciones');
+        const querySnapshot = await getDocs(addressesRef);
+        
+        const fetchedAddresses: Address[] = [];
+        querySnapshot.forEach((doc) => {
+          fetchedAddresses.push({
+            id: doc.id,
+            ...doc.data()
+          } as Address);
+        });
+
+        console.log('✅ [DIRECCIONES] Cargadas:', fetchedAddresses.length);
+        setAddresses(fetchedAddresses);
+      } catch (error) {
+        console.error('❌ [DIRECCIONES] Error al cargar:', error);
+        setSnackbar({
+          open: true,
+          message: 'Error al cargar las direcciones',
+          severity: 'error'
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchAddresses();
+  }, [user]);
+
   const handleAddNew = () => {
     setEditingAddress(null);
     setFormData(emptyAddress);
+    setComunasFiltradas([]);
     setDialogOpen(true);
   };
 
   const handleEdit = (address: Address) => {
     setEditingAddress(address);
     setFormData(address);
+    
+    // Filtrar comunas según la región de la dirección
+    if (address.region) {
+      const regionSeleccionada = regiones.find(r => r.nombre === address.region);
+      if (regionSeleccionada) {
+        const comunasFiltradas = comunas.filter(c => c.region_id === regionSeleccionada.id);
+        setComunasFiltradas(comunasFiltradas);
+      }
+    }
+    
     setDialogOpen(true);
   };
 
-  const handleDelete = (addressId: string) => {
+  const handleDelete = async (addressId: string) => {
+    if (!user) return;
+    
     if (window.confirm('¿Estás seguro de que quieres eliminar esta dirección?')) {
-      setAddresses(prev => prev.filter(addr => addr.id !== addressId));
+      try {
+        console.log('🗑️ [DIRECCIONES] Eliminando:', addressId);
+        await deleteDoc(doc(db, 'usuarios', user.uid, 'direcciones', addressId));
+        setAddresses(prev => prev.filter(addr => addr.id !== addressId));
+        console.log('✅ [DIRECCIONES] Eliminada exitosamente');
+        setSnackbar({
+          open: true,
+          message: '✅ Dirección eliminada exitosamente',
+          severity: 'success'
+        });
+      } catch (error) {
+        console.error('❌ [DIRECCIONES] Error al eliminar:', error);
+        setSnackbar({
+          open: true,
+          message: '❌ Error al eliminar la dirección',
+          severity: 'error'
+        });
+      }
+    }
+  };
+
+  const handleSetDefault = async (addressId: string) => {
+    if (!user) return;
+
+    try {
+      console.log('⭐ [DIRECCIONES] Estableciendo predeterminada:', addressId);
+      // Actualizar todas las direcciones para quitar es_principal
+      const updatePromises = addresses.map(async (addr) => {
+        const addressRef = doc(db, 'usuarios', user.uid, 'direcciones', addr.id);
+        await updateDoc(addressRef, {
+          es_principal: addr.id === addressId
+        });
+      });
+
+      await Promise.all(updatePromises);
+
+      setAddresses(prev => prev.map(addr => ({
+        ...addr,
+        es_principal: addr.id === addressId
+      })));
+      
+      console.log('✅ [DIRECCIONES] Predeterminada actualizada');
       setSnackbar({
         open: true,
-        message: 'Dirección eliminada exitosamente',
+        message: '✅ Dirección predeterminada actualizada',
         severity: 'success'
+      });
+    } catch (error) {
+      console.error('❌ [DIRECCIONES] Error al actualizar predeterminada:', error);
+      setSnackbar({
+        open: true,
+        message: '❌ Error al actualizar la dirección predeterminada',
+        severity: 'error'
       });
     }
   };
 
-  const handleSetDefault = (addressId: string) => {
-    setAddresses(prev => prev.map(addr => ({
-      ...addr,
-      predeterminada: addr.id === addressId
-    })));
-    setSnackbar({
-      open: true,
-      message: 'Dirección predeterminada actualizada',
-      severity: 'success'
-    });
-  };
+  const handleSave = async () => {
+    if (!user) return;
 
-  const handleSave = () => {
-    if (!formData.alias || !formData.direccion || !formData.comuna || !formData.telefono) {
+    if (!formData.alias || !formData.calle || !formData.numero || !formData.comuna || !formData.region || !formData.telefono) {
       setSnackbar({
         open: true,
-        message: 'Por favor completa todos los campos obligatorios',
+        message: '⚠️ Por favor completa todos los campos obligatorios',
         severity: 'error'
       });
       return;
     }
 
-    if (editingAddress) {
-      // Editar dirección existente
-      setAddresses(prev => prev.map(addr => 
-        addr.id === editingAddress.id ? { ...formData, id: editingAddress.id } : addr
-      ));
+    try {
+      console.log('💾 [DIRECCIONES] Guardando...', formData);
+      const addressesRef = collection(db, 'usuarios', user.uid, 'direcciones');
+
+      if (editingAddress) {
+        // Editar dirección existente
+        console.log('📝 [DIRECCIONES] Actualizando:', editingAddress.id);
+        const addressRef = doc(db, 'usuarios', user.uid, 'direcciones', editingAddress.id);
+        await updateDoc(addressRef, {
+          ...formData,
+          fecha_actualizacion: serverTimestamp(),
+        });
+
+        setAddresses(prev => prev.map(addr => 
+          addr.id === editingAddress.id ? { ...formData, id: editingAddress.id } : addr
+        ));
+        
+        console.log('✅ [DIRECCIONES] Actualizada exitosamente');
+        setSnackbar({
+          open: true,
+          message: '✅ Dirección actualizada exitosamente',
+          severity: 'success'
+        });
+      } else {
+        // Agregar nueva dirección
+        console.log('➕ [DIRECCIONES] Agregando nueva dirección');
+        const newAddress = {
+          ...formData,
+          es_principal: addresses.length === 0,
+          fecha_creacion: serverTimestamp(),
+        };
+
+        const docRef = await addDoc(addressesRef, newAddress);
+        
+        setAddresses(prev => [...prev, { ...formData, id: docRef.id, es_principal: addresses.length === 0 }]);
+        
+        console.log('✅ [DIRECCIONES] Agregada exitosamente, ID:', docRef.id);
+        setSnackbar({
+          open: true,
+          message: '✅ Nueva dirección agregada exitosamente',
+          severity: 'success'
+        });
+      }
+
+      setDialogOpen(false);
+    } catch (error) {
+      console.error('❌ [DIRECCIONES] Error al guardar:', error);
       setSnackbar({
         open: true,
-        message: 'Dirección actualizada exitosamente',
-        severity: 'success'
-      });
-    } else {
-      // Agregar nueva dirección
-      const newAddress: Address = {
-        ...formData,
-        id: Date.now().toString(),
-        predeterminada: addresses.length === 0, // Primera dirección será predeterminada
-      };
-      setAddresses(prev => [...prev, newAddress]);
-      setSnackbar({
-        open: true,
-        message: 'Nueva dirección agregada exitosamente',
-        severity: 'success'
+        message: `❌ Error: ${error instanceof Error ? error.message : 'Error al guardar la dirección'}`,
+        severity: 'error'
       });
     }
-
-    setDialogOpen(false);
   };
 
   const handleChange = (field: keyof typeof formData) => (event: React.ChangeEvent<HTMLInputElement>) => {
+    let value = event.target.value;
+    
+    // Si se cambia la región, filtrar las comunas correspondientes
+    if (field === 'region') {
+      const regionSeleccionada = regiones.find(r => r.nombre === value);
+      if (regionSeleccionada) {
+        const comunasFiltradas = comunas.filter(c => c.region_id === regionSeleccionada.id);
+        setComunasFiltradas(comunasFiltradas);
+        // Limpiar la comuna seleccionada al cambiar de región
+        setFormData(prev => ({ ...prev, region: value, comuna: '' }));
+        return;
+      }
+    }
+    
+    // Formateo automático para teléfono chileno
+    if (field === 'telefono') {
+      // Eliminar todo excepto números
+      const numbers = value.replace(/\D/g, '');
+      
+      // Si está vacío, permitir
+      if (numbers.length === 0) {
+        value = '';
+      } else if (numbers.startsWith('56')) {
+        // Si ya empieza con 56, formatear: +56 9 XXXX XXXX
+        const phoneNumbers = numbers.substring(2); // Quitar el 56
+        if (phoneNumbers.length === 0) {
+          value = '+56 ';
+        } else if (phoneNumbers.length <= 1) {
+          value = `+56 ${phoneNumbers}`;
+        } else if (phoneNumbers.length <= 5) {
+          value = `+56 ${phoneNumbers.substring(0, 1)} ${phoneNumbers.substring(1)}`;
+        } else {
+          value = `+56 ${phoneNumbers.substring(0, 1)} ${phoneNumbers.substring(1, 5)} ${phoneNumbers.substring(5, 9)}`;
+        }
+      } else {
+        // Si no empieza con 56, asumir que es número local (9XXXXXXXX)
+        if (numbers.length <= 1) {
+          value = `+56 ${numbers}`;
+        } else if (numbers.length <= 5) {
+          value = `+56 ${numbers.substring(0, 1)} ${numbers.substring(1)}`;
+        } else {
+          value = `+56 ${numbers.substring(0, 1)} ${numbers.substring(1, 5)} ${numbers.substring(5, 9)}`;
+        }
+      }
+    }
+    
     setFormData(prev => ({
       ...prev,
-      [field]: event.target.value
+      [field]: value
     }));
   };
+
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+        <CircularProgress sx={{ color: '#2e5a33' }} />
+      </Box>
+    );
+  }
 
   return (
     <Box>
@@ -231,9 +434,9 @@ const CustomerAddresses: React.FC = () => {
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     {getAddressIcon(address.tipo)}
                     <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
-                      {address.alias}
+                      {address.alias || 'Sin nombre'}
                     </Typography>
-                    {address.predeterminada && (
+                    {address.es_principal && (
                       <Chip
                         icon={<StarIcon />}
                         label="Predeterminada"
@@ -261,18 +464,15 @@ const CustomerAddresses: React.FC = () => {
                 </Box>
 
                 <Typography variant="body1" sx={{ fontWeight: 500, mb: 1 }}>
-                  {address.direccion}
+                  {address.calle} {address.numero}
                 </Typography>
                 <Typography variant="body2" color="textSecondary" gutterBottom>
                   {address.comuna}, {address.region}
                 </Typography>
-                <Typography variant="body2" color="textSecondary" gutterBottom>
-                  Código Postal: {address.codigoPostal}
-                </Typography>
                 
-                {address.referencia && (
+                {address.instrucciones_entrega && (
                   <Typography variant="body2" sx={{ fontStyle: 'italic', color: '#666', mb: 2 }}>
-                    "{address.referencia}"
+                    "{address.instrucciones_entrega}"
                   </Typography>
                 )}
 
@@ -280,7 +480,7 @@ const CustomerAddresses: React.FC = () => {
                   Teléfono: {address.telefono}
                 </Typography>
 
-                {!address.predeterminada && (
+                {!address.es_principal && (
                   <Button
                     size="small"
                     onClick={() => handleSetDefault(address.id)}
@@ -353,38 +553,58 @@ const CustomerAddresses: React.FC = () => {
                 <option value="otro">Otro</option>
               </TextField>
             </Grid>
-            <Grid size={{ xs: 12 }}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 fullWidth
-                label="Dirección completa *"
-                value={formData.direccion}
-                onChange={handleChange('direccion')}
-                placeholder="Calle, número, depto/casa"
+                label="Calle *"
+                value={formData.calle}
+                onChange={handleChange('calle')}
+                placeholder="Av. Las Condes"
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 fullWidth
+                label="Número *"
+                value={formData.numero}
+                onChange={handleChange('numero')}
+                placeholder="1234"
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                select
+                label="Región *"
+                value={formData.region}
+                onChange={handleChange('region')}
+                SelectProps={{ native: true }}
+              >
+                <option value="">Seleccione una región</option>
+                {regiones.map((region) => (
+                  <option key={region.id} value={region.nombre}>
+                    {region.nombre}
+                  </option>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                select
                 label="Comuna *"
                 value={formData.comuna}
                 onChange={handleChange('comuna')}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                fullWidth
-                label="Región"
-                value={formData.region}
-                onChange={handleChange('region')}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                fullWidth
-                label="Código Postal"
-                value={formData.codigoPostal}
-                onChange={handleChange('codigoPostal')}
-              />
+                SelectProps={{ native: true }}
+                disabled={!formData.region}
+              >
+                <option value="">Seleccione una comuna</option>
+                {comunasFiltradas.map((comuna) => (
+                  <option key={comuna.id} value={comuna.nombre}>
+                    {comuna.nombre}
+                  </option>
+                ))}
+              </TextField>
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
@@ -393,15 +613,16 @@ const CustomerAddresses: React.FC = () => {
                 value={formData.telefono}
                 onChange={handleChange('telefono')}
                 placeholder="+56 9 XXXX XXXX"
+                helperText="Formato: +56 9 XXXX XXXX"
               />
             </Grid>
             <Grid size={{ xs: 12 }}>
               <TextField
                 fullWidth
-                label="Referencias adicionales"
-                value={formData.referencia}
-                onChange={handleChange('referencia')}
-                placeholder="Color del edificio, puntos de referencia, etc."
+                label="Instrucciones de entrega"
+                value={formData.instrucciones_entrega}
+                onChange={handleChange('instrucciones_entrega')}
+                placeholder="Edificio color beige, portón negro, etc."
                 multiline
                 rows={2}
               />
@@ -431,11 +652,13 @@ const CustomerAddresses: React.FC = () => {
         open={snackbar.open}
         autoHideDuration={6000}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
         <Alert 
           onClose={() => setSnackbar({ ...snackbar, open: false })} 
           severity={snackbar.severity}
           sx={{ width: '100%' }}
+          variant="filled"
         >
           {snackbar.message}
         </Alert>

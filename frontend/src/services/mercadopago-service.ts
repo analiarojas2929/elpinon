@@ -85,16 +85,21 @@ export const createMercadoPagoPreference = async (
   payer: {
     email: string;
     name?: string;
+  },
+  returnUrls?: {
+    success: string;
+    failure: string;
+    pending: string;
   }
 ): Promise<{
   preferenceId: string;
   initPoint: string;
 }> => {
   try {
-    // Construir URLs completas
-    const successUrl = `${window.location.origin}/checkout/success`;
-    const failureUrl = `${window.location.origin}/checkout/failure`;
-    const pendingUrl = `${window.location.origin}/checkout/pending`;
+    // Usar las URLs proporcionadas o construir URLs por defecto
+    const successUrl = returnUrls?.success || `${window.location.origin}/checkout/success`;
+    const failureUrl = returnUrls?.failure || `${window.location.origin}/checkout/failure`;
+    const pendingUrl = returnUrls?.pending || `${window.location.origin}/checkout/pending`;
 
     const preference: MercadoPagoPreference = {
       items: items.map(item => ({
@@ -110,6 +115,7 @@ export const createMercadoPagoPreference = async (
         failure: failureUrl,
         pending: pendingUrl,
       },
+      auto_return: 'approved', // Redirigir automáticamente después del pago aprobado
       external_reference: transaccionId,
       // notification_url: `${process.env.REACT_APP_BACKEND_URL}/api/pagos/mercadopago/webhook/`,
     };

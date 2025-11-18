@@ -28,7 +28,6 @@ import { productoService } from '../../../services/productos';
 import { ventaService } from '../../../services/ventas';
 import { clienteService } from '../../../services/ventas';
 import { alertaService } from '../../../services/inventario';
-import InitRolesButton from '../../InitRolesButton';
 import { useNavigate } from 'react-router-dom';
 
 // Styled Components con temática El Piñón
@@ -253,11 +252,6 @@ const Dashboard: React.FC = () => {
         </CardContent>
       </WelcomeCard>
       
-      {/* Botón para inicializar roles */}
-      <Box sx={{ mb: 3 }}>
-        <InitRolesButton />
-      </Box>
-
       {/* Botón para sincronizar usuarios */}
       <Box sx={{ mb: 3 }}>
         <Button

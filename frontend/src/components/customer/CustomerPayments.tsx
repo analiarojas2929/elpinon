@@ -14,20 +14,31 @@ import {
   Chip,
   Alert,
   Snackbar,
-  Avatar,
   Grid,
+  CircularProgress,
+  MenuItem,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
-import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
-import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import StarIcon from '@mui/icons-material/Star';
 import SecurityIcon from '@mui/icons-material/Security';
-import { useCart } from '../../context/CartContext';
-import { formatPrice } from '../../services';
+import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
+import PaymentIcon from '@mui/icons-material/Payment';
+import { db } from '../../config/firebase';
+import { collection, query, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, where, orderBy } from 'firebase/firestore';
+import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
+import { 
+  checkGooglePayAvailability,
+  createPaymentsClient,
+  getPaymentDataRequest,
+} from '../../services/googlepay-service';
+import { 
+  createMercadoPagoPreference,
+  createMercadoPagoTransaction 
+} from '../../services/mercadopago-service';
 
 const PaymentCard = styled(Card)({
   borderRadius: '15px',
@@ -53,390 +64,1028 @@ const AddPaymentCard = styled(Card)({
   },
 });
 
-const MercadoPagoCard = styled(Card)({
-  background: 'linear-gradient(135deg, #00a8ff 0%, #0097e6 100%)',
+const PaymentOptionButton = styled(Box)<{ bgcolor: string }>(({ bgcolor }) => ({
+  padding: '16px 24px',
+  borderRadius: '8px',
+  backgroundColor: bgcolor,
+  cursor: 'pointer',
+  transition: 'all 0.3s ease',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '12px',
   color: 'white',
-  borderRadius: '20px',
-  boxShadow: '0 8px 30px rgba(0,168,255,0.3)',
-});
+  fontWeight: 'bold',
+  fontSize: '16px',
+  boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+  '&:hover': {
+    transform: 'translateY(-2px)',
+    boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+  },
+}));
 
 interface PaymentMethod {
   id: string;
-  tipo: 'tarjeta' | 'mercadopago' | 'transferencia';
-  nombre: string;
-  numeroTarjeta?: string; // Solo últimos 4 dígitos
-  fechaVencimiento?: string;
-  titular?: string;
-  predeterminado: boolean;
-  activo: boolean;
+  tipo: 'tarjeta_credito' | 'tarjeta_debito' | 'google_pay' | 'mercado_pago';
+  banco?: string;
+  ultimos_digitos?: string; // Solo últimos 4 dígitos (para tarjetas)
+  nombre_titular?: string;
+  mes_expiracion?: string;
+  anio_expiracion?: string;
+  es_principal: boolean;
+  apodo?: string; // "Mi tarjeta principal", "Tarjeta de trabajo", etc.
+  // Campos específicos para wallets digitales
+  email_wallet?: string; // Email de Google Pay o Mercado Pago
+  verificado?: boolean;
 }
 
-// Métodos de pago de ejemplo
-const initialPayments: PaymentMethod[] = [
-  {
-    id: 'mp1',
-    tipo: 'mercadopago',
-    nombre: 'MercadoPago Principal',
-    predeterminado: true,
-    activo: true,
-  },
-  {
-    id: '1',
-    tipo: 'tarjeta',
-    nombre: 'Tarjeta Visa',
-    numeroTarjeta: '4532',
-    fechaVencimiento: '12/26',
-    titular: 'Juan Pérez González',
-    predeterminado: false,
-    activo: true,
-  },
-];
+const emptyPaymentMethod: Omit<PaymentMethod, 'id'> = {
+  tipo: 'tarjeta_credito',
+  banco: '',
+  ultimos_digitos: '',
+  nombre_titular: '',
+  mes_expiracion: '',
+  anio_expiracion: '',
+  es_principal: false,
+  apodo: '',
+  email_wallet: '',
+  verificado: false,
+};
 
+// Funciones auxiliares (movidas fuera del componente)
 const getPaymentIcon = (tipo: PaymentMethod['tipo']) => {
   switch (tipo) {
-    case 'tarjeta': return <CreditCardIcon />;
-    case 'mercadopago': return <AccountBalanceWalletIcon />;
-    case 'transferencia': return <AccountBalanceIcon />;
-    default: return <CreditCardIcon />;
+    case 'google_pay':
+      return <PaymentIcon sx={{ fontSize: 40 }} />;
+    case 'mercado_pago':
+      return <AccountBalanceWalletIcon sx={{ fontSize: 40 }} />;
+    default:
+      return <CreditCardIcon sx={{ fontSize: 40 }} />;
   }
 };
 
-const getCardBrand = (numero: string) => {
-  if (numero.startsWith('4')) return 'Visa';
-  if (numero.startsWith('5')) return 'MasterCard';
-  return 'Tarjeta';
+const getPaymentColor = (tipo: PaymentMethod['tipo']) => {
+  switch (tipo) {
+    case 'google_pay':
+      return '#4285f4';
+    case 'mercado_pago':
+      return '#00a8ff';
+    default:
+      return '#2e5a33';
+  }
+};
+
+const getPaymentLabel = (tipo: PaymentMethod['tipo']) => {
+  switch (tipo) {
+    case 'google_pay':
+      return 'Google Pay';
+    case 'mercado_pago':
+      return 'Mercado Pago';
+    case 'tarjeta_credito':
+      return 'Tarjeta de Crédito';
+    case 'tarjeta_debito':
+      return 'Tarjeta de Débito';
+    default:
+      return tipo;
+  }
 };
 
 const CustomerPayments: React.FC = () => {
-  const [payments, setPayments] = useState<PaymentMethod[]>(initialPayments);
+  const { user } = useFirebaseAuth();
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
+  const [bancos, setBancos] = useState<string[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [paymentType, setPaymentType] = useState<'tarjeta' | 'mercadopago'>('tarjeta');
-  const [checkoutDialogOpen, setCheckoutDialogOpen] = useState(false);
-  const [formData, setFormData] = useState({
-    nombre: '',
-    numeroTarjeta: '',
-    fechaVencimiento: '',
-    cvv: '',
-    titular: '',
-  });
+  const [optionsDialogOpen, setOptionsDialogOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [editingMethod, setEditingMethod] = useState<PaymentMethod | null>(null);
+  const [formData, setFormData] = useState(emptyPaymentMethod);
+  const [cardNumber, setCardNumber] = useState(''); // Número completo temporal para validación
+  const [cvv, setCvv] = useState(''); // CVV temporal (nunca se guarda)
+  const [showMPHelp, setShowMPHelp] = useState(false);
   const [snackbar, setSnackbar] = useState({
     open: false,
     message: '',
     severity: 'success' as 'success' | 'error' | 'warning' | 'info'
   });
 
-  const { items, getTotalPrice, clearCart } = useCart();
+  // Cargar bancos desde Firestore
+  useEffect(() => {
+    const loadBancos = async () => {
+      try {
+        const bancosRef = collection(db, 'bancos');
+        const q = query(bancosRef, where('activo', '==', true), orderBy('orden'));
+        const snapshot = await getDocs(q);
+        
+        const bancosList = snapshot.docs.map(doc => doc.data().nombre as string);
+        setBancos(bancosList);
+      } catch (error) {
+        console.error('Error al cargar bancos:', error);
+        // Fallback a lista por defecto en caso de error
+        setBancos([
+          'Banco de Chile',
+          'Banco Estado',
+          'Banco Santander',
+          'Banco BCI',
+          'Banco Scotiabank',
+          'Banco Itaú',
+          'Banco Security',
+          'Banco Falabella',
+          'Banco Ripley',
+          'Coopeuch',
+          'Otro'
+        ]);
+      }
+    };
 
-  const handleAddPayment = (tipo: 'tarjeta' | 'mercadopago') => {
-    setPaymentType(tipo);
-    if (tipo === 'mercadopago') {
-      // Simular conexión con MercadoPago
+    loadBancos();
+  }, []);
+
+  useEffect(() => {
+    const fetchPaymentMethods = async () => {
+      if (!user) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        console.log('📥 [MÉTODOS PAGO] Cargando desde Firebase...', user.uid);
+        const methodsRef = collection(db, 'usuarios', user.uid, 'metodos_pago');
+        const querySnapshot = await getDocs(methodsRef);
+        
+        const fetchedMethods: PaymentMethod[] = [];
+        querySnapshot.forEach((doc) => {
+          fetchedMethods.push({
+            id: doc.id,
+            ...doc.data()
+          } as PaymentMethod);
+        });
+
+        console.log('✅ [MÉTODOS PAGO] Cargados:', fetchedMethods.length);
+        setPaymentMethods(fetchedMethods);
+        
+        // Verificar si debe mostrar mensaje de ayuda de MercadoPago
+        const mpHelpStr = localStorage.getItem('mp_help_message');
+        if (mpHelpStr) {
+          const mpHelp = JSON.parse(mpHelpStr);
+          // Mostrar solo si es reciente (últimos 5 minutos)
+          const fiveMinutesAgo = Date.now() - (5 * 60 * 1000);
+          if (mpHelp.timestamp > fiveMinutesAgo) {
+            setShowMPHelp(true);
+            localStorage.removeItem('mp_help_message');
+          }
+        }
+      } catch (error) {
+        console.error('❌ [MÉTODOS PAGO] Error al cargar:', error);
+        setSnackbar({
+          open: true,
+          message: 'Error al cargar métodos de pago',
+          severity: 'error'
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchPaymentMethods();
+  }, [user]);
+
+  // Detectar retorno de Mercado Pago después de vinculación
+  useEffect(() => {
+    const checkMercadoPagoReturn = async () => {
+      if (!user) return;
+      
+      const urlParams = new URLSearchParams(window.location.search);
+      const mpStatus = urlParams.get('mp_status');
+      const paymentId = urlParams.get('payment_id');
+      const preferenceId = urlParams.get('preference_id') || urlParams.get('preference-id'); // Mercado Pago usa 'preference-id' con guión
+      const externalReference = urlParams.get('external_reference');
+      const collectionId = urlParams.get('collection_id');
+      const collectionStatus = urlParams.get('collection_status');
+      const status = urlParams.get('status');
+      
+      console.log('🔍 [MERCADO PAGO] Verificando retorno...', { 
+        mpStatus, 
+        paymentId, 
+        preferenceId, 
+        externalReference,
+        collectionId,
+        collectionStatus,
+        status,
+        fullUrl: window.location.href 
+      });
+      
+      // Verificar si hay datos de verificación pendientes
+      const mpDataStr = localStorage.getItem('mp_verification_pending');
+      
+      if (!mpDataStr) {
+        console.log('ℹ️ [MERCADO PAGO] No hay verificación pendiente');
+        return;
+      }
+      
+      console.log('📦 [MERCADO PAGO] Datos en localStorage:', mpDataStr);
+      const mpData = JSON.parse(mpDataStr);
+      
+      // Verificar que coincida con el usuario actual
+      if (mpData.userId !== user.uid) {
+        console.log('⚠️ [MERCADO PAGO] Usuario no coincide');
+        return;
+      }
+      
+      console.log('✅ [MERCADO PAGO] Usuario verificado');
+      
+      // Detectar retorno desde la URL de MercadoPago (pueden venir diferentes parámetros)
+      const hasReturnParams = mpStatus || collectionStatus || preferenceId || status || paymentId;
+      
+      if (hasReturnParams) {
+        console.log('✅ [MERCADO PAGO] Parámetros de retorno detectados, procesando...');
+        
+        // Determinar el estado del pago
+        const paymentStatus = mpStatus || collectionStatus || status;
+        const isSuccess = paymentStatus === 'approved' || paymentStatus === 'pending' || collectionStatus === 'approved';
+        
+        console.log('📊 [MERCADO PAGO] Estado del pago:', { paymentStatus, isSuccess });
+        
+        if (isSuccess) {
+            // Crear el método de pago automáticamente
+            try {
+              console.log('💾 [MERCADO PAGO] Guardando método de pago...');
+              const methodsRef = collection(db, 'usuarios', user.uid, 'metodos_pago');
+              
+              // Verificar si ya existe un método de Mercado Pago
+              const existingMethods = paymentMethods.filter(m => m.tipo === 'mercado_pago');
+              if (existingMethods.length > 0) {
+                console.log('⚠️ [MERCADO PAGO] Ya existe un método de Mercado Pago, omitiendo creación');
+                setSnackbar({
+                  open: true,
+                  message: 'ℹ️ Ya tienes una cuenta de Mercado Pago vinculada',
+                  severity: 'info'
+                });
+                localStorage.removeItem('mp_verification_pending');
+                const cleanUrl = `${window.location.origin}${window.location.pathname}?tab=payments`;
+                window.history.replaceState({}, document.title, cleanUrl);
+                return;
+              }
+              
+              const newMethod = {
+                tipo: 'mercado_pago',
+                email_wallet: mpData.email || user.email || '',
+                apodo: 'Mercado Pago',
+                es_principal: paymentMethods.length === 0,
+                verificado: true,
+                mercadopago_preference_id: preferenceId || mpData.preferenceId,
+                fecha_creacion: serverTimestamp(),
+              };
+              
+              await addDoc(methodsRef, newMethod);
+              
+              console.log('✅ [MERCADO PAGO] Método guardado exitosamente');
+              
+              setSnackbar({
+                open: true,
+                message: '✅ Cuenta de Mercado Pago vinculada exitosamente',
+                severity: 'success'
+              });
+              
+              // Limpiar localStorage
+              localStorage.removeItem('mp_verification_pending');
+              console.log('🗑️ [MERCADO PAGO] localStorage limpiado');
+              
+              // Limpiar URL (mantener solo tab=payments)
+              const cleanUrl = `${window.location.origin}${window.location.pathname}?tab=payments`;
+              window.history.replaceState({}, document.title, cleanUrl);
+              console.log('🧹 [MERCADO PAGO] URL limpiada');
+              
+              // Recargar métodos de pago
+              const querySnapshot = await getDocs(methodsRef);
+              const fetchedMethods: PaymentMethod[] = [];
+              querySnapshot.forEach((doc) => {
+                fetchedMethods.push({
+                  id: doc.id,
+                  ...doc.data()
+                } as PaymentMethod);
+              });
+              setPaymentMethods(fetchedMethods);
+              console.log('🔄 [MERCADO PAGO] Métodos de pago recargados');
+              
+            } catch (error) {
+              console.error('❌ [MERCADO PAGO] Error al guardar método:', error);
+              setSnackbar({
+                open: true,
+                message: '❌ Error al guardar el método de pago',
+                severity: 'error'
+              });
+            }
+          } else {
+            console.log('⚠️ [MERCADO PAGO] Verificación rechazada o cancelada');
+            
+            // Determinar mensaje específico según el estado
+            let errorMessage = '❌ Verificación de Mercado Pago ';
+            if (paymentStatus === 'rejected') {
+              errorMessage += 'rechazada. Intenta con otra forma de pago o verifica tu cuenta de Mercado Pago.';
+            } else if (paymentStatus === 'cancelled') {
+              errorMessage += 'cancelada. Puedes intentar nuevamente cuando quieras.';
+            } else {
+              errorMessage += 'no completada. Puedes intentar nuevamente.';
+            }
+            
+            setSnackbar({
+              open: true,
+              message: errorMessage,
+              severity: 'warning'
+            });
+            localStorage.removeItem('mp_verification_pending');
+            const cleanUrl = `${window.location.origin}${window.location.pathname}?tab=payments`;
+            window.history.replaceState({}, document.title, cleanUrl);
+          }
+      } else {
+        console.log('ℹ️ [MERCADO PAGO] No hay parámetros de retorno en la URL');
+      }
+    };
+    
+    checkMercadoPagoReturn();
+  }, [user, paymentMethods.length]);
+
+  const handleAddNew = () => {
+    setOptionsDialogOpen(true);
+  };
+
+  const handleSelectPaymentType = (tipo: PaymentMethod['tipo']) => {
+    setEditingMethod(null);
+    setFormData({ ...emptyPaymentMethod, tipo });
+    setCardNumber('');
+    setCvv('');
+    setOptionsDialogOpen(false);
+    
+    // Si es Google Pay, verificar disponibilidad y vincular
+    if (tipo === 'google_pay') {
+      handleGooglePaySetup();
+    } 
+    // Si es Mercado Pago, configurar y abrir formulario
+    else if (tipo === 'mercado_pago') {
       handleMercadoPagoSetup();
-    } else {
+    }
+    // Para tarjetas tradicionales
+    else {
       setDialogOpen(true);
     }
   };
 
-  const handleMercadoPagoSetup = async () => {
-    // Simular proceso de setup de MercadoPago
-    setSnackbar({
-      open: true,
-      message: 'Redirigiendo a MercadoPago para configurar tu cuenta...',
-      severity: 'info'
-    });
+  const handleGooglePaySetup = async () => {
+    try {
+      console.log('🔍 Verificando disponibilidad de Google Pay...');
+      
+      const isAvailable = await checkGooglePayAvailability();
+      
+      if (!isAvailable) {
+        setSnackbar({
+          open: true,
+          message: '❌ Google Pay no está disponible en este dispositivo',
+          severity: 'error'
+        });
+        return;
+      }
 
-    // Simular delay de redirección
-    setTimeout(() => {
-      const newPayment: PaymentMethod = {
-        id: Date.now().toString(),
-        tipo: 'mercadopago',
-        nombre: 'MercadoPago Secundaria',
-        predeterminado: false,
-        activo: true,
-      };
-      setPayments(prev => [...prev, newPayment]);
+      console.log('✅ Google Pay disponible');
+      
+      // Crear cliente de Google Pay
+      const paymentsClient = createPaymentsClient();
+      
+      // Solicitar tokenización (solo para vincular, monto mínimo)
+      const paymentDataRequest = getPaymentDataRequest(1); // $1 para verificación
+      
+      console.log('📱 Mostrando diálogo de Google Pay para vincular cuenta...');
+      
+      const paymentData = await paymentsClient.loadPaymentData(paymentDataRequest);
+      
+      console.log('✅ Cuenta de Google Pay vinculada:', paymentData);
+      
+      // Extraer información del pago
+      const paymentToken = paymentData.paymentMethodData.tokenizationData.token;
+      const cardInfo = paymentData.paymentMethodData.info;
+      
+      // Auto-completar formulario con datos de Google Pay
+      setFormData({
+        ...emptyPaymentMethod,
+        tipo: 'google_pay',
+        email_wallet: user?.email || '',
+        ultimos_digitos: cardInfo.cardDetails || '****', // Últimos 4 dígitos
+        apodo: `Google Pay - ${cardInfo.cardNetwork || 'Tarjeta'}`,
+        verificado: true,
+      });
+      
+      setDialogOpen(true);
+      
       setSnackbar({
         open: true,
-        message: 'Cuenta de MercadoPago conectada exitosamente',
+        message: '✅ Cuenta de Google Pay vinculada exitosamente',
         severity: 'success'
       });
-    }, 2000);
-  };
-
-  const handleSaveCard = () => {
-    if (!formData.numeroTarjeta || !formData.fechaVencimiento || !formData.cvv || !formData.titular) {
+      
+    } catch (error: any) {
+      console.error('❌ Error al vincular Google Pay:', error);
+      
+      // Si el usuario cancela, no mostrar error
+      if (error.statusCode === 'CANCELED') {
+        console.log('Usuario canceló la vinculación de Google Pay');
+        return;
+      }
+      
       setSnackbar({
         open: true,
-        message: 'Por favor completa todos los campos',
+        message: `❌ Error al vincular Google Pay: ${error.message || 'Error desconocido'}`,
+        severity: 'error'
+      });
+    }
+  };
+
+  const handleMercadoPagoSetup = async () => {
+    if (!user) {
+      setSnackbar({
+        open: true,
+        message: '❌ Debes iniciar sesión para vincular Mercado Pago',
         severity: 'error'
       });
       return;
     }
 
-    const newPayment: PaymentMethod = {
-      id: Date.now().toString(),
-      tipo: 'tarjeta',
-      nombre: `Tarjeta ${getCardBrand(formData.numeroTarjeta)}`,
-      numeroTarjeta: formData.numeroTarjeta.slice(-4),
-      fechaVencimiento: formData.fechaVencimiento,
-      titular: formData.titular,
-      predeterminado: payments.length === 0,
-      activo: true,
-    };
-
-    setPayments(prev => [...prev, newPayment]);
-    setDialogOpen(false);
-    setFormData({
-      nombre: '',
-      numeroTarjeta: '',
-      fechaVencimiento: '',
-      cvv: '',
-      titular: '',
-    });
-    setSnackbar({
-      open: true,
-      message: 'Tarjeta agregada exitosamente',
-      severity: 'success'
-    });
-  };
-
-  const handleSetDefault = (paymentId: string) => {
-    setPayments(prev => prev.map(payment => ({
-      ...payment,
-      predeterminado: payment.id === paymentId
-    })));
-    setSnackbar({
-      open: true,
-      message: 'Método de pago predeterminado actualizado',
-      severity: 'success'
-    });
-  };
-
-  const handleDelete = (paymentId: string) => {
-    if (window.confirm('¿Estás seguro de que quieres eliminar este método de pago?')) {
-      setPayments(prev => prev.filter(payment => payment.id !== paymentId));
-      setSnackbar({
-        open: true,
-        message: 'Método de pago eliminado',
-        severity: 'success'
+    try {
+      console.log('🔍 [MERCADO PAGO] Iniciando vinculación...');
+      console.log('👤 [MERCADO PAGO] Usuario:', user.uid, user.email);
+      
+      setLoading(true);
+      
+      // Crear transacción de verificación (monto mínimo 1 peso)
+      console.log('📝 [MERCADO PAGO] Creando transacción de verificación...');
+      const transaccionId = await createMercadoPagoTransaction({
+        orden_id: `verificacion_mp_${Date.now()}`,
+        monto: 1, // Monto mínimo de 1 peso (MercadoPago no acepta 0)
+        productos: [
+          {
+            nombre: 'Verificación de cuenta Mercado Pago',
+            cantidad: 1,
+            precio: 1,
+            total: 1,
+            imagen_url: ''
+          }
+        ],
+        usuario_id: user.uid,
+        usuario_email: user.email || ''
       });
-    }
-  };
-
-  const handleMercadoPagoCheckout = async () => {
-    if (items.length === 0) {
+      
+      console.log('✅ [MERCADO PAGO] Transacción creada:', transaccionId);
+      
+      // Definir URLs de retorno
+      const accountUrl = `${window.location.origin}/mi-cuenta`;
+      const returnUrls = {
+        success: `${accountUrl}?tab=payments&mp_status=approved`,
+        failure: `${accountUrl}?tab=payments&mp_status=rejected`,
+        pending: `${accountUrl}?tab=payments&mp_status=pending`,
+      };
+      
+      console.log('🔗 [MERCADO PAGO] URLs de retorno:', returnUrls);
+      
+      // Crear preferencia de pago
+      console.log('🔧 [MERCADO PAGO] Creando preferencia de pago...');
+      const { initPoint, preferenceId } = await createMercadoPagoPreference(
+        transaccionId,
+        [
+          {
+            title: 'Verificación de cuenta Mercado Pago',
+            quantity: 1,
+            unit_price: 1, // Monto mínimo de 1 peso
+          }
+        ],
+        {
+          email: user.email || '',
+          name: user.displayName || undefined,
+        },
+        returnUrls
+      );
+      
+      console.log('✅ [MERCADO PAGO] Preferencia creada:', preferenceId);
+      console.log('🔗 [MERCADO PAGO] URL de pago:', initPoint);
+      
+      // Guardar estado en localStorage para recuperar después del redirect
+      const mpData = {
+        transaccionId,
+        preferenceId,
+        userId: user.uid,
+        email: user.email,
+        timestamp: Date.now()
+      };
+      localStorage.setItem('mp_verification_pending', JSON.stringify(mpData));
+      console.log('💾 [MERCADO PAGO] Estado guardado en localStorage:', mpData);
+      
+      // Mostrar alerta antes de redirigir
       setSnackbar({
         open: true,
-        message: 'No tienes productos en tu carrito',
+        message: '🔄 Redirigiendo a Mercado Pago...',
+        severity: 'info'
+      });
+      
+      // Pequeño delay para que el usuario vea el mensaje
+      setTimeout(() => {
+        console.log('🚀 [MERCADO PAGO] Redirigiendo a:', initPoint);
+        console.log('ℹ️ [MERCADO PAGO] Después de pagar, haz clic en "Volver al sitio" en la página de MercadoPago');
+        console.log('⚠️ [MERCADO PAGO] Si tienes bloqueador de anuncios, desactívalo temporalmente');
+        
+        // Guardar mensaje de ayuda para mostrar cuando vuelva
+        localStorage.setItem('mp_help_message', JSON.stringify({
+          show: true,
+          timestamp: Date.now()
+        }));
+        
+        window.location.href = initPoint;
+      }, 1000);
+      
+    } catch (error: any) {
+      console.error('❌ [MERCADO PAGO] Error al vincular:', error);
+      console.error('❌ [MERCADO PAGO] Stack trace:', error.stack);
+      setLoading(false);
+      setSnackbar({
+        open: true,
+        message: `❌ Error al vincular Mercado Pago automáticamente. Puedes agregarlo manualmente ingresando tu email.`,
         severity: 'warning'
       });
-      return;
+      
+      // Abrir el diálogo manual como fallback
+      console.log('ℹ️ [MERCADO PAGO] Abriendo formulario manual como fallback');
+      setFormData({
+        ...emptyPaymentMethod,
+        tipo: 'mercado_pago',
+        email_wallet: user?.email || '',
+        apodo: 'Mercado Pago',
+        verificado: false, // Marcado como no verificado hasta que se use
+      });
+      setDialogOpen(true);
     }
+  };
 
-    setSnackbar({
-      open: true,
-      message: 'Procesando pago con MercadoPago...',
-      severity: 'info'
-    });
+  const handleEdit = (method: PaymentMethod) => {
+    setEditingMethod(method);
+    setFormData(method);
+    setCardNumber('**** **** **** ' + method.ultimos_digitos);
+    setCvv('');
+    setDialogOpen(true);
+  };
 
-    // Simular proceso de pago
-    setTimeout(() => {
+  const handleDelete = async (methodId: string) => {
+    if (!user) return;
+    
+    if (window.confirm('¿Estás seguro de que quieres eliminar este método de pago?')) {
+      try {
+        console.log('🗑️ [MÉTODOS PAGO] Eliminando:', methodId);
+        await deleteDoc(doc(db, 'usuarios', user.uid, 'metodos_pago', methodId));
+        setPaymentMethods(prev => prev.filter(method => method.id !== methodId));
+        console.log('✅ [MÉTODOS PAGO] Eliminado exitosamente');
+        setSnackbar({
+          open: true,
+          message: '✅ Método de pago eliminado exitosamente',
+          severity: 'success'
+        });
+      } catch (error) {
+        console.error('❌ [MÉTODOS PAGO] Error al eliminar:', error);
+        setSnackbar({
+          open: true,
+          message: '❌ Error al eliminar el método de pago',
+          severity: 'error'
+        });
+      }
+    }
+  };
+
+  const handleSetDefault = async (methodId: string) => {
+    if (!user) return;
+
+    try {
+      console.log('⭐ [MÉTODOS PAGO] Estableciendo predeterminado:', methodId);
+      
+      const updatePromises = paymentMethods.map(async (method) => {
+        const methodRef = doc(db, 'usuarios', user.uid, 'metodos_pago', method.id);
+        await updateDoc(methodRef, {
+          es_principal: method.id === methodId
+        });
+      });
+
+      await Promise.all(updatePromises);
+
+      setPaymentMethods(prev => prev.map(method => ({
+        ...method,
+        es_principal: method.id === methodId
+      })));
+      
+      console.log('✅ [MÉTODOS PAGO] Predeterminado actualizado');
       setSnackbar({
         open: true,
-        message: `¡Pago exitoso! Total: ${formatPrice(getTotalPrice())}`,
+        message: '✅ Método de pago predeterminado actualizado',
         severity: 'success'
       });
-      clearCart();
-      setCheckoutDialogOpen(false);
-    }, 3000);
+    } catch (error) {
+      console.error('❌ [MÉTODOS PAGO] Error al actualizar predeterminado:', error);
+      setSnackbar({
+        open: true,
+        message: '❌ Error al actualizar el método predeterminado',
+        severity: 'error'
+      });
+    }
+  };
+
+  const validateCardNumber = (number: string): boolean => {
+    // Eliminar espacios y guiones
+    const cleanNumber = number.replace(/[\s-]/g, '');
+    
+    // Verificar que solo contenga números
+    if (!/^\d+$/.test(cleanNumber)) return false;
+    
+    // Verificar longitud (13-19 dígitos para tarjetas válidas)
+    if (cleanNumber.length < 13 || cleanNumber.length > 19) return false;
+    
+    // Algoritmo de Luhn
+    let sum = 0;
+    let isEven = false;
+    
+    for (let i = cleanNumber.length - 1; i >= 0; i--) {
+      let digit = parseInt(cleanNumber[i]);
+      
+      if (isEven) {
+        digit *= 2;
+        if (digit > 9) digit -= 9;
+      }
+      
+      sum += digit;
+      isEven = !isEven;
+    }
+    
+    return sum % 10 === 0;
+  };
+
+  const handleSave = async () => {
+    if (!user) return;
+
+    // Validaciones según tipo
+    const isWallet = formData.tipo === 'google_pay' || formData.tipo === 'mercado_pago';
+    
+    if (isWallet) {
+      // Validación para wallets digitales
+      if (!formData.email_wallet) {
+        setSnackbar({
+          open: true,
+          message: '⚠️ Por favor ingresa el email de tu cuenta',
+          severity: 'error'
+        });
+        return;
+      }
+
+      // Validar formato de email
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(formData.email_wallet)) {
+        setSnackbar({
+          open: true,
+          message: '⚠️ Email inválido',
+          severity: 'error'
+        });
+        return;
+      }
+    } else {
+      // Validación para tarjetas
+      if (!formData.nombre_titular || !formData.banco || !formData.mes_expiracion || !formData.anio_expiracion) {
+        setSnackbar({
+          open: true,
+          message: '⚠️ Por favor completa todos los campos obligatorios',
+          severity: 'error'
+        });
+        return;
+      }
+
+      // Validar número de tarjeta solo para nuevas tarjetas
+      if (!editingMethod) {
+        const cleanCardNumber = cardNumber.replace(/[\s-]/g, '');
+        
+        if (!validateCardNumber(cleanCardNumber)) {
+          setSnackbar({
+            open: true,
+            message: '⚠️ Número de tarjeta inválido',
+            severity: 'error'
+          });
+          return;
+        }
+
+        if (!cvv || cvv.length < 3 || cvv.length > 4) {
+          setSnackbar({
+            open: true,
+            message: '⚠️ CVV inválido (3 o 4 dígitos)',
+            severity: 'error'
+          });
+          return;
+        }
+
+        // Guardar solo últimos 4 dígitos
+        formData.ultimos_digitos = cleanCardNumber.slice(-4);
+      }
+
+      // Validar fecha de expiración
+      const currentYear = new Date().getFullYear() % 100;
+      const currentMonth = new Date().getMonth() + 1;
+      const expYear = parseInt(formData.anio_expiracion!);
+      const expMonth = parseInt(formData.mes_expiracion!);
+
+      if (expYear < currentYear || (expYear === currentYear && expMonth < currentMonth)) {
+        setSnackbar({
+          open: true,
+          message: '⚠️ La tarjeta está vencida',
+          severity: 'error'
+        });
+        return;
+      }
+    }
+
+    try {
+      console.log('💾 [MÉTODOS PAGO] Guardando...', formData);
+      const methodsRef = collection(db, 'usuarios', user.uid, 'metodos_pago');
+
+      if (editingMethod) {
+        // Editar método existente
+        console.log('📝 [MÉTODOS PAGO] Actualizando:', editingMethod.id);
+        const methodRef = doc(db, 'usuarios', user.uid, 'metodos_pago', editingMethod.id);
+        await updateDoc(methodRef, {
+          ...formData,
+          fecha_actualizacion: serverTimestamp(),
+        });
+
+        setPaymentMethods(prev => prev.map(method => 
+          method.id === editingMethod.id ? { ...formData, id: editingMethod.id } : method
+        ));
+        
+        console.log('✅ [MÉTODOS PAGO] Actualizado exitosamente');
+        setSnackbar({
+          open: true,
+          message: '✅ Método de pago actualizado exitosamente',
+          severity: 'success'
+        });
+      } else {
+        // Agregar nuevo método
+        console.log('➕ [MÉTODOS PAGO] Agregando nuevo método');
+        const newMethod = {
+          ...formData,
+          es_principal: paymentMethods.length === 0,
+          verificado: isWallet ? true : false, // Wallets se marcan como verificados automáticamente
+          fecha_creacion: serverTimestamp(),
+        };
+
+        const docRef = await addDoc(methodsRef, newMethod);
+        
+        setPaymentMethods(prev => [...prev, { 
+          ...formData, 
+          id: docRef.id, 
+          es_principal: paymentMethods.length === 0,
+          verificado: isWallet ? true : false
+        }]);
+        
+        console.log('✅ [MÉTODOS PAGO] Agregado exitosamente, ID:', docRef.id);
+        
+        const mensajeExito = isWallet 
+          ? `✅ ${getPaymentLabel(formData.tipo)} vinculado exitosamente`
+          : '✅ Nueva tarjeta agregada exitosamente';
+          
+        setSnackbar({
+          open: true,
+          message: mensajeExito,
+          severity: 'success'
+        });
+      }
+
+      setDialogOpen(false);
+      setCardNumber('');
+      setCvv('');
+    } catch (error) {
+      console.error('❌ [MÉTODOS PAGO] Error al guardar:', error);
+      setSnackbar({
+        open: true,
+        message: `❌ Error: ${error instanceof Error ? error.message : 'Error al guardar'}`,
+        severity: 'error'
+      });
+    }
   };
 
   const handleChange = (field: keyof typeof formData) => (event: React.ChangeEvent<HTMLInputElement>) => {
-    let value = event.target.value;
-    
-    // Formateo automático para número de tarjeta
-    if (field === 'numeroTarjeta') {
-      value = value.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ').trim();
-      if (value.length > 19) value = value.substring(0, 19);
-    }
-    
-    // Formateo automático para fecha de vencimiento
-    if (field === 'fechaVencimiento') {
-      value = value.replace(/\D/g, '');
-      if (value.length >= 2) value = value.substring(0, 2) + '/' + value.substring(2, 4);
-      if (value.length > 5) value = value.substring(0, 5);
-    }
-    
-    // Solo números para CVV
-    if (field === 'cvv') {
-      value = value.replace(/\D/g, '');
-      if (value.length > 4) value = value.substring(0, 4);
-    }
-
     setFormData(prev => ({
       ...prev,
-      [field]: value
+      [field]: event.target.value
     }));
   };
 
+  const handleCardNumberChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    let value = event.target.value.replace(/\s/g, '');
+    
+    // Solo permitir números
+    if (!/^\d*$/.test(value)) return;
+    
+    // Limitar a 16 dígitos
+    if (value.length > 16) return;
+    
+    // Formatear con espacios cada 4 dígitos
+    const formatted = value.replace(/(\d{4})/g, '$1 ').trim();
+    setCardNumber(formatted);
+  };
+
+  const handleCvvChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    let value = event.target.value;
+    
+    // Solo permitir números
+    if (!/^\d*$/.test(value)) return;
+    
+    // Limitar a 4 dígitos
+    if (value.length > 4) return;
+    
+    setCvv(value);
+  };
+
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+        <CircularProgress sx={{ color: '#2e5a33' }} />
+      </Box>
+    );
+  }
+
   return (
     <Box>
+      {/* Alerta si hay pago pendiente de MercadoPago */}
+      {localStorage.getItem('mp_verification_pending') && (
+        <Alert 
+          severity="warning" 
+          sx={{ mb: 3, borderRadius: '15px' }}
+          action={
+            <Button 
+              color="inherit" 
+              size="small"
+              onClick={() => {
+                const mpData = JSON.parse(localStorage.getItem('mp_verification_pending') || '{}');
+                if (mpData.email) {
+                  // Crear método manualmente
+                  handleSelectPaymentType('mercado_pago');
+                  localStorage.removeItem('mp_verification_pending');
+                }
+              }}
+            >
+              Completar Vinculación
+            </Button>
+          }
+        >
+          <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+            ¡Tu pago de MercadoPago fue exitoso!
+          </Typography>
+          <Typography variant="body2">
+            Haz clic en "Completar Vinculación" para terminar de agregar tu cuenta de MercadoPago.
+          </Typography>
+        </Alert>
+      )}
+      
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Typography variant="h5" sx={{ fontWeight: 'bold', color: '#2e5a33' }}>
           Métodos de Pago
         </Typography>
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          <Button
-            variant="outlined"
-            startIcon={<AccountBalanceWalletIcon />}
-            onClick={() => handleAddPayment('mercadopago')}
-            sx={{
-              borderColor: '#00a8ff',
-              color: '#00a8ff',
-              '&:hover': {
-                borderColor: '#0097e6',
-                backgroundColor: 'rgba(0, 168, 255, 0.04)',
-              },
-            }}
-          >
-            Conectar MercadoPago
-          </Button>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => handleAddPayment('tarjeta')}
-            sx={{
-              background: 'linear-gradient(45deg, #2e5a33, #4a7c59)',
-              '&:hover': {
-                background: 'linear-gradient(45deg, #1a3d1e, #2e5a33)',
-              },
-            }}
-          >
-            Agregar Tarjeta
-          </Button>
-        </Box>
+        <Button
+          variant="contained"
+          startIcon={<AddIcon />}
+          onClick={handleAddNew}
+          sx={{
+            background: 'linear-gradient(45deg, #2e5a33, #4a7c59)',
+            '&:hover': {
+              background: 'linear-gradient(45deg, #1a3d1e, #2e5a33)',
+            },
+          }}
+        >
+          Agregar Método de Pago
+        </Button>
       </Box>
 
-      {/* MercadoPago Integration Card */}
-      {items.length > 0 && (
-        <MercadoPagoCard sx={{ mb: 3 }}>
-          <CardContent sx={{ p: 3 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <Avatar sx={{ bgcolor: 'white', color: '#00a8ff' }}>
-                  <AccountBalanceWalletIcon />
-                </Avatar>
-                <Box>
-                  <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
-                    Pago Rápido con MercadoPago
-                  </Typography>
-                  <Typography variant="body2" sx={{ opacity: 0.9 }}>
-                    {items.length} producto{items.length !== 1 ? 's' : ''} en tu carrito
-                  </Typography>
-                </Box>
-              </Box>
-              <Box sx={{ textAlign: 'right' }}>
-                <Typography variant="h4" sx={{ fontWeight: 'bold' }}>
-                  {formatPrice(getTotalPrice())}
-                </Typography>
-                <Button
-                  variant="contained"
-                  onClick={() => setCheckoutDialogOpen(true)}
-                  sx={{
-                    mt: 1,
-                    bgcolor: 'white',
-                    color: '#00a8ff',
-                    '&:hover': {
-                      bgcolor: '#f8f9fa',
-                    },
-                  }}
-                >
-                  Pagar Ahora
-                </Button>
-              </Box>
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: 0.8 }}>
-              <SecurityIcon fontSize="small" />
-              <Typography variant="body2">
-                Pago seguro y protegido por MercadoPago
-              </Typography>
-            </Box>
-          </CardContent>
-        </MercadoPagoCard>
-      )}
-
       <Grid container spacing={3}>
-        {payments.map((payment) => (
-          <Grid size={{ xs: 12, md: 6 }} key={payment.id}>
+        {paymentMethods.map((method) => (
+          <Grid size={{ xs: 12, md: 6 }} key={method.id}>
             <PaymentCard>
               <CardContent sx={{ p: 3 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Avatar sx={{ bgcolor: payment.tipo === 'mercadopago' ? '#00a8ff' : '#2e5a33' }}>
-                      {getPaymentIcon(payment.tipo)}
-                    </Avatar>
+                    <Box sx={{ color: getPaymentColor(method.tipo) }}>
+                      {getPaymentIcon(method.tipo)}
+                    </Box>
                     <Box>
                       <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
-                        {payment.nombre}
+                        {method.apodo || getPaymentLabel(method.tipo)}
                       </Typography>
-                      {payment.numeroTarjeta && (
-                        <Typography variant="body2" color="textSecondary">
-                          •••• •••• •••• {payment.numeroTarjeta}
-                        </Typography>
-                      )}
+                      <Typography variant="body2" color="textSecondary">
+                        {method.tipo === 'google_pay' || method.tipo === 'mercado_pago' 
+                          ? method.email_wallet 
+                          : method.banco}
+                      </Typography>
                     </Box>
-                    {payment.predeterminado && (
+                    {method.es_principal && (
                       <Chip
                         icon={<StarIcon />}
-                        label="Predeterminado"
+                        label="Predeterminada"
                         size="small"
                         sx={{ bgcolor: '#2e5a33', color: 'white', ml: 1 }}
                       />
                     )}
                   </Box>
                   <Box>
-                    {payment.tipo !== 'mercadopago' && (
-                      <IconButton
-                        size="small"
-                        sx={{ color: '#f44336' }}
-                        onClick={() => handleDelete(payment.id)}
-                      >
-                        <DeleteIcon />
-                      </IconButton>
-                    )}
+                    <IconButton
+                      size="small"
+                      onClick={() => handleEdit(method)}
+                      sx={{ color: '#2e5a33' }}
+                    >
+                      <EditIcon />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      onClick={() => handleDelete(method.id)}
+                      sx={{ color: '#f44336' }}
+                    >
+                      <DeleteIcon />
+                    </IconButton>
                   </Box>
                 </Box>
 
-                {payment.titular && (
-                  <Typography variant="body2" color="textSecondary" gutterBottom>
-                    {payment.titular}
-                  </Typography>
+                {(method.tipo === 'tarjeta_credito' || method.tipo === 'tarjeta_debito') && (
+                  <>
+                    <Box sx={{ 
+                      mt: 2, 
+                      p: 2, 
+                      bgcolor: '#f5f5f5', 
+                      borderRadius: '10px',
+                      fontFamily: 'monospace'
+                    }}>
+                      <Typography variant="h6" sx={{ letterSpacing: 2 }}>
+                        •••• •••• •••• {method.ultimos_digitos}
+                      </Typography>
+                    </Box>
+
+                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'space-between' }}>
+                      <Box>
+                        <Typography variant="caption" color="textSecondary">
+                          TITULAR
+                        </Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+                          {method.nombre_titular}
+                        </Typography>
+                      </Box>
+                      <Box>
+                        <Typography variant="caption" color="textSecondary">
+                          VENCE
+                        </Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+                          {method.mes_expiracion}/{method.anio_expiracion}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  </>
                 )}
 
-                {payment.fechaVencimiento && (
-                  <Typography variant="body2" color="textSecondary" gutterBottom>
-                    Vence: {payment.fechaVencimiento}
-                  </Typography>
+                {(method.tipo === 'google_pay' || method.tipo === 'mercado_pago') && (
+                  <Box sx={{ 
+                    mt: 2, 
+                    p: 2, 
+                    bgcolor: getPaymentColor(method.tipo) + '15', 
+                    borderRadius: '10px',
+                    border: `2px solid ${getPaymentColor(method.tipo)}40`
+                  }}>
+                    <Typography variant="body2" color="textSecondary" gutterBottom>
+                      Cuenta vinculada
+                    </Typography>
+                    <Typography variant="body1" sx={{ fontWeight: 'bold', color: getPaymentColor(method.tipo) }}>
+                      {method.email_wallet}
+                    </Typography>
+                  </Box>
                 )}
 
-                {payment.tipo === 'mercadopago' && (
-                  <Box sx={{ mt: 2 }}>
+                <Box sx={{ mt: 2, display: 'flex', gap: 1, alignItems: 'center' }}>
+                  <Chip
+                    label={getPaymentLabel(method.tipo)}
+                    size="small"
+                    sx={{ 
+                      bgcolor: getPaymentColor(method.tipo) + '20', 
+                      color: getPaymentColor(method.tipo),
+                      fontWeight: 'bold'
+                    }}
+                  />
+                  {method.verificado && (
                     <Chip
-                      label="Cuenta Verificada"
+                      label="Verificado"
                       size="small"
                       icon={<SecurityIcon />}
                       sx={{ bgcolor: '#e8f5e8', color: '#2e7d32' }}
                     />
-                  </Box>
-                )}
+                  )}
+                </Box>
 
-                {!payment.predeterminado && (
+                {!method.es_principal && (
                   <Button
                     size="small"
-                    onClick={() => handleSetDefault(payment.id)}
+                    onClick={() => handleSetDefault(method.id)}
                     sx={{ mt: 2, color: '#2e5a33' }}
                   >
-                    Establecer como predeterminado
+                    Establecer como predeterminada
                   </Button>
                 )}
               </CardContent>
@@ -444,9 +1093,9 @@ const CustomerPayments: React.FC = () => {
           </Grid>
         ))}
 
-        {/* Card para agregar método de pago */}
+        {/* Card para agregar nueva tarjeta */}
         <Grid size={{ xs: 12, md: 6 }}>
-          <AddPaymentCard onClick={() => handleAddPayment('tarjeta')}>
+          <AddPaymentCard onClick={handleAddNew}>
             <CardContent sx={{ 
               p: 4, 
               textAlign: 'center',
@@ -460,121 +1109,489 @@ const CustomerPayments: React.FC = () => {
               <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#2e5a33', mb: 1 }}>
                 Agregar Método de Pago
               </Typography>
-              <Typography variant="body2" color="textSecondary">
-                Añade una tarjeta o conecta MercadoPago
+              <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
+                Tarjeta, Google Pay o Mercado Pago
               </Typography>
+              
+              {/* Mini iconos de métodos */}
+              <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
+                <Box sx={{ 
+                  bgcolor: '#f5f5f5', 
+                  borderRadius: '8px', 
+                  p: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minWidth: '40px',
+                  minHeight: '40px'
+                }}>
+                  <CreditCardIcon sx={{ fontSize: 20, color: '#666' }} />
+                </Box>
+                <Box sx={{ 
+                  bgcolor: '#000', 
+                  borderRadius: '8px', 
+                  p: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minWidth: '40px',
+                  minHeight: '40px'
+                }}>
+                  <PaymentIcon sx={{ fontSize: 20, color: '#fff' }} />
+                </Box>
+                <Box sx={{ 
+                  bgcolor: '#00a8ff', 
+                  borderRadius: '8px', 
+                  p: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minWidth: '40px',
+                  minHeight: '40px'
+                }}>
+                  <AccountBalanceWalletIcon sx={{ fontSize: 20, color: '#fff' }} />
+                </Box>
+              </Box>
             </CardContent>
           </AddPaymentCard>
         </Grid>
       </Grid>
 
-      {/* Dialog para agregar tarjeta */}
+      {/* Dialog de opciones de método de pago */}
+      <Dialog
+        open={optionsDialogOpen}
+        onClose={() => setOptionsDialogOpen(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle sx={{ textAlign: 'center', pb: 1 }}>
+          <Typography variant="h5" sx={{ fontWeight: 'bold', color: '#2e5a33' }}>
+            Selecciona un método de pago
+          </Typography>
+          <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
+            Elige cómo quieres pagar tus compras
+          </Typography>
+        </DialogTitle>
+        <DialogContent sx={{ pt: 3, pb: 4 }}>
+          <Grid container spacing={2}>
+            {/* Botón Google Pay */}
+            <Grid size={{ xs: 12 }}>
+              <PaymentOptionButton 
+                bgcolor="#000000"
+                onClick={() => handleSelectPaymentType('google_pay')}
+              >
+                <PaymentIcon sx={{ fontSize: 28 }} />
+                <Typography sx={{ fontWeight: 'bold', fontSize: '18px' }}>
+                  Pagar con Google Pay
+                </Typography>
+              </PaymentOptionButton>
+            </Grid>
+
+            {/* Botón Mercado Pago */}
+            <Grid size={{ xs: 12 }}>
+              <PaymentOptionButton 
+                bgcolor="#00a8ff"
+                onClick={() => handleSelectPaymentType('mercado_pago')}
+              >
+                <AccountBalanceWalletIcon sx={{ fontSize: 28 }} />
+                <Typography sx={{ fontWeight: 'bold', fontSize: '18px' }}>
+                  Pagar con Mercado Pago
+                </Typography>
+              </PaymentOptionButton>
+            </Grid>
+
+            <Grid size={{ xs: 12 }}>
+              <Box sx={{ 
+                textAlign: 'center', 
+                py: 2,
+                borderTop: '1px solid #e0e0e0',
+                borderBottom: '1px solid #e0e0e0',
+                my: 2
+              }}>
+                <Typography variant="body2" color="textSecondary">
+                  O paga con tarjeta
+                </Typography>
+              </Box>
+            </Grid>
+
+            {/* Botón Tarjeta de Crédito */}
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <PaymentOptionButton 
+                bgcolor="#2e5a33"
+                onClick={() => handleSelectPaymentType('tarjeta_credito')}
+              >
+                <CreditCardIcon sx={{ fontSize: 24 }} />
+                <Typography sx={{ fontWeight: 'bold', fontSize: '14px' }}>
+                  Tarjeta de Crédito
+                </Typography>
+              </PaymentOptionButton>
+            </Grid>
+
+            {/* Botón Tarjeta de Débito */}
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <PaymentOptionButton 
+                bgcolor="#4a7c59"
+                onClick={() => handleSelectPaymentType('tarjeta_debito')}
+              >
+                <CreditCardIcon sx={{ fontSize: 24 }} />
+                <Typography sx={{ fontWeight: 'bold', fontSize: '14px' }}>
+                  Tarjeta de Débito
+                </Typography>
+              </PaymentOptionButton>
+            </Grid>
+          </Grid>
+
+          <Alert severity="info" sx={{ mt: 3 }}>
+            <Typography variant="body2">
+              🔒 Todos los métodos de pago son seguros y están protegidos
+            </Typography>
+          </Alert>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOptionsDialogOpen(false)}>
+            Cancelar
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Dialog para agregar/editar tarjeta */}
       <Dialog
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
         maxWidth="sm"
         fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: '20px',
+            boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
+          }
+        }}
       >
-        <DialogTitle>Agregar Nueva Tarjeta</DialogTitle>
-        <DialogContent>
-          <Grid container spacing={3} sx={{ mt: 1 }}>
+        <DialogTitle sx={{ 
+          pb: 2, 
+          pt: 3,
+          background: 'linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%)',
+          color: 'white',
+          borderTopLeftRadius: '20px',
+          borderTopRightRadius: '20px',
+        }}>
+          <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
+            {editingMethod ? 'Editar Método de Pago' : `Agregar ${getPaymentLabel(formData.tipo)}`}
+          </Typography>
+        </DialogTitle>
+        <DialogContent sx={{ pt: 3, pb: 2 }}>
+          <Grid container spacing={3} sx={{ mt: 0.5 }}>
             <Grid size={{ xs: 12 }}>
               <TextField
                 fullWidth
-                label="Número de tarjeta *"
-                value={formData.numeroTarjeta}
-                onChange={handleChange('numeroTarjeta')}
-                placeholder="1234 5678 9012 3456"
+                label="Apodo (opcional)"
+                value={formData.apodo}
+                onChange={handleChange('apodo')}
+                placeholder="Mi tarjeta principal"
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    borderRadius: '12px',
+                    backgroundColor: '#f8f9fa',
+                    '&:hover': {
+                      backgroundColor: '#ffffff',
+                    },
+                    '&.Mui-focused': {
+                      backgroundColor: '#ffffff',
+                    }
+                  }
+                }}
               />
             </Grid>
-            <Grid size={{ xs: 6 }}>
-              <TextField
-                fullWidth
-                label="Fecha vencimiento *"
-                value={formData.fechaVencimiento}
-                onChange={handleChange('fechaVencimiento')}
-                placeholder="MM/YY"
-              />
-            </Grid>
-            <Grid size={{ xs: 6 }}>
-              <TextField
-                fullWidth
-                label="CVV *"
-                value={formData.cvv}
-                onChange={handleChange('cvv')}
-                placeholder="123"
-                type="password"
-              />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <TextField
-                fullWidth
-                label="Nombre del titular *"
-                value={formData.titular}
-                onChange={handleChange('titular')}
-                placeholder="Como aparece en la tarjeta"
-              />
-            </Grid>
+            
+            {/* Mostrar tipo seleccionado */}
+            {!editingMethod && (
+              <Grid size={{ xs: 12 }}>
+                <Alert 
+                  severity="success"
+                  sx={{ 
+                    borderRadius: '12px',
+                    border: '2px solid #4caf50',
+                    backgroundColor: '#f1f8f4',
+                  }}
+                >
+                  Has seleccionado: <strong>{getPaymentLabel(formData.tipo)}</strong>
+                </Alert>
+              </Grid>
+            )}
+
+            {/* Campos para wallets digitales */}
+            {(formData.tipo === 'google_pay' || formData.tipo === 'mercado_pago') && (
+              <>
+                {formData.tipo === 'google_pay' && formData.verificado ? (
+                  <Grid size={{ xs: 12 }}>
+                    <Alert 
+                      severity="success" 
+                      sx={{ 
+                        mb: 2,
+                        borderRadius: '12px',
+                        border: '2px solid #4caf50',
+                        backgroundColor: '#f1f8f4',
+                      }}
+                    >
+                      ✅ Cuenta de Google Pay vinculada exitosamente
+                    </Alert>
+                  </Grid>
+                ) : (
+                  <Grid size={{ xs: 12 }}>
+                    <Alert 
+                      severity="info" 
+                      sx={{ 
+                        mb: 2,
+                        borderRadius: '12px',
+                        border: '2px solid #2196f3',
+                        backgroundColor: '#e3f2fd',
+                      }}
+                    >
+                      Vincula tu cuenta de {formData.tipo === 'google_pay' ? 'Google Pay' : 'Mercado Pago'} ingresando el email asociado
+                    </Alert>
+                  </Grid>
+                )}
+                <Grid size={{ xs: 12 }}>
+                  <TextField
+                    fullWidth
+                    label={`Email de ${formData.tipo === 'google_pay' ? 'Google Pay' : 'Mercado Pago'} *`}
+                    type="email"
+                    value={formData.email_wallet}
+                    onChange={handleChange('email_wallet')}
+                    placeholder="tucorreo@gmail.com"
+                    disabled={formData.tipo === 'google_pay' && formData.verificado}
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        backgroundColor: formData.tipo === 'google_pay' && formData.verificado ? '#f5f5f5' : '#f8f9fa',
+                        '&:hover': {
+                          backgroundColor: '#ffffff',
+                        },
+                        '&.Mui-focused': {
+                          backgroundColor: '#ffffff',
+                        }
+                      }
+                    }}
+                  />
+                </Grid>
+              </>
+            )}
+
+            {/* Campos para tarjetas físicas */}
+            {(formData.tipo === 'tarjeta_credito' || formData.tipo === 'tarjeta_debito') && (
+              <>
+                <Grid size={{ xs: 12 }}>
+                  <TextField
+                    fullWidth
+                    select
+                    label="Banco *"
+                    value={formData.banco}
+                    onChange={handleChange('banco')}
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        backgroundColor: '#f8f9fa',
+                        '&:hover': {
+                          backgroundColor: '#ffffff',
+                        },
+                        '&.Mui-focused': {
+                          backgroundColor: '#ffffff',
+                        }
+                      }
+                    }}
+                  >
+                    {bancos.map((banco) => (
+                      <MenuItem key={banco} value={banco}>
+                        {banco}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+
+                {!editingMethod && (
+                  <>
+                    <Grid size={{ xs: 12 }}>
+                      <TextField
+                        fullWidth
+                        label="Número de tarjeta *"
+                        value={cardNumber}
+                        onChange={handleCardNumberChange}
+                        placeholder="1234 5678 9012 3456"
+                        inputProps={{ maxLength: 19 }}
+                        helperText="Solo se guardarán los últimos 4 dígitos"
+                        sx={{
+                          '& .MuiOutlinedInput-root': {
+                            borderRadius: '12px',
+                            backgroundColor: '#f8f9fa',
+                            '&:hover': {
+                              backgroundColor: '#ffffff',
+                            },
+                            '&.Mui-focused': {
+                              backgroundColor: '#ffffff',
+                            }
+                          }
+                        }}
+                      />
+                    </Grid>
+
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <TextField
+                        fullWidth
+                        label="CVV *"
+                        value={cvv}
+                        onChange={handleCvvChange}
+                        type="password"
+                        placeholder="123"
+                        inputProps={{ maxLength: 4 }}
+                        helperText="No se guarda, solo para validación"
+                        sx={{
+                          '& .MuiOutlinedInput-root': {
+                            borderRadius: '12px',
+                            backgroundColor: '#f8f9fa',
+                            '&:hover': {
+                              backgroundColor: '#ffffff',
+                            },
+                            '&.Mui-focused': {
+                              backgroundColor: '#ffffff',
+                            }
+                          }
+                        }}
+                      />
+                    </Grid>
+                  </>
+                )}
+
+                <Grid size={{ xs: 12 }}>
+                  <TextField
+                    fullWidth
+                    label="Nombre del titular *"
+                    value={formData.nombre_titular}
+                    onChange={handleChange('nombre_titular')}
+                    placeholder="JUAN PÉREZ"
+                    inputProps={{ style: { textTransform: 'uppercase' } }}
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        backgroundColor: '#f8f9fa',
+                        '&:hover': {
+                          backgroundColor: '#ffffff',
+                        },
+                        '&.Mui-focused': {
+                          backgroundColor: '#ffffff',
+                        }
+                      }
+                    }}
+                  />
+                </Grid>
+
+                <Grid size={{ xs: 6 }}>
+                  <TextField
+                    fullWidth
+                    select
+                    label="Mes expiración *"
+                    value={formData.mes_expiracion}
+                    onChange={handleChange('mes_expiracion')}
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        backgroundColor: '#f8f9fa',
+                        '&:hover': {
+                          backgroundColor: '#ffffff',
+                        },
+                        '&.Mui-focused': {
+                          backgroundColor: '#ffffff',
+                        }
+                      }
+                    }}
+                  >
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
+                      <MenuItem key={month} value={month.toString().padStart(2, '0')}>
+                        {month.toString().padStart(2, '0')}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+
+                <Grid size={{ xs: 6 }}>
+                  <TextField
+                    fullWidth
+                    select
+                    label="Año expiración *"
+                    value={formData.anio_expiracion}
+                    onChange={handleChange('anio_expiracion')}
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        backgroundColor: '#f8f9fa',
+                        '&:hover': {
+                          backgroundColor: '#ffffff',
+                        },
+                        '&.Mui-focused': {
+                          backgroundColor: '#ffffff',
+                        }
+                      }
+                    }}
+                  >
+                    {Array.from({ length: 10 }, (_, i) => new Date().getFullYear() % 100 + i).map((year) => (
+                      <MenuItem key={year} value={year.toString()}>
+                        {year}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+              </>
+            )}
           </Grid>
+
+          <Alert 
+            severity="info" 
+            sx={{ 
+              mt: 3,
+              borderRadius: '12px',
+              border: '2px solid #2196f3',
+              backgroundColor: '#e3f2fd',
+            }}
+          >
+            <Typography variant="body2">
+              🔒 <strong>Seguridad:</strong> {
+                formData.tipo === 'google_pay' || formData.tipo === 'mercado_pago'
+                  ? 'Tu información de pago está protegida por ' + (formData.tipo === 'google_pay' ? 'Google' : 'Mercado Pago') + '. Solo vinculamos tu cuenta mediante el email.'
+                  : 'Solo almacenamos los últimos 4 dígitos de tu tarjeta. El número completo y CVV nunca se guardan en nuestros servidores.'
+              }
+            </Typography>
+          </Alert>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDialogOpen(false)}>
+        <DialogActions sx={{ px: 3, py: 2, backgroundColor: '#f8f9fa' }}>
+          <Button 
+            onClick={() => setDialogOpen(false)}
+            sx={{
+              borderRadius: '10px',
+              px: 3,
+              py: 1,
+              color: '#666',
+              '&:hover': {
+                backgroundColor: '#e0e0e0',
+              }
+            }}
+          >
             Cancelar
           </Button>
           <Button 
-            onClick={handleSaveCard}
+            onClick={handleSave}
             variant="contained"
             sx={{
+              borderRadius: '10px',
+              px: 3,
+              py: 1,
               background: 'linear-gradient(45deg, #2e5a33, #4a7c59)',
+              boxShadow: '0 4px 12px rgba(46, 90, 51, 0.3)',
               '&:hover': {
                 background: 'linear-gradient(45deg, #1a3d1e, #2e5a33)',
+                boxShadow: '0 6px 16px rgba(46, 90, 51, 0.4)',
               },
             }}
           >
-            Agregar Tarjeta
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Dialog de checkout MercadoPago */}
-      <Dialog
-        open={checkoutDialogOpen}
-        onClose={() => setCheckoutDialogOpen(false)}
-        maxWidth="sm"
-        fullWidth
-      >
-        <DialogTitle>Completar Pago con MercadoPago</DialogTitle>
-        <DialogContent>
-          <Box sx={{ textAlign: 'center', py: 3 }}>
-            <Avatar sx={{ mx: 'auto', mb: 2, bgcolor: '#00a8ff', width: 60, height: 60 }}>
-              <AccountBalanceWalletIcon sx={{ fontSize: 30 }} />
-            </Avatar>
-            <Typography variant="h5" sx={{ fontWeight: 'bold', mb: 1 }}>
-              {formatPrice(getTotalPrice())}
-            </Typography>
-            <Typography variant="body1" color="textSecondary" gutterBottom>
-              {items.length} producto{items.length !== 1 ? 's' : ''} en tu carrito
-            </Typography>
-            <Typography variant="body2" sx={{ mt: 2, p: 2, bgcolor: '#f8f9fa', borderRadius: '10px' }}>
-              Serás redirigido a MercadoPago para completar el pago de forma segura
-            </Typography>
-          </Box>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setCheckoutDialogOpen(false)}>
-            Cancelar
-          </Button>
-          <Button 
-            onClick={handleMercadoPagoCheckout}
-            variant="contained"
-            sx={{
-              background: 'linear-gradient(45deg, #00a8ff, #0097e6)',
-              '&:hover': {
-                background: 'linear-gradient(45deg, #0097e6, #00a8ff)',
-              },
-            }}
-          >
-            Pagar con MercadoPago
+            {editingMethod ? 'Actualizar' : 'Agregar'}
           </Button>
         </DialogActions>
       </Dialog>
@@ -583,15 +1600,28 @@ const CustomerPayments: React.FC = () => {
         open={snackbar.open}
         autoHideDuration={6000}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
         <Alert 
           onClose={() => setSnackbar({ ...snackbar, open: false })} 
           severity={snackbar.severity}
           sx={{ width: '100%' }}
+          variant="filled"
         >
           {snackbar.message}
         </Alert>
       </Snackbar>
+
+      <Alert severity="warning" sx={{ mt: 3, borderRadius: '15px' }}>
+        <Typography variant="body2" sx={{ fontWeight: 'bold', mb: 1 }}>
+          🔒 Pagos seguros
+        </Typography>
+        <Typography variant="body2">
+          Todas las transacciones son procesadas de forma segura. 
+          Solo guardamos los últimos 4 dígitos de tu tarjeta para identificación.
+          La información completa nunca se almacena en nuestros servidores.
+        </Typography>
+      </Alert>
     </Box>
   );
 };
