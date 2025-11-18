@@ -5,19 +5,39 @@
  * en la cuenta de Google del usuario.
  */
 
+// Claves de encriptación de Google Pay para verificar tokens
+export const GOOGLE_PAY_ENCRYPTION_KEYS = {
+  "keys": [
+    {
+      "keyValue": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEIsFro6K+IUxRr4yFTOTO+kFCCEvHo7B9IOMLxah6c977oFzX/beObH4a9OfosMHmft3JJZ6B3xpjIb8kduK4/A==",
+      "protocolVersion": "ECv1"
+    },
+    {
+      "keyValue": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGnJ7Yo1sX9b4kr4Aa5uq58JRQfzD8bIJXw7WXaap/hVE+PnFxvjx4nVxt79SdRuUVeu++HZD0cGAv4IOznc96w==",
+      "protocolVersion": "ECv2",
+      "keyExpiration": "2154841200000"
+    },
+    {
+      "keyValue": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGnJ7Yo1sX9b4kr4Aa5uq58JRQfzD8bIJXw7WXaap/hVE+PnFxvjx4nVxt79SdRuUVeu++HZD0cGAv4IOznc96w==",
+      "protocolVersion": "ECv2SigningOnly",
+      "keyExpiration": "2154841200000"
+    }
+  ]
+};
+
 export const GOOGLE_PAY_CONFIG = {
   // Ambiente: 'TEST' para pruebas, 'PRODUCTION' para producción
-  environment: (process.env.REACT_APP_GPAY_ENV || 'TEST') as 'TEST' | 'PRODUCTION',
+  environment: 'TEST' as 'TEST' | 'PRODUCTION', // Forzar TEST
   
-  // ID del comercio de Google Pay (obtener de Google Pay Console)
-  merchantId: process.env.REACT_APP_GPAY_MERCHANT_ID || 'BCR2DN4T27C4VQ3P',
+  // ID del comercio de Google Pay - En TEST mode, dejar vacío o usar el de prueba
+  merchantId: '', // Vacío para modo TEST
   
   // Nombre del comercio
   merchantName: process.env.REACT_APP_GPAY_MERCHANT_NAME || 'almacenlocal',
   
   // Gateway de pago (MercadoPago en este caso)
-  gateway: 'mercadopago' as const,
-  gatewayMerchantId: process.env.REACT_APP_MP_PUBLIC_KEY || 'APP_USR-cfbaafed-8414-4529-91d5-1965700f75ef',
+  gateway: 'example' as const, // Cambiar a 'example' para TEST
+  gatewayMerchantId: 'exampleGatewayMerchantId', // ID genérico para TEST
   
   // Métodos de pago permitidos
   allowedCardNetworks: ['MASTERCARD', 'VISA', 'AMEX'],
@@ -71,7 +91,7 @@ export const getTransactionInfo = (totalPrice: string) => ({
  * Información del comercio
  */
 export const getMerchantInfo = () => ({
-  merchantId: GOOGLE_PAY_CONFIG.merchantId,
+  // En modo TEST, merchantId puede estar vacío
   merchantName: GOOGLE_PAY_CONFIG.merchantName,
 });
 

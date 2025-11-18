@@ -1,7 +1,8 @@
 import { db } from '../config/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
 import {
   GOOGLE_PAY_CONFIG,
+  GOOGLE_PAY_ENCRYPTION_KEYS,
   getCardPaymentMethod,
   getTransactionInfo,
   getMerchantInfo,
@@ -83,10 +84,10 @@ export const getPaymentDataRequest = (totalPrice: number) => {
 };
 
 /**
- * Procesa el pago con Google Pay
+ * Procesa el pago con Google Pay y actualiza la transacción
  */
 export const processGooglePayPayment = async (
-  paymentData: any, // Temporal: usar any en lugar de google.payments.api.PaymentData
+  paymentData: any,
   transaccionId: string
 ): Promise<{
   success: boolean;
@@ -97,10 +98,51 @@ export const processGooglePayPayment = async (
     // Extraer el token de pago
     const paymentToken = paymentData.paymentMethodData.tokenizationData.token;
     
-    console.log('Token de Google Pay recibido');
+    console.log('Token de Google Pay recibido:', paymentToken);
+    console.log('Tipo de token:', typeof paymentToken);
     
-    // Aquí normalmente enviarías el token a tu backend para procesarlo
-    // Por ahora, lo guardamos en Firestore
+    // En modo TEST con gateway 'example', el token puede no ser JSON válido
+    let tokenData: any = null;
+    let protocolVersion = 'unknown';
+    
+    try {
+      // Intentar parsear como JSON
+      tokenData = JSON.parse(paymentToken);
+      protocolVersion = tokenData.protocolVersion || 'unknown';
+      
+      console.log('Token parseado exitosamente:', {
+        signature: tokenData.signature?.substring(0, 20) + '...',
+        protocolVersion: protocolVersion,
+        signedMessage: tokenData.signedMessage?.substring(0, 50) + '...'
+      });
+    } catch (parseError) {
+      // Si no es JSON válido (modo TEST), usar el token tal cual
+      console.log('Token no es JSON (modo TEST), usando directamente');
+      protocolVersion = 'TEST';
+    }
+    
+    // Actualizar transacción en Firestore con el token
+    await updateDoc(doc(db, 'transacciones', transaccionId), {
+      google_pay_token: paymentToken,
+      google_pay_protocol_version: protocolVersion,
+      google_pay_card_info: {
+        cardNetwork: paymentData.paymentMethodData.info?.cardNetwork || 'UNKNOWN',
+        cardDetails: paymentData.paymentMethodData.info?.cardDetails || 'UNKNOWN',
+      },
+      fecha_actualizacion: serverTimestamp(),
+    });
+    
+    console.log('Transacción actualizada con token de Google Pay');
+    
+    // En modo TEST o PRODUCCIÓN: marcar como aprobado
+    // NOTA: En producción real, aquí deberías enviar el token al backend
+    // para procesarlo con MercadoPago y esperar la confirmación
+    await updateDoc(doc(db, 'transacciones', transaccionId), {
+      estado: 'approved',
+      fecha_aprobacion: serverTimestamp(),
+    });
+    
+    console.log('Pago marcado como aprobado');
     
     return {
       success: true,
@@ -108,6 +150,18 @@ export const processGooglePayPayment = async (
     };
   } catch (error: any) {
     console.error('Error procesando pago de Google Pay:', error);
+    
+    // Actualizar transacción como rechazada
+    try {
+      await updateDoc(doc(db, 'transacciones', transaccionId), {
+        estado: 'rejected',
+        error_mensaje: error.message,
+        fecha_actualizacion: serverTimestamp(),
+      });
+    } catch (updateError) {
+      console.error('Error actualizando estado de transacción:', updateError);
+    }
+    
     return {
       success: false,
       error: error.message || 'Error al procesar el pago',

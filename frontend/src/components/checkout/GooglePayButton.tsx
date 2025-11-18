@@ -1,15 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Button, CircularProgress, Alert, Box } from '@mui/material';
 import GoogleIcon from '@mui/icons-material/Google';
-import { createGooglePayTransaction } from '../../services/googlepay-service';
-import { createMercadoPagoPreference } from '../../services/mercadopago-service';
-import { CartItem } from '../../context/CartContext';
-import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
-import {
+import { 
+  createGooglePayTransaction,
+  processGooglePayPayment,
   createPaymentsClient,
   getPaymentDataRequest,
   checkGooglePayAvailability,
 } from '../../services/googlepay-service';
+import { CartItem } from '../../context/CartContext';
+import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
 
 interface GooglePayButtonProps {
   orderId: string;
@@ -95,14 +95,21 @@ const GooglePayButton: React.FC<GooglePayButtonProps> = ({
       
       console.log('Pago completado con Google Pay:', paymentData);
       
-      // Aquí deberías procesar el token de pago
-      // Por ahora, redirigimos a la página de éxito
-      if (onSuccess) {
-        onSuccess();
-      }
+      // Procesar el token de pago
+      const result = await processGooglePayPayment(paymentData, transaccionId);
       
-      // Redirigir a página de éxito
-      window.location.href = '/checkout/success?payment_id=' + transaccionId + '&status=approved';
+      if (result.success) {
+        console.log('Pago procesado exitosamente');
+        
+        if (onSuccess) {
+          onSuccess();
+        }
+        
+        // Redirigir a página de éxito
+        window.location.href = '/checkout/success?payment_id=' + transaccionId + '&status=approved&method=google_pay';
+      } else {
+        throw new Error(result.error || 'Error al procesar el pago');
+      }
       
     } catch (error: any) {
       console.error('Error processing Google Pay payment:', error);
