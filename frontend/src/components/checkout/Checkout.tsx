@@ -157,7 +157,7 @@ const textFieldStyles = {
 
 const steps = [
   'Revisar Pedido',
-  'Dirección de Envío', 
+  'Dirección de Envío',
   'Método de Pago',
   'Confirmar Compra'
 ];
@@ -279,14 +279,14 @@ const Checkout: React.FC = () => {
         const direccionesRef = collection(db, 'usuarios', user.uid, 'direcciones');
         const direccionesQuery = query(direccionesRef, orderBy('es_principal', 'desc'));
         const direccionesSnapshot = await getDocs(direccionesQuery);
-        
+
         const direccionesData = direccionesSnapshot.docs.map(doc => ({
           id: doc.id,
           ...doc.data()
         })) as Direccion[];
-        
+
         setDirecciones(direccionesData);
-        
+
         // Seleccionar la dirección predeterminada o la primera
         const defaultDir = direccionesData.find(d => d.es_principal);
         if (defaultDir) {
@@ -299,12 +299,12 @@ const Checkout: React.FC = () => {
         const metodosRef = collection(db, 'usuarios', user.uid, 'metodos_pago');
         const metodosQuery = query(metodosRef, orderBy('es_principal', 'desc'));
         const metodosSnapshot = await getDocs(metodosQuery);
-        
+
         const metodosData = metodosSnapshot.docs.map(doc => ({
           id: doc.id,
           ...doc.data()
         })) as MetodoPago[];
-        
+
         setMetodosPago(metodosData);
 
       } catch (error) {
@@ -350,8 +350,8 @@ const Checkout: React.FC = () => {
     if (!user) return;
 
     // Validaciones básicas
-    if (!formDireccion.alias || !formDireccion.calle || !formDireccion.numero || 
-        !formDireccion.comuna || !formDireccion.region || !formDireccion.telefono) {
+    if (!formDireccion.alias || !formDireccion.calle || !formDireccion.numero ||
+      !formDireccion.comuna || !formDireccion.region || !formDireccion.telefono) {
       setSnackbar({
         open: true,
         message: 'Por favor completa todos los campos obligatorios',
@@ -379,7 +379,7 @@ const Checkout: React.FC = () => {
         id: doc.id,
         ...doc.data()
       })) as Direccion[];
-      
+
       setDirecciones(direccionesData);
 
       // Seleccionar la nueva dirección automáticamente
@@ -463,11 +463,11 @@ const Checkout: React.FC = () => {
     }
 
     setProcessing(true);
-    
+
     // Simular proceso de pago
     try {
       await new Promise(resolve => setTimeout(resolve, 3000));
-      
+
       // Crear el pedido
       const order = {
         id: `ORD-${Date.now()}`,
@@ -480,7 +480,7 @@ const Checkout: React.FC = () => {
 
       // Limpiar carrito
       clearCart();
-      
+
       setSnackbar({
         open: true,
         message: `¡Compra realizada exitosamente! Pedido #${order.id}`,
@@ -505,18 +505,18 @@ const Checkout: React.FC = () => {
 
   const handleWhatsAppOrder = () => {
     const selectedAddr = direcciones.find(addr => addr.id === selectedAddress);
-    
+
     // Construir el mensaje de WhatsApp
     let message = `¡Hola! 👋 Quisiera hacer un pedido:\n\n`;
     message += `*PRODUCTOS:*\n`;
-    
+
     items.forEach((item, index) => {
       message += `${index + 1}. ${item.product.nombre_producto}\n`;
       message += `   Cantidad: ${item.quantity}\n`;
       message += `   Precio: ${formatPrice(item.product.precio)} c/u\n`;
       message += `   Subtotal: ${formatPrice(Number(item.product.precio) * item.quantity)}\n\n`;
     });
-    
+
     message += `*DIRECCIÓN DE ENVÍO:*\n`;
     message += `📍 ${selectedAddr?.alias || 'Dirección'}\n`;
     message += `📍 ${selectedAddr?.calle} ${selectedAddr?.numero}\n`;
@@ -526,27 +526,27 @@ const Checkout: React.FC = () => {
       message += `📝 ${selectedAddr.instrucciones_entrega}\n`;
     }
     message += `\n`;
-    
+
     message += `*TOTAL A PAGAR:* ${formatPrice(getTotalPrice())}\n\n`;
     message += `Usuario: ${user?.email || 'Cliente'}\n`;
     message += `Fecha: ${new Date().toLocaleDateString('es-CL')}\n`;
-    
+
     // Codificar el mensaje para URL
     const encodedMessage = encodeURIComponent(message);
-    
+
     // Crear el enlace de WhatsApp
     const whatsappUrl = `https://wa.me/${WHATSAPP_BUSINESS_NUMBER}?text=${encodedMessage}`;
-    
+
     // Abrir WhatsApp en una nueva ventana
     window.open(whatsappUrl, '_blank');
-    
+
     // Mostrar mensaje de confirmación
     setSnackbar({
       open: true,
       message: 'Te redirigimos a WhatsApp para completar tu pedido 📱',
       severity: 'info'
     });
-    
+
     // Opcional: Limpiar el carrito después de enviar a WhatsApp
     setTimeout(() => {
       clearCart();
@@ -625,10 +625,10 @@ const Checkout: React.FC = () => {
                   onChange={(e) => setSelectedAddress(e.target.value)}
                 >
                   {direcciones.map((address) => (
-                    <Card 
-                      key={address.id} 
-                      sx={{ 
-                        mb: 2, 
+                    <Card
+                      key={address.id}
+                      sx={{
+                        mb: 2,
                         border: selectedAddress === address.id ? '2px solid #2e5a33' : '1px solid #e0e0e0',
                         borderRadius: '15px',
                       }}
@@ -644,10 +644,10 @@ const Checkout: React.FC = () => {
                                   {address.alias || 'Sin nombre'}
                                 </Typography>
                                 {address.es_principal && (
-                                  <Chip 
-                                    label="Predeterminada" 
-                                    size="small" 
-                                    sx={{ bgcolor: '#2e5a33', color: 'white' }} 
+                                  <Chip
+                                    label="Predeterminada"
+                                    size="small"
+                                    sx={{ bgcolor: '#2e5a33', color: 'white' }}
                                   />
                                 )}
                               </Box>
@@ -669,7 +669,7 @@ const Checkout: React.FC = () => {
                     </Card>
                   ))}
                 </RadioGroup>
-                
+
                 {/* Botón para agregar otra dirección */}
                 <Button
                   variant="outlined"
@@ -814,7 +814,7 @@ const Checkout: React.FC = () => {
                 <Typography variant="body2" color="textSecondary" sx={{ mb: 3 }}>
                   Selecciona tu método de pago preferido
                 </Typography>
-                
+
                 {loading ? (
                   <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
                     <CircularProgress />
@@ -904,7 +904,7 @@ const Checkout: React.FC = () => {
                         </Card>
                       ))}
                     </RadioGroup>
-                    
+
                     {/* Botón para agregar otro método de pago */}
                     <Button
                       variant="outlined"
@@ -927,14 +927,14 @@ const Checkout: React.FC = () => {
                     >
                       + Agregar otro método de pago
                     </Button>
-                    
+
                     <Divider sx={{ my: 3 }} />
                     <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold' }}>
                       O paga ahora con
                     </Typography>
                   </Box>
                 ) : null}
-                
+
                 {/* Botón de MercadoPago */}
                 <Box sx={{ mb: 2 }}>
                   <MercadoPagoButton
@@ -952,10 +952,10 @@ const Checkout: React.FC = () => {
                 </Box>
 
                 {/* Separador */}
-                <Box sx={{ 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  my: 3 
+                <Box sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  my: 3
                 }}>
                   <Box sx={{ flex: 1, height: '1px', bgcolor: 'divider' }} />
                   <Typography sx={{ px: 2, color: 'text.secondary', fontSize: '0.875rem' }}>
@@ -963,7 +963,7 @@ const Checkout: React.FC = () => {
                   </Typography>
                   <Box sx={{ flex: 1, height: '1px', bgcolor: 'divider' }} />
                 </Box>
-                
+
                 {/* Botón de Google Pay */}
                 <GooglePayButton
                   orderId={`ORD-${Date.now()}`}
@@ -977,12 +977,12 @@ const Checkout: React.FC = () => {
                     });
                   }}
                 />
-                
+
                 {/* Información de seguridad */}
-                <Box sx={{ 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  gap: 1, 
+                <Box sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1,
                   mt: 2,
                   p: 2,
                   bgcolor: '#f5f5f5',
@@ -1005,14 +1005,14 @@ const Checkout: React.FC = () => {
             <Typography variant="h6" sx={{ mb: 3, fontWeight: 'bold' }}>
               Confirmar {paymentMethod === 'whatsapp' ? 'Pedido' : 'Compra'}
             </Typography>
-            
+
             {paymentMethod === 'whatsapp' ? (
               <Alert severity="info" sx={{ mb: 3, borderRadius: '15px' }}>
                 <Typography variant="body2" sx={{ fontWeight: 'bold', mb: 1 }}>
                   📱 Pedido por WhatsApp
                 </Typography>
                 <Typography variant="body2">
-                  Al confirmar, serás redirigido a WhatsApp con los detalles de tu pedido. 
+                  Al confirmar, serás redirigido a WhatsApp con los detalles de tu pedido.
                   Podrás coordinar el pago y entrega directamente con nosotros.
                 </Typography>
               </Alert>
@@ -1077,22 +1077,22 @@ const Checkout: React.FC = () => {
                   {paymentMethod === 'whatsapp' ? '💬 Método de Contacto' : '💳 Método de Pago'}
                 </Typography>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Avatar sx={{ 
-                    bgcolor: paymentMethod === 'whatsapp' ? '#25D366' : 
-                             selectedPayment === 'mercadopago' ? '#00a8ff' : '#2e5a33',
+                  <Avatar sx={{
+                    bgcolor: paymentMethod === 'whatsapp' ? '#25D366' :
+                      selectedPayment === 'mercadopago' ? '#00a8ff' : '#2e5a33',
                     width: 24,
                     height: 24
                   }}>
-                    {paymentMethod === 'whatsapp' ? 
+                    {paymentMethod === 'whatsapp' ?
                       <WhatsAppIcon fontSize="small" /> :
-                      selectedPayment === 'mercadopago' ? 
-                        <AccountBalanceWalletIcon fontSize="small" /> : 
+                      selectedPayment === 'mercadopago' ?
+                        <AccountBalanceWalletIcon fontSize="small" /> :
                         <CreditCardIcon fontSize="small" />
                     }
                   </Avatar>
                   <Typography variant="body2">
                     {paymentMethod === 'whatsapp' ? 'WhatsApp - Coordinar pago' :
-                     selectedPayment === 'mercadopago' ? 'MercadoPago' : 'Tarjeta de Crédito/Débito'}
+                      selectedPayment === 'mercadopago' ? 'MercadoPago' : 'Tarjeta de Crédito/Débito'}
                   </Typography>
                 </Box>
               </CardContent>
@@ -1115,10 +1115,10 @@ const Checkout: React.FC = () => {
         <Box sx={{ width: { xs: '100%', md: '66.6667%' } }}>
           <StepCard>
             <CardContent sx={{ p: { xs: 2, sm: 3, md: 4 } }}>
-              <Stepper 
-                activeStep={activeStep} 
+              <Stepper
+                activeStep={activeStep}
                 orientation={isMobile ? 'vertical' : 'horizontal'}
-                sx={{ 
+                sx={{
                   mb: 4,
                   '& .MuiStepLabel-root': {
                     padding: { xs: '0 4px', sm: '0 8px' }
@@ -1167,7 +1167,7 @@ const Checkout: React.FC = () => {
                   disabled={processing}
                   startIcon={activeStep === steps.length - 1 && paymentMethod === 'whatsapp' ? <WhatsAppIcon /> : null}
                   sx={{
-                    background: activeStep === steps.length - 1 ? 
+                    background: activeStep === steps.length - 1 ?
                       paymentMethod === 'whatsapp' ?
                         'linear-gradient(45deg, #25D366, #128C7E)' :
                         'linear-gradient(45deg, #4caf50, #66bb6a)' :
@@ -1181,10 +1181,10 @@ const Checkout: React.FC = () => {
                     },
                   }}
                 >
-                  {processing ? 'Procesando...' : 
-                   activeStep === steps.length - 1 ? 
-                     paymentMethod === 'whatsapp' ? 'Enviar Pedido por WhatsApp' : 'Confirmar Compra' : 
-                   'Continuar'}
+                  {processing ? 'Procesando...' :
+                    activeStep === steps.length - 1 ?
+                      paymentMethod === 'whatsapp' ? 'Enviar Pedido por WhatsApp' : 'Confirmar Compra' :
+                      'Continuar'}
                 </Button>
               </Box>
             </CardContent>
@@ -1198,7 +1198,7 @@ const Checkout: React.FC = () => {
               <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 3 }}>
                 Resumen del Pedido
               </Typography>
-              
+
               <Box sx={{ mb: 3 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
                   <Typography variant="body2">Productos ({getTotalItems()})</Typography>
@@ -1228,242 +1228,241 @@ const Checkout: React.FC = () => {
               </Alert>
             </CardContent>
           </SummaryCard>
-  </Box>
+        </Box>
 
-    </Box>
+      </Box>
 
-    {/* Diálogo para agregar dirección */}
-    <Dialog 
-      open={dialogDireccionOpen} 
-      onClose={handleCloseDialogDireccion}
-      maxWidth="md"
-      fullWidth
-      PaperProps={{
-        sx: {
-          m: { xs: 2, sm: 3 },
-          maxWidth: { xs: 'calc(100% - 32px)', sm: '900px' },
-          borderRadius: { xs: '16px', sm: '20px' },
-          boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
-        }
-      }}
-    >
-      <DialogTitle sx={{ 
-        pb: 2, 
-        pt: 3,
-        px: { xs: 2, sm: 3 },
-        background: 'linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%)',
-        color: 'white',
-        borderTopLeftRadius: { xs: '16px', sm: '20px' },
-        borderTopRightRadius: { xs: '16px', sm: '20px' },
-      }}>
-        <Typography 
-          variant="h5" 
-          sx={{ 
-            fontWeight: 'bold',
-            fontSize: { xs: '1.25rem', sm: '1.5rem' }
-          }}
-        >
-          Agregar Nueva Dirección
-        </Typography>
-      </DialogTitle>
-      <DialogContent sx={{ 
-        pt: '36px',
-        pb: 3, 
-        px: { xs: 2.5, sm: 3.5 },
-        backgroundColor: '#fafbfc'
-      }}>
-        <Grid container spacing={{ xs: 2.5, sm: 3 }}>
+      {/* Diálogo para agregar dirección */}
+      <Dialog
+        open={dialogDireccionOpen}
+        onClose={handleCloseDialogDireccion}
+        maxWidth="md"
+        fullWidth
+        PaperProps={{
+          sx: {
+            m: { xs: 2, sm: 6 },
+            maxWidth: { xs: 'calc(100% - 32px)', sm: '900px' },
+            borderRadius: { xs: '16px', sm: '20px' },
+            boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
+          }
+        }}
+      >
+        <DialogTitle sx={{
+          pb: 2,
+          pt: 3,
+          px: { xs: 2, sm: 6 },
+          background: 'linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%)',
+          color: 'white',
+          borderTopLeftRadius: { xs: '16px', sm: '20px' },
+          borderTopRightRadius: { xs: '16px', sm: '20px' },
+        }}>
+          <Typography
+            variant="h5"
+            sx={{
+              fontWeight: 'bold',
+              fontSize: { xs: '1.25rem', sm: '1.5rem' }
+            }}
+          >
+            Agregar Nueva Dirección
+          </Typography>
+        </DialogTitle>
+        <DialogContent sx={{
+          pt: 4,
+          pb: 3,
+          px: { xs: 2.5, sm: 3.5 },
+          backgroundColor: '#fafbfc'
+        }}>
+          <Grid container spacing={3} sx={{ mt: 5 }}>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                label="Nombre de la dirección *"
+                value={formDireccion.alias}
+                onChange={(e) => setFormDireccion({ ...formDireccion, alias: e.target.value })}
+                placeholder="Ej: Mi Casa, Oficina"
+                sx={textFieldStyles}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                select
+                label="Tipo de dirección"
+                value={formDireccion.tipo}
+                onChange={(e) => setFormDireccion({ ...formDireccion, tipo: e.target.value as 'casa' | 'trabajo' | 'otro' })}
+                SelectProps={{ native: true }}
+                InputLabelProps={{ shrink: true }}
+                sx={textFieldStyles}
+              >
+                <option value="casa">Casa</option>
+                <option value="trabajo">Trabajo</option>
+                <option value="otro">Otro</option>
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                label="Calle *"
+                value={formDireccion.calle}
+                onChange={(e) => setFormDireccion({ ...formDireccion, calle: e.target.value })}
+                placeholder="Av. Las Condes"
+                sx={textFieldStyles}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                label="Número *"
+                value={formDireccion.numero}
+                onChange={(e) => setFormDireccion({ ...formDireccion, numero: e.target.value })}
+                placeholder="1234"
+                sx={textFieldStyles}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                select
+                label="Región *"
+                value={formDireccion.region}
+                onChange={(e) => {
+                  setFormDireccion({ ...formDireccion, region: e.target.value, comuna: '' });
+                }}
+                SelectProps={{ native: true }}
+                InputLabelProps={{ shrink: true }}
+                sx={textFieldStyles}
+              >
+                <option value="">Seleccione una región</option>
+                {regiones.map((region) => (
+                  <option key={region.id} value={region.nombre}>
+                    {region.nombre}
+                  </option>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                select
+                label="Comuna *"
+                value={formDireccion.comuna}
+                onChange={(e) => setFormDireccion({ ...formDireccion, comuna: e.target.value })}
+                SelectProps={{ native: true }}
+                InputLabelProps={{ shrink: true }}
+                disabled={!formDireccion.region}
+                sx={textFieldStyles}
+              >
+                <option value="">Seleccione una comuna</option>
+                {comunasFiltradas.map((comuna) => (
+                  <option key={comuna.id} value={comuna.nombre}>
+                    {comuna.nombre}
+                  </option>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                label="Teléfono de contacto *"
+                value={formDireccion.telefono}
+                onChange={(e) => setFormDireccion({ ...formDireccion, telefono: e.target.value })}
+                placeholder="+56 9 XXXX XXXX"
+                helperText="Formato: +56 9 XXXX XXXX"
+                sx={{
+                  ...textFieldStyles,
+                  '& .MuiFormHelperText-root': {
+                    fontSize: { xs: '0.7rem', sm: '0.75rem' }
+                  }
+                }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                label="Instrucciones de entrega"
+                value={formDireccion.instrucciones_entrega}
+                onChange={(e) => setFormDireccion({ ...formDireccion, instrucciones_entrega: e.target.value })}
+                placeholder="Edificio color beige, portón negro, etc."
+                multiline
+                rows={2}
+                sx={textFieldStyles}
+              />
+            </Grid>
+          </Grid>
+        </DialogContent>
+        <DialogActions sx={{
+          px: { xs: 2.5, sm: 3.5 },
+          py: { xs: 2, sm: 2.5 },
+          backgroundColor: '#fafbfc',
+          gap: { xs: 1.5, sm: 2 },
+          flexDirection: { xs: 'column', sm: 'row' },
+          borderTop: '1px solid #e8e8e8'
+        }}>
+          <Button
+            onClick={handleCloseDialogDireccion}
+            fullWidth={true}
+            sx={{
+              borderRadius: { xs: '12px', sm: '12px' },
+              px: { xs: 3, sm: 4 },
+              py: { xs: 1.2, sm: 1.3 },
+              fontSize: { xs: '0.9rem', sm: '1rem' },
+              fontWeight: 600,
+              color: '#555',
+              backgroundColor: '#f0f0f0',
+              border: '1.5px solid #e0e0e0',
+              width: { xs: '100%', sm: 'auto' },
+              minWidth: { sm: '140px' },
+              transition: 'all 0.3s ease',
+              '&:hover': {
+                backgroundColor: '#e8e8e8',
+                borderColor: '#d0d0d0',
+                transform: 'translateY(-1px)',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+              }
+            }}
+          >
+            Cancelar
+          </Button>
+          <Button
+            onClick={handleSaveDireccion}
+            variant="contained"
+            disabled={savingAddress}
+            fullWidth={true}
+            sx={{
+              borderRadius: { xs: '12px', sm: '12px' },
+              px: { xs: 3, sm: 4 },
+              py: { xs: 1.2, sm: 1.3 },
+              fontSize: { xs: '0.9rem', sm: '1rem' },
+              fontWeight: 600,
+              width: { xs: '100%', sm: 'auto' },
+              minWidth: { sm: '140px' },
+              background: 'linear-gradient(135deg, #2e5a33 0%, #3d7547 50%, #4a8c5a 100%)',
+              boxShadow: '0 4px 14px rgba(46, 90, 51, 0.35)',
+              transition: 'all 0.3s ease',
+              '&:hover': {
+                background: 'linear-gradient(135deg, #1a3d1e 0%, #2e5a33 50%, #3d7547 100%)',
+                boxShadow: '0 6px 20px rgba(46, 90, 51, 0.45)',
+                transform: 'translateY(-2px)',
+              },
+              '&:active': {
+                transform: 'translateY(0px)',
+                boxShadow: '0 2px 8px rgba(46, 90, 51, 0.3)',
+              }
+            }}
+          >
+            {savingAddress ? 'Guardando...' : 'Agregar'}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              fullWidth
-              label="Nombre de la dirección *"
-              value={formDireccion.alias}
-              onChange={(e) => setFormDireccion({ ...formDireccion, alias: e.target.value })}
-              placeholder="Ej: Mi Casa, Oficina"
-              sx={textFieldStyles}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              fullWidth
-              select
-              label="Tipo de dirección"
-              value={formDireccion.tipo}
-              onChange={(e) => setFormDireccion({ ...formDireccion, tipo: e.target.value as 'casa' | 'trabajo' | 'otro' })}
-              SelectProps={{ native: true }}
-              InputLabelProps={{ shrink: true }}
-              sx={textFieldStyles}
-            >
-              <option value="casa">Casa</option>
-              <option value="trabajo">Trabajo</option>
-              <option value="otro">Otro</option>
-            </TextField>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              fullWidth
-              label="Calle *"
-              value={formDireccion.calle}
-              onChange={(e) => setFormDireccion({ ...formDireccion, calle: e.target.value })}
-              placeholder="Av. Las Condes"
-              sx={textFieldStyles}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              fullWidth
-              label="Número *"
-              value={formDireccion.numero}
-              onChange={(e) => setFormDireccion({ ...formDireccion, numero: e.target.value })}
-              placeholder="1234"
-              sx={textFieldStyles}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              fullWidth
-              select
-              label="Región *"
-              value={formDireccion.region}
-              onChange={(e) => {
-                setFormDireccion({ ...formDireccion, region: e.target.value, comuna: '' });
-              }}
-              SelectProps={{ native: true }}
-              InputLabelProps={{ shrink: true }}
-              sx={textFieldStyles}
-            >
-              <option value="">Seleccione una región</option>
-              {regiones.map((region) => (
-                <option key={region.id} value={region.nombre}>
-                  {region.nombre}
-                </option>
-              ))}
-            </TextField>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              fullWidth
-              select
-              label="Comuna *"
-              value={formDireccion.comuna}
-              onChange={(e) => setFormDireccion({ ...formDireccion, comuna: e.target.value })}
-              SelectProps={{ native: true }}
-              InputLabelProps={{ shrink: true }}
-              disabled={!formDireccion.region}
-              sx={textFieldStyles}
-            >
-              <option value="">Seleccione una comuna</option>
-              {comunasFiltradas.map((comuna) => (
-                <option key={comuna.id} value={comuna.nombre}>
-                  {comuna.nombre}
-                </option>
-              ))}
-            </TextField>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              fullWidth
-              label="Teléfono de contacto *"
-              value={formDireccion.telefono}
-              onChange={(e) => setFormDireccion({ ...formDireccion, telefono: e.target.value })}
-              placeholder="+56 9 XXXX XXXX"
-              helperText="Formato: +56 9 XXXX XXXX"
-              sx={{
-                ...textFieldStyles,
-                '& .MuiFormHelperText-root': {
-                  fontSize: { xs: '0.7rem', sm: '0.75rem' }
-                }
-              }}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              fullWidth
-              label="Instrucciones de entrega"
-              value={formDireccion.instrucciones_entrega}
-              onChange={(e) => setFormDireccion({ ...formDireccion, instrucciones_entrega: e.target.value })}
-              placeholder="Edificio color beige, portón negro, etc."
-              multiline
-              rows={2}
-              sx={textFieldStyles}
-            />
-          </Grid>
-        </Grid>
-      </DialogContent>
-      <DialogActions sx={{ 
-        px: { xs: 2.5, sm: 3.5 }, 
-        py: { xs: 2, sm: 2.5 }, 
-        backgroundColor: '#fafbfc',
-        gap: { xs: 1.5, sm: 2 },
-        flexDirection: { xs: 'column', sm: 'row' },
-        borderTop: '1px solid #e8e8e8'
-      }}>
-        <Button 
-          onClick={handleCloseDialogDireccion}
-          fullWidth={true}
-          sx={{
-            borderRadius: { xs: '12px', sm: '12px' },
-            px: { xs: 3, sm: 4 },
-            py: { xs: 1.2, sm: 1.3 },
-            fontSize: { xs: '0.9rem', sm: '1rem' },
-            fontWeight: 600,
-            color: '#555',
-            backgroundColor: '#f0f0f0',
-            border: '1.5px solid #e0e0e0',
-            width: { xs: '100%', sm: 'auto' },
-            minWidth: { sm: '140px' },
-            transition: 'all 0.3s ease',
-            '&:hover': {
-              backgroundColor: '#e8e8e8',
-              borderColor: '#d0d0d0',
-              transform: 'translateY(-1px)',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-            }
-          }}
-        >
-          Cancelar
-        </Button>
-        <Button 
-          onClick={handleSaveDireccion}
-          variant="contained"
-          disabled={savingAddress}
-          fullWidth={true}
-          sx={{
-            borderRadius: { xs: '12px', sm: '12px' },
-            px: { xs: 3, sm: 4 },
-            py: { xs: 1.2, sm: 1.3 },
-            fontSize: { xs: '0.9rem', sm: '1rem' },
-            fontWeight: 600,
-            width: { xs: '100%', sm: 'auto' },
-            minWidth: { sm: '140px' },
-            background: 'linear-gradient(135deg, #2e5a33 0%, #3d7547 50%, #4a8c5a 100%)',
-            boxShadow: '0 4px 14px rgba(46, 90, 51, 0.35)',
-            transition: 'all 0.3s ease',
-            '&:hover': {
-              background: 'linear-gradient(135deg, #1a3d1e 0%, #2e5a33 50%, #3d7547 100%)',
-              boxShadow: '0 6px 20px rgba(46, 90, 51, 0.45)',
-              transform: 'translateY(-2px)',
-            },
-            '&:active': {
-              transform: 'translateY(0px)',
-              boxShadow: '0 2px 8px rgba(46, 90, 51, 0.3)',
-            }
-          }}
-        >
-          {savingAddress ? 'Guardando...' : 'Agregar'}
-        </Button>
-      </DialogActions>
-    </Dialog>
-
-    <Snackbar
+      <Snackbar
         open={snackbar.open}
         autoHideDuration={6000}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
         anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
-        <Alert 
-          onClose={() => setSnackbar({ ...snackbar, open: false })} 
+        <Alert
+          onClose={() => setSnackbar({ ...snackbar, open: false })}
           severity={snackbar.severity}
           sx={{ width: '100%' }}
           variant="filled"
