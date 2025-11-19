@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Box,
   Container,
@@ -26,6 +26,13 @@ import {
   Grid,
   useMediaQuery,
   useTheme,
+  CircularProgress,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  MenuItem,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
@@ -36,6 +43,7 @@ import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
 import SecurityIcon from '@mui/icons-material/Security';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
+import AddIcon from '@mui/icons-material/Add';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { Producto } from '../../services/firestore-productos';
@@ -43,6 +51,8 @@ import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
 import { WHATSAPP_BUSINESS_NUMBER } from '../../config/whatsapp';
 import MercadoPagoButton from './MercadoPagoButton';
 import GooglePayButton from './GooglePayButton';
+import { db } from '../../config/firebase';
+import { collection, query, where, getDocs, orderBy, addDoc, serverTimestamp } from 'firebase/firestore';
 
 // Helper functions locales
 const formatPrice = (price: number): string => {
@@ -93,6 +103,58 @@ const MercadoPagoOption = styled(Box)({
   },
 });
 
+// Estilos comunes para los TextFields
+const textFieldStyles = {
+  '& .MuiOutlinedInput-root': {
+    borderRadius: { xs: '12px', sm: '14px' },
+    backgroundColor: '#ffffff',
+    fontSize: { xs: '0.875rem', sm: '1rem' },
+    border: '1.5px solid #e8e8e8',
+    transition: 'all 0.3s ease',
+    '& fieldset': {
+      border: 'none',
+    },
+    '&:hover': {
+      backgroundColor: '#ffffff',
+      border: '1.5px solid #2e5a33',
+      boxShadow: '0 2px 8px rgba(46, 90, 51, 0.1)',
+      transform: 'translateY(-1px)',
+    },
+    '&.Mui-focused': {
+      backgroundColor: '#ffffff',
+      border: '2px solid #2e5a33',
+      boxShadow: '0 4px 12px rgba(46, 90, 51, 0.15)',
+    },
+    '& input::placeholder': {
+      color: '#aaa',
+      opacity: 1,
+    },
+    '& textarea::placeholder': {
+      color: '#aaa',
+      opacity: 1,
+    }
+  },
+  '& .MuiInputLabel-root': {
+    fontSize: { xs: '0.875rem', sm: '1rem' },
+    fontWeight: 500,
+    color: '#555',
+    backgroundColor: 'transparent',
+    '&.Mui-focused': {
+      color: '#2e5a33',
+      fontWeight: 600,
+    },
+    '&.MuiInputLabel-shrink': {
+      backgroundColor: '#fafbfc',
+      padding: '0 8px',
+    }
+  },
+  '& .MuiFormHelperText-root': {
+    marginLeft: '8px',
+    fontSize: '0.75rem',
+    color: '#777',
+  }
+};
+
 const steps = [
   'Revisar Pedido',
   'Dirección de Envío', 
@@ -100,24 +162,56 @@ const steps = [
   'Confirmar Compra'
 ];
 
-const mockAddresses = [
-  {
-    id: '1',
-    nombre: 'Mi Casa',
-    direccion: 'Av. Las Condes 1234, Depto 501',
-    comuna: 'Las Condes',
-    telefono: '+56 9 8765 4321',
-    predeterminada: true,
-  },
-  {
-    id: '2',
-    nombre: 'Oficina',
-    direccion: 'Paseo Huérfanos 670, Piso 12',
-    comuna: 'Santiago Centro',
-    telefono: '+56 2 2234 5678',
-    predeterminada: false,
-  },
-];
+// Interfaces para los datos de Firestore
+interface Direccion {
+  id: string;
+  alias?: string;
+  tipo: 'casa' | 'trabajo' | 'otro';
+  calle: string;
+  numero: string;
+  comuna: string;
+  region: string;
+  instrucciones_entrega: string;
+  telefono: string;
+  es_principal: boolean;
+  latitud?: number;
+  longitud?: number;
+}
+
+interface MetodoPago {
+  id: string;
+  tipo: 'tarjeta_credito' | 'tarjeta_debito' | 'google_pay' | 'mercado_pago';
+  apodo?: string;
+  banco?: string;
+  ultimos_digitos?: string;
+  email_wallet?: string;
+  es_principal: boolean;
+  verificado?: boolean;
+}
+
+interface Region {
+  id: string;
+  nombre: string;
+  codigo: string;
+}
+
+interface Comuna {
+  id: string;
+  nombre: string;
+  region_id: string;
+}
+
+const emptyDireccion: Omit<Direccion, 'id'> = {
+  alias: '',
+  tipo: 'casa',
+  calle: '',
+  numero: '',
+  comuna: '',
+  region: '',
+  instrucciones_entrega: '',
+  telefono: '',
+  es_principal: false,
+};
 
 const Checkout: React.FC = () => {
   const navigate = useNavigate();
@@ -126,15 +220,189 @@ const Checkout: React.FC = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const [activeStep, setActiveStep] = useState(0);
-  const [selectedAddress, setSelectedAddress] = useState('1');
+  const [selectedAddress, setSelectedAddress] = useState('');
   const [selectedPayment, setSelectedPayment] = useState('mercadopago');
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'whatsapp' | 'online'>('online');
   const [processing, setProcessing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [direcciones, setDirecciones] = useState<Direccion[]>([]);
+  const [metodosPago, setMetodosPago] = useState<MetodoPago[]>([]);
+  const [dialogDireccionOpen, setDialogDireccionOpen] = useState(false);
+  const [formDireccion, setFormDireccion] = useState(emptyDireccion);
+  const [regiones, setRegiones] = useState<Region[]>([]);
+  const [comunas, setComunas] = useState<Comuna[]>([]);
+  const [comunasFiltradas, setComunasFiltradas] = useState<Comuna[]>([]);
+  const [savingAddress, setSavingAddress] = useState(false);
   const [snackbar, setSnackbar] = useState({
     open: false,
     message: '',
     severity: 'success' as 'success' | 'error' | 'warning' | 'info'
   });
+
+  // Cargar direcciones y métodos de pago del usuario
+  useEffect(() => {
+    const loadUserData = async () => {
+      if (!user) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        setLoading(true);
+
+        // Cargar regiones
+        const regionesRef = collection(db, 'regiones');
+        const regionesSnapshot = await getDocs(regionesRef);
+        const regionesData: Region[] = [];
+        regionesSnapshot.forEach((doc) => {
+          regionesData.push({
+            id: doc.id,
+            ...doc.data()
+          } as Region);
+        });
+        setRegiones(regionesData);
+
+        // Cargar comunas
+        const comunasRef = collection(db, 'comunas');
+        const comunasSnapshot = await getDocs(comunasRef);
+        const comunasData: Comuna[] = [];
+        comunasSnapshot.forEach((doc) => {
+          comunasData.push({
+            id: doc.id,
+            ...doc.data()
+          } as Comuna);
+        });
+        setComunas(comunasData);
+
+        // Cargar direcciones
+        const direccionesRef = collection(db, 'usuarios', user.uid, 'direcciones');
+        const direccionesQuery = query(direccionesRef, orderBy('es_principal', 'desc'));
+        const direccionesSnapshot = await getDocs(direccionesQuery);
+        
+        const direccionesData = direccionesSnapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        })) as Direccion[];
+        
+        setDirecciones(direccionesData);
+        
+        // Seleccionar la dirección predeterminada o la primera
+        const defaultDir = direccionesData.find(d => d.es_principal);
+        if (defaultDir) {
+          setSelectedAddress(defaultDir.id);
+        } else if (direccionesData.length > 0) {
+          setSelectedAddress(direccionesData[0].id);
+        }
+
+        // Cargar métodos de pago
+        const metodosRef = collection(db, 'usuarios', user.uid, 'metodos_pago');
+        const metodosQuery = query(metodosRef, orderBy('es_principal', 'desc'));
+        const metodosSnapshot = await getDocs(metodosQuery);
+        
+        const metodosData = metodosSnapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        })) as MetodoPago[];
+        
+        setMetodosPago(metodosData);
+
+      } catch (error) {
+        console.error('Error al cargar datos del usuario:', error);
+        setSnackbar({
+          open: true,
+          message: 'Error al cargar tus datos. Por favor, recarga la página.',
+          severity: 'error'
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadUserData();
+  }, [user]);
+
+  // Filtrar comunas según la región seleccionada
+  useEffect(() => {
+    if (formDireccion.region) {
+      const regionSeleccionada = regiones.find(r => r.nombre === formDireccion.region);
+      if (regionSeleccionada) {
+        const comunasFiltradas = comunas.filter(c => c.region_id === regionSeleccionada.id);
+        setComunasFiltradas(comunasFiltradas);
+      }
+    } else {
+      setComunasFiltradas([]);
+    }
+  }, [formDireccion.region, regiones, comunas]);
+
+  const handleOpenDialogDireccion = () => {
+    setFormDireccion(emptyDireccion);
+    setDialogDireccionOpen(true);
+  };
+
+  const handleCloseDialogDireccion = () => {
+    setDialogDireccionOpen(false);
+    setFormDireccion(emptyDireccion);
+    setComunasFiltradas([]);
+  };
+
+  const handleSaveDireccion = async () => {
+    if (!user) return;
+
+    // Validaciones básicas
+    if (!formDireccion.alias || !formDireccion.calle || !formDireccion.numero || 
+        !formDireccion.comuna || !formDireccion.region || !formDireccion.telefono) {
+      setSnackbar({
+        open: true,
+        message: 'Por favor completa todos los campos obligatorios',
+        severity: 'error'
+      });
+      return;
+    }
+
+    try {
+      setSavingAddress(true);
+
+      const direccionData = {
+        ...formDireccion,
+        fecha_creacion: serverTimestamp(),
+        fecha_actualizacion: serverTimestamp(),
+      };
+
+      const direccionesRef = collection(db, 'usuarios', user.uid, 'direcciones');
+      const newDireccionRef = await addDoc(direccionesRef, direccionData);
+
+      // Recargar direcciones
+      const direccionesQuery = query(direccionesRef, orderBy('es_principal', 'desc'));
+      const direccionesSnapshot = await getDocs(direccionesQuery);
+      const direccionesData = direccionesSnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })) as Direccion[];
+      
+      setDirecciones(direccionesData);
+
+      // Seleccionar la nueva dirección automáticamente
+      setSelectedAddress(newDireccionRef.id);
+
+      setSnackbar({
+        open: true,
+        message: '✅ Dirección guardada exitosamente',
+        severity: 'success'
+      });
+
+      handleCloseDialogDireccion();
+    } catch (error) {
+      console.error('Error al guardar dirección:', error);
+      setSnackbar({
+        open: true,
+        message: 'Error al guardar la dirección. Intenta nuevamente.',
+        severity: 'error'
+      });
+    } finally {
+      setSavingAddress(false);
+    }
+  };
 
   // Redirigir si no hay productos en el carrito
   if (items.length === 0) {
@@ -161,6 +429,17 @@ const Checkout: React.FC = () => {
             Ir a Productos
           </Button>
         </Card>
+      </CheckoutContainer>
+    );
+  }
+
+  // Mostrar loading mientras se cargan los datos
+  if (loading) {
+    return (
+      <CheckoutContainer maxWidth="md">
+        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
+          <CircularProgress sx={{ color: '#2e5a33' }} />
+        </Box>
       </CheckoutContainer>
     );
   }
@@ -194,7 +473,7 @@ const Checkout: React.FC = () => {
         id: `ORD-${Date.now()}`,
         productos: items,
         total: getTotalPrice(),
-        direccion: mockAddresses.find(addr => addr.id === selectedAddress),
+        direccion: direcciones.find(addr => addr.id === selectedAddress),
         metodoPago: selectedPayment,
         fecha: new Date().toISOString(),
       };
@@ -225,7 +504,7 @@ const Checkout: React.FC = () => {
   };
 
   const handleWhatsAppOrder = () => {
-    const selectedAddr = mockAddresses.find(addr => addr.id === selectedAddress);
+    const selectedAddr = direcciones.find(addr => addr.id === selectedAddress);
     
     // Construir el mensaje de WhatsApp
     let message = `¡Hola! 👋 Quisiera hacer un pedido:\n\n`;
@@ -239,9 +518,14 @@ const Checkout: React.FC = () => {
     });
     
     message += `*DIRECCIÓN DE ENVÍO:*\n`;
-    message += `📍 ${selectedAddr?.direccion}\n`;
-    message += `📍 ${selectedAddr?.comuna}\n`;
-    message += `📞 ${selectedAddr?.telefono}\n\n`;
+    message += `📍 ${selectedAddr?.alias || 'Dirección'}\n`;
+    message += `📍 ${selectedAddr?.calle} ${selectedAddr?.numero}\n`;
+    message += `📍 ${selectedAddr?.comuna}, ${selectedAddr?.region}\n`;
+    message += `📞 ${selectedAddr?.telefono}\n`;
+    if (selectedAddr?.instrucciones_entrega) {
+      message += `📝 ${selectedAddr.instrucciones_entrega}\n`;
+    }
+    message += `\n`;
     
     message += `*TOTAL A PAGAR:* ${formatPrice(getTotalPrice())}\n\n`;
     message += `Usuario: ${user?.email || 'Cliente'}\n`;
@@ -311,52 +595,106 @@ const Checkout: React.FC = () => {
             <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold' }}>
               Seleccionar Dirección de Envío
             </Typography>
-            <FormControl component="fieldset">
-              <RadioGroup
-                value={selectedAddress}
-                onChange={(e) => setSelectedAddress(e.target.value)}
-              >
-                {mockAddresses.map((address) => (
-                  <Card 
-                    key={address.id} 
-                    sx={{ 
-                      mb: 2, 
-                      border: selectedAddress === address.id ? '2px solid #2e5a33' : '1px solid #e0e0e0',
-                      borderRadius: '15px',
-                    }}
-                  >
-                    <CardContent>
-                      <FormControlLabel
-                        value={address.id}
-                        control={<Radio sx={{ color: '#2e5a33' }} />}
-                        label={
-                          <Box>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                              <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>
-                                {address.nombre}
+
+            {direcciones.length === 0 ? (
+              <Alert severity="warning" sx={{ mb: 2, borderRadius: '15px' }}>
+                <Typography variant="body2" sx={{ mb: 1 }}>
+                  No tienes direcciones guardadas
+                </Typography>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={handleOpenDialogDireccion}
+                  startIcon={<AddIcon />}
+                  sx={{
+                    borderColor: '#2e5a33',
+                    color: '#2e5a33',
+                    '&:hover': {
+                      borderColor: '#1a3d1e',
+                      bgcolor: 'rgba(46, 90, 51, 0.04)',
+                    },
+                  }}
+                >
+                  Agregar Dirección
+                </Button>
+              </Alert>
+            ) : (
+              <FormControl component="fieldset" fullWidth>
+                <RadioGroup
+                  value={selectedAddress}
+                  onChange={(e) => setSelectedAddress(e.target.value)}
+                >
+                  {direcciones.map((address) => (
+                    <Card 
+                      key={address.id} 
+                      sx={{ 
+                        mb: 2, 
+                        border: selectedAddress === address.id ? '2px solid #2e5a33' : '1px solid #e0e0e0',
+                        borderRadius: '15px',
+                      }}
+                    >
+                      <CardContent>
+                        <FormControlLabel
+                          value={address.id}
+                          control={<Radio sx={{ color: '#2e5a33' }} />}
+                          label={
+                            <Box>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+                                <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>
+                                  {address.alias || 'Sin nombre'}
+                                </Typography>
+                                {address.es_principal && (
+                                  <Chip 
+                                    label="Predeterminada" 
+                                    size="small" 
+                                    sx={{ bgcolor: '#2e5a33', color: 'white' }} 
+                                  />
+                                )}
+                              </Box>
+                              <Typography variant="body2" color="textSecondary" gutterBottom>
+                                {address.calle} {address.numero}
                               </Typography>
-                              {address.predeterminada && (
-                                <Chip 
-                                  label="Predeterminada" 
-                                  size="small" 
-                                  sx={{ bgcolor: '#2e5a33', color: 'white' }} 
-                                />
+                              <Typography variant="body2" color="textSecondary">
+                                {address.comuna}, {address.region} - {address.telefono}
+                              </Typography>
+                              {address.instrucciones_entrega && (
+                                <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, fontStyle: 'italic' }}>
+                                  📝 {address.instrucciones_entrega}
+                                </Typography>
                               )}
                             </Box>
-                            <Typography variant="body2" color="textSecondary" gutterBottom>
-                              {address.direccion}
-                            </Typography>
-                            <Typography variant="body2" color="textSecondary">
-                              {address.comuna} - {address.telefono}
-                            </Typography>
-                          </Box>
-                        }
-                      />
-                    </CardContent>
-                  </Card>
-                ))}
-              </RadioGroup>
-            </FormControl>
+                          }
+                        />
+                      </CardContent>
+                    </Card>
+                  ))}
+                </RadioGroup>
+                
+                {/* Botón para agregar otra dirección */}
+                <Button
+                  variant="outlined"
+                  fullWidth
+                  onClick={handleOpenDialogDireccion}
+                  startIcon={<AddIcon />}
+                  sx={{
+                    mt: 2,
+                    borderColor: '#2e5a33',
+                    color: '#2e5a33',
+                    borderStyle: 'dashed',
+                    borderWidth: 2,
+                    py: 1.5,
+                    '&:hover': {
+                      borderColor: '#1a3d1e',
+                      bgcolor: 'rgba(46, 90, 51, 0.04)',
+                      borderStyle: 'dashed',
+                      borderWidth: 2,
+                    },
+                  }}
+                >
+                  Agregar otra dirección
+                </Button>
+              </FormControl>
+            )}
           </Box>
         );
 
@@ -477,6 +815,126 @@ const Checkout: React.FC = () => {
                   Selecciona tu método de pago preferido
                 </Typography>
                 
+                {loading ? (
+                  <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
+                    <CircularProgress />
+                  </Box>
+                ) : metodosPago.length > 0 ? (
+                  <Box sx={{ mb: 3 }}>
+                    <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold' }}>
+                      Mis Métodos de Pago
+                    </Typography>
+                    <RadioGroup
+                      value={selectedPaymentMethod}
+                      onChange={(e) => setSelectedPaymentMethod(e.target.value)}
+                    >
+                      {metodosPago.map((metodo) => (
+                        <Card
+                          key={metodo.id}
+                          sx={{
+                            mb: 2,
+                            border: selectedPaymentMethod === metodo.id ? '2px solid #2e5a33' : '1px solid #e0e0e0',
+                            borderRadius: '12px',
+                            cursor: 'pointer',
+                            transition: 'all 0.3s ease',
+                            '&:hover': {
+                              boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                            },
+                          }}
+                          onClick={() => setSelectedPaymentMethod(metodo.id || '')}
+                        >
+                          <CardContent sx={{ display: 'flex', alignItems: 'center', py: 2 }}>
+                            <FormControlLabel
+                              value={metodo.id}
+                              control={<Radio />}
+                              label=""
+                              sx={{ m: 0, mr: 2 }}
+                            />
+                            <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', gap: 2 }}>
+                              {(metodo.tipo === 'tarjeta_credito' || metodo.tipo === 'tarjeta_debito') ? (
+                                <>
+                                  <CreditCardIcon sx={{ color: '#2e5a33', fontSize: 32 }} />
+                                  <Box sx={{ flex: 1 }}>
+                                    <Typography variant="body1" sx={{ fontWeight: 'bold' }}>
+                                      {metodo.apodo || metodo.banco}
+                                    </Typography>
+                                    <Typography variant="body2" color="textSecondary">
+                                      •••• {metodo.ultimos_digitos}
+                                    </Typography>
+                                  </Box>
+                                </>
+                              ) : metodo.tipo === 'google_pay' ? (
+                                <>
+                                  <AccountBalanceWalletIcon sx={{ color: '#4285F4', fontSize: 32 }} />
+                                  <Box sx={{ flex: 1 }}>
+                                    <Typography variant="body1" sx={{ fontWeight: 'bold' }}>
+                                      Google Pay
+                                    </Typography>
+                                    <Typography variant="body2" color="textSecondary">
+                                      {metodo.email_wallet}
+                                    </Typography>
+                                  </Box>
+                                </>
+                              ) : (
+                                <>
+                                  <PaymentIcon sx={{ color: '#009ee3', fontSize: 32 }} />
+                                  <Box sx={{ flex: 1 }}>
+                                    <Typography variant="body1" sx={{ fontWeight: 'bold' }}>
+                                      MercadoPago
+                                    </Typography>
+                                    <Typography variant="body2" color="textSecondary">
+                                      {metodo.email_wallet}
+                                    </Typography>
+                                  </Box>
+                                </>
+                              )}
+                              {metodo.es_principal && (
+                                <Chip
+                                  label="Principal"
+                                  size="small"
+                                  sx={{
+                                    bgcolor: '#2e5a33',
+                                    color: 'white',
+                                    fontWeight: 'bold',
+                                  }}
+                                />
+                              )}
+                            </Box>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </RadioGroup>
+                    
+                    {/* Botón para agregar otro método de pago */}
+                    <Button
+                      variant="outlined"
+                      fullWidth
+                      onClick={() => navigate('/mi-cuenta/metodos-pago')}
+                      sx={{
+                        mt: 2,
+                        borderColor: '#2e5a33',
+                        color: '#2e5a33',
+                        borderStyle: 'dashed',
+                        borderWidth: 2,
+                        py: 1.5,
+                        '&:hover': {
+                          borderColor: '#1a3d1e',
+                          bgcolor: 'rgba(46, 90, 51, 0.04)',
+                          borderStyle: 'dashed',
+                          borderWidth: 2,
+                        },
+                      }}
+                    >
+                      + Agregar otro método de pago
+                    </Button>
+                    
+                    <Divider sx={{ my: 3 }} />
+                    <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold' }}>
+                      O paga ahora con
+                    </Typography>
+                  </Box>
+                ) : null}
+                
                 {/* Botón de MercadoPago */}
                 <Box sx={{ mb: 2 }}>
                   <MercadoPagoButton
@@ -541,7 +999,7 @@ const Checkout: React.FC = () => {
         );
 
       case 3:
-        const selectedAddr = mockAddresses.find(addr => addr.id === selectedAddress);
+        const selectedAddr = direcciones.find(addr => addr.id === selectedAddress);
         return (
           <Box>
             <Typography variant="h6" sx={{ mb: 3, fontWeight: 'bold' }}>
@@ -587,13 +1045,29 @@ const Checkout: React.FC = () => {
                 <Typography variant="subtitle1" sx={{ fontWeight: 'bold', mb: 2 }}>
                   🏠 Dirección de Envío
                 </Typography>
-                <Typography variant="body2">{selectedAddr?.nombre}</Typography>
-                <Typography variant="body2" color="textSecondary">
-                  {selectedAddr?.direccion}
-                </Typography>
-                <Typography variant="body2" color="textSecondary">
-                  {selectedAddr?.comuna} - {selectedAddr?.telefono}
-                </Typography>
+                {selectedAddr ? (
+                  <>
+                    <Typography variant="body2">{selectedAddr.alias || 'Dirección'}</Typography>
+                    <Typography variant="body2" color="textSecondary">
+                      {selectedAddr.calle} {selectedAddr.numero}
+                    </Typography>
+                    <Typography variant="body2" color="textSecondary">
+                      {selectedAddr.comuna}, {selectedAddr.region}
+                    </Typography>
+                    <Typography variant="body2" color="textSecondary">
+                      {selectedAddr.telefono}
+                    </Typography>
+                    {selectedAddr.instrucciones_entrega && (
+                      <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, fontStyle: 'italic' }}>
+                        📝 {selectedAddr.instrucciones_entrega}
+                      </Typography>
+                    )}
+                  </>
+                ) : (
+                  <Typography variant="body2" color="error">
+                    No se ha seleccionado una dirección
+                  </Typography>
+                )}
               </CardContent>
             </Card>
 
@@ -758,15 +1232,241 @@ const Checkout: React.FC = () => {
 
     </Box>
 
+    {/* Diálogo para agregar dirección */}
+    <Dialog 
+      open={dialogDireccionOpen} 
+      onClose={handleCloseDialogDireccion}
+      maxWidth="md"
+      fullWidth
+      PaperProps={{
+        sx: {
+          m: { xs: 2, sm: 3 },
+          maxWidth: { xs: 'calc(100% - 32px)', sm: '900px' },
+          borderRadius: { xs: '16px', sm: '20px' },
+          boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
+        }
+      }}
+    >
+      <DialogTitle sx={{ 
+        pb: 2, 
+        pt: 3,
+        px: { xs: 2, sm: 3 },
+        background: 'linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%)',
+        color: 'white',
+        borderTopLeftRadius: { xs: '16px', sm: '20px' },
+        borderTopRightRadius: { xs: '16px', sm: '20px' },
+      }}>
+        <Typography 
+          variant="h5" 
+          sx={{ 
+            fontWeight: 'bold',
+            fontSize: { xs: '1.25rem', sm: '1.5rem' }
+          }}
+        >
+          Agregar Nueva Dirección
+        </Typography>
+      </DialogTitle>
+      <DialogContent sx={{ 
+        pt: '36px',
+        pb: 3, 
+        px: { xs: 2.5, sm: 3.5 },
+        backgroundColor: '#fafbfc'
+      }}>
+        <Grid container spacing={{ xs: 2.5, sm: 3 }}>
+
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              fullWidth
+              label="Nombre de la dirección *"
+              value={formDireccion.alias}
+              onChange={(e) => setFormDireccion({ ...formDireccion, alias: e.target.value })}
+              placeholder="Ej: Mi Casa, Oficina"
+              sx={textFieldStyles}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              fullWidth
+              select
+              label="Tipo de dirección"
+              value={formDireccion.tipo}
+              onChange={(e) => setFormDireccion({ ...formDireccion, tipo: e.target.value as 'casa' | 'trabajo' | 'otro' })}
+              SelectProps={{ native: true }}
+              InputLabelProps={{ shrink: true }}
+              sx={textFieldStyles}
+            >
+              <option value="casa">Casa</option>
+              <option value="trabajo">Trabajo</option>
+              <option value="otro">Otro</option>
+            </TextField>
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              fullWidth
+              label="Calle *"
+              value={formDireccion.calle}
+              onChange={(e) => setFormDireccion({ ...formDireccion, calle: e.target.value })}
+              placeholder="Av. Las Condes"
+              sx={textFieldStyles}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              fullWidth
+              label="Número *"
+              value={formDireccion.numero}
+              onChange={(e) => setFormDireccion({ ...formDireccion, numero: e.target.value })}
+              placeholder="1234"
+              sx={textFieldStyles}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              fullWidth
+              select
+              label="Región *"
+              value={formDireccion.region}
+              onChange={(e) => {
+                setFormDireccion({ ...formDireccion, region: e.target.value, comuna: '' });
+              }}
+              SelectProps={{ native: true }}
+              InputLabelProps={{ shrink: true }}
+              sx={textFieldStyles}
+            >
+              <option value="">Seleccione una región</option>
+              {regiones.map((region) => (
+                <option key={region.id} value={region.nombre}>
+                  {region.nombre}
+                </option>
+              ))}
+            </TextField>
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              fullWidth
+              select
+              label="Comuna *"
+              value={formDireccion.comuna}
+              onChange={(e) => setFormDireccion({ ...formDireccion, comuna: e.target.value })}
+              SelectProps={{ native: true }}
+              InputLabelProps={{ shrink: true }}
+              disabled={!formDireccion.region}
+              sx={textFieldStyles}
+            >
+              <option value="">Seleccione una comuna</option>
+              {comunasFiltradas.map((comuna) => (
+                <option key={comuna.id} value={comuna.nombre}>
+                  {comuna.nombre}
+                </option>
+              ))}
+            </TextField>
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              fullWidth
+              label="Teléfono de contacto *"
+              value={formDireccion.telefono}
+              onChange={(e) => setFormDireccion({ ...formDireccion, telefono: e.target.value })}
+              placeholder="+56 9 XXXX XXXX"
+              helperText="Formato: +56 9 XXXX XXXX"
+              sx={{
+                ...textFieldStyles,
+                '& .MuiFormHelperText-root': {
+                  fontSize: { xs: '0.7rem', sm: '0.75rem' }
+                }
+              }}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              fullWidth
+              label="Instrucciones de entrega"
+              value={formDireccion.instrucciones_entrega}
+              onChange={(e) => setFormDireccion({ ...formDireccion, instrucciones_entrega: e.target.value })}
+              placeholder="Edificio color beige, portón negro, etc."
+              multiline
+              rows={2}
+              sx={textFieldStyles}
+            />
+          </Grid>
+        </Grid>
+      </DialogContent>
+      <DialogActions sx={{ 
+        px: { xs: 2.5, sm: 3.5 }, 
+        py: { xs: 2, sm: 2.5 }, 
+        backgroundColor: '#fafbfc',
+        gap: { xs: 1.5, sm: 2 },
+        flexDirection: { xs: 'column', sm: 'row' },
+        borderTop: '1px solid #e8e8e8'
+      }}>
+        <Button 
+          onClick={handleCloseDialogDireccion}
+          fullWidth={true}
+          sx={{
+            borderRadius: { xs: '12px', sm: '12px' },
+            px: { xs: 3, sm: 4 },
+            py: { xs: 1.2, sm: 1.3 },
+            fontSize: { xs: '0.9rem', sm: '1rem' },
+            fontWeight: 600,
+            color: '#555',
+            backgroundColor: '#f0f0f0',
+            border: '1.5px solid #e0e0e0',
+            width: { xs: '100%', sm: 'auto' },
+            minWidth: { sm: '140px' },
+            transition: 'all 0.3s ease',
+            '&:hover': {
+              backgroundColor: '#e8e8e8',
+              borderColor: '#d0d0d0',
+              transform: 'translateY(-1px)',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+            }
+          }}
+        >
+          Cancelar
+        </Button>
+        <Button 
+          onClick={handleSaveDireccion}
+          variant="contained"
+          disabled={savingAddress}
+          fullWidth={true}
+          sx={{
+            borderRadius: { xs: '12px', sm: '12px' },
+            px: { xs: 3, sm: 4 },
+            py: { xs: 1.2, sm: 1.3 },
+            fontSize: { xs: '0.9rem', sm: '1rem' },
+            fontWeight: 600,
+            width: { xs: '100%', sm: 'auto' },
+            minWidth: { sm: '140px' },
+            background: 'linear-gradient(135deg, #2e5a33 0%, #3d7547 50%, #4a8c5a 100%)',
+            boxShadow: '0 4px 14px rgba(46, 90, 51, 0.35)',
+            transition: 'all 0.3s ease',
+            '&:hover': {
+              background: 'linear-gradient(135deg, #1a3d1e 0%, #2e5a33 50%, #3d7547 100%)',
+              boxShadow: '0 6px 20px rgba(46, 90, 51, 0.45)',
+              transform: 'translateY(-2px)',
+            },
+            '&:active': {
+              transform: 'translateY(0px)',
+              boxShadow: '0 2px 8px rgba(46, 90, 51, 0.3)',
+            }
+          }}
+        >
+          {savingAddress ? 'Guardando...' : 'Agregar'}
+        </Button>
+      </DialogActions>
+    </Dialog>
+
     <Snackbar
         open={snackbar.open}
         autoHideDuration={6000}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
         <Alert 
           onClose={() => setSnackbar({ ...snackbar, open: false })} 
           severity={snackbar.severity}
           sx={{ width: '100%' }}
+          variant="filled"
         >
           {snackbar.message}
         </Alert>

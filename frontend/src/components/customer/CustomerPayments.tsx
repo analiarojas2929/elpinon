@@ -1094,62 +1094,77 @@ const CustomerPayments: React.FC = () => {
         ))}
 
         {/* Card para agregar nueva tarjeta */}
-        <Grid size={{ xs: 12, md: 6 }}>
+        <Grid size={{ xs: 12, sm: 12, md: 6 }}>
           <AddPaymentCard onClick={handleAddNew}>
             <CardContent sx={{ 
-              p: 4, 
+              p: { xs: 3, sm: 4 }, 
               textAlign: 'center',
-              minHeight: '200px',
+              minHeight: { xs: '160px', sm: '200px' },
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'center',
               alignItems: 'center'
             }}>
-              <AddIcon sx={{ fontSize: 48, color: '#2e5a33', mb: 2 }} />
-              <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#2e5a33', mb: 1 }}>
+              <AddIcon sx={{ fontSize: { xs: 36, sm: 48 }, color: '#2e5a33', mb: 2 }} />
+              <Typography 
+                variant="h6" 
+                sx={{ 
+                  fontWeight: 'bold', 
+                  color: '#2e5a33', 
+                  mb: 1,
+                  fontSize: { xs: '1rem', sm: '1.25rem' }
+                }}
+              >
                 Agregar Método de Pago
               </Typography>
-              <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
+              <Typography 
+                variant="body2" 
+                color="textSecondary" 
+                sx={{ 
+                  mb: 2,
+                  fontSize: { xs: '0.75rem', sm: '0.875rem' }
+                }}
+              >
                 Tarjeta, Google Pay o Mercado Pago
               </Typography>
               
               {/* Mini iconos de métodos */}
-              <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
+              <Box sx={{ display: 'flex', gap: { xs: 0.5, sm: 1 }, mt: 1, flexWrap: 'wrap', justifyContent: 'center' }}>
                 <Box sx={{ 
                   bgcolor: '#f5f5f5', 
                   borderRadius: '8px', 
-                  p: 1,
+                  p: { xs: 0.75, sm: 1 },
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  minWidth: '40px',
-                  minHeight: '40px'
+                  minWidth: { xs: '32px', sm: '40px' },
+                  minHeight: { xs: '32px', sm: '40px' }
                 }}>
-                  <CreditCardIcon sx={{ fontSize: 20, color: '#666' }} />
+                  <CreditCardIcon sx={{ fontSize: { xs: 16, sm: 20 }, color: '#666' }} />
                 </Box>
                 <Box sx={{ 
                   bgcolor: '#000', 
                   borderRadius: '8px', 
-                  p: 1,
+                  p: { xs: 0.75, sm: 1 },
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  minWidth: '40px',
-                  minHeight: '40px'
+                  minWidth: { xs: '32px', sm: '40px' },
+                  minHeight: { xs: '32px', sm: '40px' }
                 }}>
-                  <PaymentIcon sx={{ fontSize: 20, color: '#fff' }} />
+                  <PaymentIcon sx={{ fontSize: { xs: 16, sm: 20 }, color: '#fff' }} />
                 </Box>
                 <Box sx={{ 
                   bgcolor: '#00a8ff', 
                   borderRadius: '8px', 
-                  p: 1,
+                  p: { xs: 0.75, sm: 1 },
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  minWidth: '40px',
-                  minHeight: '40px'
+                  minWidth: { xs: '32px', sm: '40px' },
+                  minHeight: { xs: '32px', sm: '40px' }
                 }}>
-                  <AccountBalanceWalletIcon sx={{ fontSize: 20, color: '#fff' }} />
+                  <AccountBalanceWalletIcon sx={{ fontSize: { xs: 16, sm: 20 }, color: '#fff' }} />
                 </Box>
               </Box>
             </CardContent>
@@ -1163,25 +1178,50 @@ const CustomerPayments: React.FC = () => {
         onClose={() => setOptionsDialogOpen(false)}
         maxWidth="sm"
         fullWidth
+        PaperProps={{
+          sx: {
+            m: { xs: 2, sm: 3 },
+            maxWidth: { xs: 'calc(100% - 32px)', sm: '600px' }
+          }
+        }}
       >
-        <DialogTitle sx={{ textAlign: 'center', pb: 1 }}>
-          <Typography variant="h5" sx={{ fontWeight: 'bold', color: '#2e5a33' }}>
+        <DialogTitle sx={{ textAlign: 'center', pb: 1, px: { xs: 2, sm: 3 } }}>
+          <Typography 
+            variant="h5" 
+            sx={{ 
+              fontWeight: 'bold', 
+              color: '#2e5a33',
+              fontSize: { xs: '1.25rem', sm: '1.5rem' }
+            }}
+          >
             Selecciona un método de pago
           </Typography>
-          <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
+          <Typography 
+            variant="body2" 
+            color="textSecondary" 
+            sx={{ 
+              mt: 1,
+              fontSize: { xs: '0.75rem', sm: '0.875rem' }
+            }}
+          >
             Elige cómo quieres pagar tus compras
           </Typography>
         </DialogTitle>
-        <DialogContent sx={{ pt: 3, pb: 4 }}>
-          <Grid container spacing={2}>
+        <DialogContent sx={{ pt: { xs: 2, sm: 3 }, pb: { xs: 3, sm: 4 }, px: { xs: 2, sm: 3 } }}>
+          <Grid container spacing={{ xs: 1.5, sm: 2 }}>
             {/* Botón Google Pay */}
             <Grid size={{ xs: 12 }}>
               <PaymentOptionButton 
                 bgcolor="#000000"
                 onClick={() => handleSelectPaymentType('google_pay')}
+                sx={{
+                  padding: { xs: '12px 16px', sm: '16px 24px' },
+                  fontSize: { xs: '14px', sm: '16px' },
+                  gap: { xs: '8px', sm: '12px' }
+                }}
               >
-                <PaymentIcon sx={{ fontSize: 28 }} />
-                <Typography sx={{ fontWeight: 'bold', fontSize: '18px' }}>
+                <PaymentIcon sx={{ fontSize: { xs: 22, sm: 28 } }} />
+                <Typography sx={{ fontWeight: 'bold', fontSize: { xs: '14px', sm: '18px' } }}>
                   Pagar con Google Pay
                 </Typography>
               </PaymentOptionButton>
@@ -1192,9 +1232,14 @@ const CustomerPayments: React.FC = () => {
               <PaymentOptionButton 
                 bgcolor="#00a8ff"
                 onClick={() => handleSelectPaymentType('mercado_pago')}
+                sx={{
+                  padding: { xs: '12px 16px', sm: '16px 24px' },
+                  fontSize: { xs: '14px', sm: '16px' },
+                  gap: { xs: '8px', sm: '12px' }
+                }}
               >
-                <AccountBalanceWalletIcon sx={{ fontSize: 28 }} />
-                <Typography sx={{ fontWeight: 'bold', fontSize: '18px' }}>
+                <AccountBalanceWalletIcon sx={{ fontSize: { xs: 22, sm: 28 } }} />
+                <Typography sx={{ fontWeight: 'bold', fontSize: { xs: '14px', sm: '18px' } }}>
                   Pagar con Mercado Pago
                 </Typography>
               </PaymentOptionButton>
@@ -1203,12 +1248,16 @@ const CustomerPayments: React.FC = () => {
             <Grid size={{ xs: 12 }}>
               <Box sx={{ 
                 textAlign: 'center', 
-                py: 2,
+                py: { xs: 1.5, sm: 2 },
                 borderTop: '1px solid #e0e0e0',
                 borderBottom: '1px solid #e0e0e0',
-                my: 2
+                my: { xs: 1.5, sm: 2 }
               }}>
-                <Typography variant="body2" color="textSecondary">
+                <Typography 
+                  variant="body2" 
+                  color="textSecondary"
+                  sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}
+                >
                   O paga con tarjeta
                 </Typography>
               </Box>
@@ -1218,10 +1267,18 @@ const CustomerPayments: React.FC = () => {
             <Grid size={{ xs: 12, sm: 6 }}>
               <PaymentOptionButton 
                 bgcolor="#2e5a33"
+                sx={{
+                  padding: { xs: '12px 16px', sm: '16px 24px' },
+                  fontSize: { xs: '14px', sm: '16px' },
+                  gap: { xs: '6px', sm: '8px' }
+                }}
                 onClick={() => handleSelectPaymentType('tarjeta_credito')}
               >
-                <CreditCardIcon sx={{ fontSize: 24 }} />
-                <Typography sx={{ fontWeight: 'bold', fontSize: '14px' }}>
+                <CreditCardIcon sx={{ fontSize: { xs: 20, sm: 24 } }} />
+                <Typography sx={{ 
+                  fontWeight: 'bold', 
+                  fontSize: { xs: '12px', sm: '14px' }
+                }}>
                   Tarjeta de Crédito
                 </Typography>
               </PaymentOptionButton>
@@ -1232,23 +1289,40 @@ const CustomerPayments: React.FC = () => {
               <PaymentOptionButton 
                 bgcolor="#4a7c59"
                 onClick={() => handleSelectPaymentType('tarjeta_debito')}
+                sx={{
+                  padding: { xs: '12px 16px', sm: '16px 24px' },
+                  fontSize: { xs: '14px', sm: '16px' },
+                  gap: { xs: '6px', sm: '8px' }
+                }}
               >
-                <CreditCardIcon sx={{ fontSize: 24 }} />
-                <Typography sx={{ fontWeight: 'bold', fontSize: '14px' }}>
+                <CreditCardIcon sx={{ fontSize: { xs: 20, sm: 24 } }} />
+                <Typography sx={{ 
+                  fontWeight: 'bold', 
+                  fontSize: { xs: '12px', sm: '14px' }
+                }}>
                   Tarjeta de Débito
                 </Typography>
               </PaymentOptionButton>
             </Grid>
           </Grid>
 
-          <Alert severity="info" sx={{ mt: 3 }}>
-            <Typography variant="body2">
+          <Alert severity="info" sx={{ 
+            mt: { xs: 2, sm: 3 },
+            fontSize: { xs: '0.75rem', sm: '0.875rem' }
+          }}>
+            <Typography 
+              variant="body2"
+              sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}
+            >
               🔒 Todos los métodos de pago son seguros y están protegidos
             </Typography>
           </Alert>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOptionsDialogOpen(false)}>
+        <DialogActions sx={{ px: { xs: 2, sm: 3 }, pb: { xs: 2, sm: 2 } }}>
+          <Button 
+            onClick={() => setOptionsDialogOpen(false)}
+            sx={{ fontSize: { xs: '0.875rem', sm: '1rem' } }}
+          >
             Cancelar
           </Button>
         </DialogActions>
@@ -1262,7 +1336,9 @@ const CustomerPayments: React.FC = () => {
         fullWidth
         PaperProps={{
           sx: {
-            borderRadius: '20px',
+            m: { xs: 2, sm: 3 },
+            maxWidth: { xs: 'calc(100% - 32px)', sm: '600px' },
+            borderRadius: { xs: '16px', sm: '20px' },
             boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
           }
         }}
@@ -1270,17 +1346,24 @@ const CustomerPayments: React.FC = () => {
         <DialogTitle sx={{ 
           pb: 2, 
           pt: 3,
+          px: { xs: 2, sm: 3 },
           background: 'linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%)',
           color: 'white',
-          borderTopLeftRadius: '20px',
-          borderTopRightRadius: '20px',
+          borderTopLeftRadius: { xs: '16px', sm: '20px' },
+          borderTopRightRadius: { xs: '16px', sm: '20px' },
         }}>
-          <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
+          <Typography 
+            variant="h5" 
+            sx={{ 
+              fontWeight: 'bold',
+              fontSize: { xs: '1.25rem', sm: '1.5rem' }
+            }}
+          >
             {editingMethod ? 'Editar Método de Pago' : `Agregar ${getPaymentLabel(formData.tipo)}`}
           </Typography>
         </DialogTitle>
-        <DialogContent sx={{ pt: 3, pb: 2 }}>
-          <Grid container spacing={3} sx={{ mt: 0.5 }}>
+        <DialogContent sx={{ pt: { xs: 2, sm: 3 }, pb: 2, px: { xs: 2, sm: 3 } }}>
+          <Grid container spacing={{ xs: 2, sm: 3 }} sx={{ mt: 0.5 }}>
             <Grid size={{ xs: 12 }}>
               <TextField
                 fullWidth
@@ -1290,14 +1373,18 @@ const CustomerPayments: React.FC = () => {
                 placeholder="Mi tarjeta principal"
                 sx={{
                   '& .MuiOutlinedInput-root': {
-                    borderRadius: '12px',
+                    borderRadius: { xs: '10px', sm: '12px' },
                     backgroundColor: '#f8f9fa',
+                    fontSize: { xs: '0.875rem', sm: '1rem' },
                     '&:hover': {
                       backgroundColor: '#ffffff',
                     },
                     '&.Mui-focused': {
                       backgroundColor: '#ffffff',
                     }
+                  },
+                  '& .MuiInputLabel-root': {
+                    fontSize: { xs: '0.875rem', sm: '1rem' }
                   }
                 }}
               />
@@ -1309,12 +1396,15 @@ const CustomerPayments: React.FC = () => {
                 <Alert 
                   severity="success"
                   sx={{ 
-                    borderRadius: '12px',
+                    borderRadius: { xs: '10px', sm: '12px' },
                     border: '2px solid #4caf50',
                     backgroundColor: '#f1f8f4',
+                    fontSize: { xs: '0.75rem', sm: '0.875rem' }
                   }}
                 >
-                  Has seleccionado: <strong>{getPaymentLabel(formData.tipo)}</strong>
+                  <Typography sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
+                    Has seleccionado: <strong>{getPaymentLabel(formData.tipo)}</strong>
+                  </Typography>
                 </Alert>
               </Grid>
             )}
@@ -1327,13 +1417,16 @@ const CustomerPayments: React.FC = () => {
                     <Alert 
                       severity="success" 
                       sx={{ 
-                        mb: 2,
-                        borderRadius: '12px',
+                        mb: { xs: 1.5, sm: 2 },
+                        borderRadius: { xs: '10px', sm: '12px' },
                         border: '2px solid #4caf50',
                         backgroundColor: '#f1f8f4',
+                        fontSize: { xs: '0.75rem', sm: '0.875rem' }
                       }}
                     >
-                      ✅ Cuenta de Google Pay vinculada exitosamente
+                      <Typography sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
+                        ✅ Cuenta de Google Pay vinculada exitosamente
+                      </Typography>
                     </Alert>
                   </Grid>
                 ) : (
@@ -1341,13 +1434,16 @@ const CustomerPayments: React.FC = () => {
                     <Alert 
                       severity="info" 
                       sx={{ 
-                        mb: 2,
-                        borderRadius: '12px',
+                        mb: { xs: 1.5, sm: 2 },
+                        borderRadius: { xs: '10px', sm: '12px' },
                         border: '2px solid #2196f3',
                         backgroundColor: '#e3f2fd',
+                        fontSize: { xs: '0.75rem', sm: '0.875rem' }
                       }}
                     >
-                      Vincula tu cuenta de {formData.tipo === 'google_pay' ? 'Google Pay' : 'Mercado Pago'} ingresando el email asociado
+                      <Typography sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
+                        Vincula tu cuenta de {formData.tipo === 'google_pay' ? 'Google Pay' : 'Mercado Pago'} ingresando el email asociado
+                      </Typography>
                     </Alert>
                   </Grid>
                 )}
@@ -1362,14 +1458,18 @@ const CustomerPayments: React.FC = () => {
                     disabled={formData.tipo === 'google_pay' && formData.verificado}
                     sx={{
                       '& .MuiOutlinedInput-root': {
-                        borderRadius: '12px',
+                        borderRadius: { xs: '10px', sm: '12px' },
                         backgroundColor: formData.tipo === 'google_pay' && formData.verificado ? '#f5f5f5' : '#f8f9fa',
+                        fontSize: { xs: '0.875rem', sm: '1rem' },
                         '&:hover': {
                           backgroundColor: '#ffffff',
                         },
                         '&.Mui-focused': {
                           backgroundColor: '#ffffff',
                         }
+                      },
+                      '& .MuiInputLabel-root': {
+                        fontSize: { xs: '0.875rem', sm: '1rem' }
                       }
                     }}
                   />
@@ -1389,14 +1489,18 @@ const CustomerPayments: React.FC = () => {
                     onChange={handleChange('banco')}
                     sx={{
                       '& .MuiOutlinedInput-root': {
-                        borderRadius: '12px',
+                        borderRadius: { xs: '10px', sm: '12px' },
                         backgroundColor: '#f8f9fa',
+                        fontSize: { xs: '0.875rem', sm: '1rem' },
                         '&:hover': {
                           backgroundColor: '#ffffff',
                         },
                         '&.Mui-focused': {
                           backgroundColor: '#ffffff',
                         }
+                      },
+                      '& .MuiInputLabel-root': {
+                        fontSize: { xs: '0.875rem', sm: '1rem' }
                       }
                     }}
                   >
@@ -1421,14 +1525,21 @@ const CustomerPayments: React.FC = () => {
                         helperText="Solo se guardarán los últimos 4 dígitos"
                         sx={{
                           '& .MuiOutlinedInput-root': {
-                            borderRadius: '12px',
+                            borderRadius: { xs: '10px', sm: '12px' },
                             backgroundColor: '#f8f9fa',
+                            fontSize: { xs: '0.875rem', sm: '1rem' },
                             '&:hover': {
                               backgroundColor: '#ffffff',
                             },
                             '&.Mui-focused': {
                               backgroundColor: '#ffffff',
                             }
+                          },
+                          '& .MuiInputLabel-root': {
+                            fontSize: { xs: '0.875rem', sm: '1rem' }
+                          },
+                          '& .MuiFormHelperText-root': {
+                            fontSize: { xs: '0.65rem', sm: '0.75rem' }
                           }
                         }}
                       />
@@ -1446,14 +1557,21 @@ const CustomerPayments: React.FC = () => {
                         helperText="No se guarda, solo para validación"
                         sx={{
                           '& .MuiOutlinedInput-root': {
-                            borderRadius: '12px',
+                            borderRadius: { xs: '10px', sm: '12px' },
                             backgroundColor: '#f8f9fa',
+                            fontSize: { xs: '0.875rem', sm: '1rem' },
                             '&:hover': {
                               backgroundColor: '#ffffff',
                             },
                             '&.Mui-focused': {
                               backgroundColor: '#ffffff',
                             }
+                          },
+                          '& .MuiInputLabel-root': {
+                            fontSize: { xs: '0.875rem', sm: '1rem' }
+                          },
+                          '& .MuiFormHelperText-root': {
+                            fontSize: { xs: '0.65rem', sm: '0.75rem' }
                           }
                         }}
                       />
@@ -1471,14 +1589,18 @@ const CustomerPayments: React.FC = () => {
                     inputProps={{ style: { textTransform: 'uppercase' } }}
                     sx={{
                       '& .MuiOutlinedInput-root': {
-                        borderRadius: '12px',
+                        borderRadius: { xs: '10px', sm: '12px' },
                         backgroundColor: '#f8f9fa',
+                        fontSize: { xs: '0.875rem', sm: '1rem' },
                         '&:hover': {
                           backgroundColor: '#ffffff',
                         },
                         '&.Mui-focused': {
                           backgroundColor: '#ffffff',
                         }
+                      },
+                      '& .MuiInputLabel-root': {
+                        fontSize: { xs: '0.875rem', sm: '1rem' }
                       }
                     }}
                   />
@@ -1493,14 +1615,18 @@ const CustomerPayments: React.FC = () => {
                     onChange={handleChange('mes_expiracion')}
                     sx={{
                       '& .MuiOutlinedInput-root': {
-                        borderRadius: '12px',
+                        borderRadius: { xs: '10px', sm: '12px' },
                         backgroundColor: '#f8f9fa',
+                        fontSize: { xs: '0.875rem', sm: '1rem' },
                         '&:hover': {
                           backgroundColor: '#ffffff',
                         },
                         '&.Mui-focused': {
                           backgroundColor: '#ffffff',
                         }
+                      },
+                      '& .MuiInputLabel-root': {
+                        fontSize: { xs: '0.875rem', sm: '1rem' }
                       }
                     }}
                   >
@@ -1521,14 +1647,18 @@ const CustomerPayments: React.FC = () => {
                     onChange={handleChange('anio_expiracion')}
                     sx={{
                       '& .MuiOutlinedInput-root': {
-                        borderRadius: '12px',
+                        borderRadius: { xs: '10px', sm: '12px' },
                         backgroundColor: '#f8f9fa',
+                        fontSize: { xs: '0.875rem', sm: '1rem' },
                         '&:hover': {
                           backgroundColor: '#ffffff',
                         },
                         '&.Mui-focused': {
                           backgroundColor: '#ffffff',
                         }
+                      },
+                      '& .MuiInputLabel-root': {
+                        fontSize: { xs: '0.875rem', sm: '1rem' }
                       }
                     }}
                   >
@@ -1546,13 +1676,17 @@ const CustomerPayments: React.FC = () => {
           <Alert 
             severity="info" 
             sx={{ 
-              mt: 3,
-              borderRadius: '12px',
+              mt: { xs: 2, sm: 3 },
+              borderRadius: { xs: '10px', sm: '12px' },
               border: '2px solid #2196f3',
+              fontSize: { xs: '0.75rem', sm: '0.875rem' },
               backgroundColor: '#e3f2fd',
             }}
           >
-            <Typography variant="body2">
+            <Typography 
+              variant="body2"
+              sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}
+            >
               🔒 <strong>Seguridad:</strong> {
                 formData.tipo === 'google_pay' || formData.tipo === 'mercado_pago'
                   ? 'Tu información de pago está protegida por ' + (formData.tipo === 'google_pay' ? 'Google' : 'Mercado Pago') + '. Solo vinculamos tu cuenta mediante el email.'
@@ -1561,14 +1695,23 @@ const CustomerPayments: React.FC = () => {
             </Typography>
           </Alert>
         </DialogContent>
-        <DialogActions sx={{ px: 3, py: 2, backgroundColor: '#f8f9fa' }}>
+        <DialogActions sx={{ 
+          px: { xs: 2, sm: 3 }, 
+          py: { xs: 1.5, sm: 2 }, 
+          backgroundColor: '#f8f9fa',
+          gap: { xs: 1, sm: 1.5 },
+          flexDirection: { xs: 'column', sm: 'row' }
+        }}>
           <Button 
             onClick={() => setDialogOpen(false)}
+            fullWidth={true}
             sx={{
-              borderRadius: '10px',
-              px: 3,
-              py: 1,
+              borderRadius: { xs: '10px', sm: '10px' },
+              px: { xs: 2, sm: 3 },
+              py: { xs: 1, sm: 1 },
+              fontSize: { xs: '0.875rem', sm: '1rem' },
               color: '#666',
+              width: { xs: '100%', sm: 'auto' },
               '&:hover': {
                 backgroundColor: '#e0e0e0',
               }
@@ -1579,10 +1722,13 @@ const CustomerPayments: React.FC = () => {
           <Button 
             onClick={handleSave}
             variant="contained"
+            fullWidth={true}
             sx={{
-              borderRadius: '10px',
-              px: 3,
-              py: 1,
+              borderRadius: { xs: '10px', sm: '10px' },
+              px: { xs: 2, sm: 3 },
+              py: { xs: 1, sm: 1 },
+              fontSize: { xs: '0.875rem', sm: '1rem' },
+              width: { xs: '100%', sm: 'auto' },
               background: 'linear-gradient(45deg, #2e5a33, #4a7c59)',
               boxShadow: '0 4px 12px rgba(46, 90, 51, 0.3)',
               '&:hover': {
@@ -1605,18 +1751,38 @@ const CustomerPayments: React.FC = () => {
         <Alert 
           onClose={() => setSnackbar({ ...snackbar, open: false })} 
           severity={snackbar.severity}
-          sx={{ width: '100%' }}
+          sx={{ 
+            width: '100%',
+            fontSize: { xs: '0.75rem', sm: '0.875rem' }
+          }}
           variant="filled"
         >
           {snackbar.message}
         </Alert>
       </Snackbar>
 
-      <Alert severity="warning" sx={{ mt: 3, borderRadius: '15px' }}>
-        <Typography variant="body2" sx={{ fontWeight: 'bold', mb: 1 }}>
+      <Alert 
+        severity="warning" 
+        sx={{ 
+          mt: { xs: 2, sm: 3 }, 
+          borderRadius: { xs: '12px', sm: '15px' },
+          p: { xs: 2, sm: 2 }
+        }}
+      >
+        <Typography 
+          variant="body2" 
+          sx={{ 
+            fontWeight: 'bold', 
+            mb: 1,
+            fontSize: { xs: '0.875rem', sm: '1rem' }
+          }}
+        >
           🔒 Pagos seguros
         </Typography>
-        <Typography variant="body2">
+        <Typography 
+          variant="body2"
+          sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}
+        >
           Todas las transacciones son procesadas de forma segura. 
           Solo guardamos los últimos 4 dígitos de tu tarjeta para identificación.
           La información completa nunca se almacena en nuestros servidores.

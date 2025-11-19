@@ -585,6 +585,7 @@ const PublicNavigation: React.FC = () => {
           </LogoContainer>
 
           <NavLinks>
+            <li><NavLink onClick={() => navigate('/')}>Inicio</NavLink></li>
             <li><NavLink onClick={() => navigate('/productos')}>Productos</NavLink></li>
             <li><NavLink onClick={() => navigate('/acerca')}>Nosotros</NavLink></li>
             <li><NavLink onClick={() => navigate('/contacto')}>Contacto</NavLink></li>

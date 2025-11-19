@@ -102,6 +102,34 @@ function App() {
                 </FirebaseProtectedRoute>
               </MainLayout>
             } />
+            <Route path="/mi-cuenta/perfil" element={
+              <MainLayout>
+                <FirebaseProtectedRoute>
+                  <CustomerDashboard />
+                </FirebaseProtectedRoute>
+              </MainLayout>
+            } />
+            <Route path="/mi-cuenta/pedidos" element={
+              <MainLayout>
+                <FirebaseProtectedRoute>
+                  <CustomerDashboard />
+                </FirebaseProtectedRoute>
+              </MainLayout>
+            } />
+            <Route path="/mi-cuenta/direcciones" element={
+              <MainLayout>
+                <FirebaseProtectedRoute>
+                  <CustomerDashboard />
+                </FirebaseProtectedRoute>
+              </MainLayout>
+            } />
+            <Route path="/mi-cuenta/metodos-pago" element={
+              <MainLayout>
+                <FirebaseProtectedRoute>
+                  <CustomerDashboard />
+                </FirebaseProtectedRoute>
+              </MainLayout>
+            } />
             <Route path="/checkout" element={
               <MainLayout>
                 <FirebaseProtectedRoute>

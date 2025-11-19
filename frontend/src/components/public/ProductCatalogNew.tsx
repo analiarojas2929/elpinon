@@ -594,7 +594,7 @@ const ProductCatalog: React.FC = () => {
     const cartMessage = items.length > 0 
       ? `Hola! Quiero hacer un pedido:%0A${items.map(item => `• ${item.product.nombre_producto} x${item.quantity} - ${formatPrice(item.product.precio)}`).join('%0A')}%0A%0ATotal: ${formatPrice(getTotalPrice())}`
       : 'Hola! Quiero hacer un pedido';
-    window.open(`https://wa.me/56912345678?text=${cartMessage}`, '_blank');
+    window.open(`https://wa.me/56949275045?text=${cartMessage}`, '_blank');
   };
 
   const getStockStatus = (producto: Producto) => {

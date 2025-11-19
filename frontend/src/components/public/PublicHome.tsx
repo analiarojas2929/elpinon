@@ -236,7 +236,7 @@ const PublicHome: React.FC = () => {
   const { AuthModalComponent } = useAuthModal();
 
   const handleWhatsApp = () => {
-    window.open('https://wa.me/56912345678?text=Hola!%20Quiero%20hacer%20un%20pedido', '_blank');
+    window.open('https://wa.me/56949275045?text=Hola!%20Quiero%20hacer%20un%20pedido', '_blank');
   };
 
   return (

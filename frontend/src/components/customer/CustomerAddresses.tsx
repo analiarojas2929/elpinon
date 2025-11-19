@@ -53,6 +53,59 @@ const AddAddressCard = styled(Card)({
   },
 });
 
+// Estilos comunes para los TextFields
+const textFieldStyles = {
+  '& .MuiOutlinedInput-root': {
+    borderRadius: { xs: '12px', sm: '14px' },
+    backgroundColor: '#ffffff',
+    fontSize: { xs: '0.875rem', sm: '1rem' },
+    border: '1.5px solid #e8e8e8',
+    transition: 'all 0.3s ease',
+    '& fieldset': {
+      border: 'none',
+    },
+    '&:hover': {
+      backgroundColor: '#ffffff',
+      border: '1.5px solid #2e5a33',
+      boxShadow: '0 2px 8px rgba(46, 90, 51, 0.1)',
+      transform: 'translateY(-1px)',
+    },
+    '&.Mui-focused': {
+      backgroundColor: '#ffffff',
+      border: '2px solid #2e5a33',
+      boxShadow: '0 4px 12px rgba(46, 90, 51, 0.15)',
+    },
+    '& input::placeholder': {
+      color: '#aaa',
+      opacity: 1,
+    },
+    '& textarea::placeholder': {
+      color: '#aaa',
+      opacity: 1,
+    }
+  },
+  '& .MuiInputLabel-root': {
+    fontSize: { xs: '0.875rem', sm: '1rem' },
+    fontWeight: 500,
+    color: '#555',
+    backgroundColor: 'transparent',
+    '&.Mui-focused': {
+      color: '#2e5a33',
+      fontWeight: 600,
+    },
+    '&.MuiInputLabel-shrink': {
+      backgroundColor: '#fafbfc',
+      padding: '0 8px',
+    }
+  },
+  '& .MuiFormHelperText-root': {
+    marginLeft: '8px',
+    fontSize: '0.75rem',
+    color: '#777',
+  }
+  
+};
+
 interface Address {
   id: string;
   alias?: string;
@@ -524,12 +577,36 @@ const CustomerAddresses: React.FC = () => {
         onClose={() => setDialogOpen(false)}
         maxWidth="md"
         fullWidth
+        PaperProps={{
+          sx: {
+            m: { xs: 2, sm: 3 },
+            maxWidth: { xs: 'calc(100% - 32px)', sm: '900px' },
+            borderRadius: { xs: '16px', sm: '20px' },
+            boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
+          }
+        }}
       >
-        <DialogTitle>
-          {editingAddress ? 'Editar Dirección' : 'Agregar Nueva Dirección'}
+        <DialogTitle sx={{ 
+          pb: 2, 
+          pt: 5,
+          px: { xs: 2, sm: 5 },
+          background: 'linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%)',
+          color: 'white',
+          borderTopLeftRadius: { xs: '16px', sm: '20px' },
+          borderTopRightRadius: { xs: '16px', sm: '20px' },
+        }}>
+          <Typography 
+            variant="h5" 
+            sx={{ 
+              fontWeight: 'bold',
+              fontSize: { xs: '1.25rem', sm: '1.5rem' }
+            }}
+          >
+            {editingAddress ? 'Editar Dirección' : 'Agregar Nueva Dirección'}
+          </Typography>
         </DialogTitle>
         <DialogContent>
-          <Grid container spacing={3} sx={{ mt: 1 }}>
+          <Grid container spacing={3} sx={{ mt: 5 }}>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 fullWidth
@@ -537,6 +614,7 @@ const CustomerAddresses: React.FC = () => {
                 value={formData.alias}
                 onChange={handleChange('alias')}
                 placeholder="Ej: Mi Casa, Oficina"
+                sx={textFieldStyles}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
@@ -547,6 +625,8 @@ const CustomerAddresses: React.FC = () => {
                 value={formData.tipo}
                 onChange={handleChange('tipo')}
                 SelectProps={{ native: true }}
+                InputLabelProps={{ shrink: true }}
+                sx={textFieldStyles}
               >
                 <option value="casa">Casa</option>
                 <option value="trabajo">Trabajo</option>
@@ -560,6 +640,7 @@ const CustomerAddresses: React.FC = () => {
                 value={formData.calle}
                 onChange={handleChange('calle')}
                 placeholder="Av. Las Condes"
+                sx={textFieldStyles}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
@@ -569,6 +650,7 @@ const CustomerAddresses: React.FC = () => {
                 value={formData.numero}
                 onChange={handleChange('numero')}
                 placeholder="1234"
+                sx={textFieldStyles}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
@@ -579,6 +661,8 @@ const CustomerAddresses: React.FC = () => {
                 value={formData.region}
                 onChange={handleChange('region')}
                 SelectProps={{ native: true }}
+                InputLabelProps={{ shrink: true }}
+                sx={textFieldStyles}
               >
                 <option value="">Seleccione una región</option>
                 {regiones.map((region) => (
@@ -596,7 +680,9 @@ const CustomerAddresses: React.FC = () => {
                 value={formData.comuna}
                 onChange={handleChange('comuna')}
                 SelectProps={{ native: true }}
+                InputLabelProps={{ shrink: true }}
                 disabled={!formData.region}
+                sx={textFieldStyles}
               >
                 <option value="">Seleccione una comuna</option>
                 {comunasFiltradas.map((comuna) => (
@@ -614,9 +700,15 @@ const CustomerAddresses: React.FC = () => {
                 onChange={handleChange('telefono')}
                 placeholder="+56 9 XXXX XXXX"
                 helperText="Formato: +56 9 XXXX XXXX"
+                sx={{
+                  ...textFieldStyles,
+                  '& .MuiFormHelperText-root': {
+                    fontSize: { xs: '0.7rem', sm: '0.75rem' }
+                  }
+                }}
               />
             </Grid>
-            <Grid size={{ xs: 12 }}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 fullWidth
                 label="Instrucciones de entrega"
@@ -625,22 +717,68 @@ const CustomerAddresses: React.FC = () => {
                 placeholder="Edificio color beige, portón negro, etc."
                 multiline
                 rows={2}
+                sx={textFieldStyles}
               />
             </Grid>
           </Grid>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDialogOpen(false)}>
+        <DialogActions sx={{ 
+          px: { xs: 2.5, sm: 3.5 }, 
+          py: { xs: 2, sm: 2.5 }, 
+          backgroundColor: '#fafbfc',
+          gap: { xs: 1.5, sm: 2 },
+          flexDirection: { xs: 'column', sm: 'row' },
+          borderTop: '1px solid #e8e8e8'
+        }}>
+          <Button 
+            onClick={() => setDialogOpen(false)}
+            fullWidth={true}
+            sx={{
+              borderRadius: { xs: '12px', sm: '12px' },
+              px: { xs: 3, sm: 4 },
+              py: { xs: 1.2, sm: 1.3 },
+              fontSize: { xs: '0.9rem', sm: '1rem' },
+              fontWeight: 600,
+              color: '#555',
+              backgroundColor: '#f0f0f0',
+              border: '1.5px solid #e0e0e0',
+              width: { xs: '100%', sm: 'auto' },
+              minWidth: { sm: '140px' },
+              transition: 'all 0.3s ease',
+              '&:hover': {
+                backgroundColor: '#e8e8e8',
+                borderColor: '#d0d0d0',
+                transform: 'translateY(-1px)',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+              }
+            }}
+          >
             Cancelar
           </Button>
           <Button 
             onClick={handleSave}
             variant="contained"
+            fullWidth={true}
             sx={{
-              background: 'linear-gradient(45deg, #2e5a33, #4a7c59)',
+              borderRadius: { xs: '12px', sm: '12px' },
+              px: { xs: 3, sm: 4 },
+              py: { xs: 1.2, sm: 1.3 },
+              fontSize: { xs: '0.9rem', sm: '1rem' },
+              fontWeight: 600,
+              width: { xs: '100%', sm: 'auto' },
+              minWidth: { sm: '140px' },
+              background: 'linear-gradient(135deg, #2e5a33 0%, #3d7547 50%, #4a8c5a 100%)',
+              boxShadow: '0 4px 14px rgba(46, 90, 51, 0.35)',
+              transition: 'all 0.3s ease',
               '&:hover': {
-                background: 'linear-gradient(45deg, #1a3d1e, #2e5a33)',
+                background: 'linear-gradient(135deg, #1a3d1e 0%, #2e5a33 50%, #3d7547 100%)',
+                boxShadow: '0 6px 20px rgba(46, 90, 51, 0.45)',
+                transform: 'translateY(-2px)',
               },
+              '&:active': {
+                transform: 'translateY(0px)',
+                boxShadow: '0 2px 8px rgba(46, 90, 51, 0.3)',
+              }
             }}
           >
             {editingAddress ? 'Actualizar' : 'Agregar'}

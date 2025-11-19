@@ -11,6 +11,7 @@ import {
   CircularProgress,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
+import { useLocation, useNavigate } from 'react-router-dom';
 import ShoppingBagIcon from '@mui/icons-material/ShoppingBag';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import PaymentIcon from '@mui/icons-material/Payment';
@@ -50,6 +51,8 @@ const TabPanel = (props: { children?: React.ReactNode; value: number; index: num
 };
 
 const CustomerDashboard: React.FC = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [tabValue, setTabValue] = useState(0);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
@@ -60,25 +63,34 @@ const CustomerDashboard: React.FC = () => {
   });
   const { user } = useFirebaseAuth();
 
-  // Detectar parámetro 'tab' en la URL para abrir pestaña específica
+  // Detectar ruta para abrir pestaña específica
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
+    const path = location.pathname;
+    
+    const routeToTabMap: { [key: string]: number } = {
+      '/mi-cuenta': 0,
+      '/mi-cuenta/perfil': 0,
+      '/mi-cuenta/pedidos': 1,
+      '/mi-cuenta/direcciones': 2,
+      '/mi-cuenta/metodos-pago': 3,
+    };
+    
+    const tabIndex = routeToTabMap[path];
+    if (tabIndex !== undefined) {
+      setTabValue(tabIndex);
+    }
+    
+    // También soportar el parámetro ?tab= para compatibilidad
+    const urlParams = new URLSearchParams(location.search);
     const tabParam = urlParams.get('tab');
     
     if (tabParam) {
-      const tabMap: { [key: string]: number } = {
-        'profile': 0,
-        'orders': 1,
-        'addresses': 2,
-        'payments': 3,
-      };
-      
-      const tabIndex = tabMap[tabParam];
-      if (tabIndex !== undefined) {
-        setTabValue(tabIndex);
+      const paramValue = parseInt(tabParam);
+      if (!isNaN(paramValue) && paramValue >= 0 && paramValue <= 3) {
+        setTabValue(paramValue);
       }
     }
-  }, []);
+  }, [location]);
 
   useEffect(() => {
     const fetchUserStats = async () => {
@@ -113,9 +125,12 @@ const CustomerDashboard: React.FC = () => {
           }
         });
 
-        // Obtener direcciones (si tienes colección de direcciones)
-        // Por ahora, usar un valor predeterminado
-        const addressCount = 0; // TODO: Implementar cuando tengas colección de direcciones
+        // Obtener direcciones del usuario
+        const direccionesQuery = query(
+          collection(db, 'usuarios', user.uid, 'direcciones')
+        );
+        const direccionesSnapshot = await getDocs(direccionesQuery);
+        const addressCount = direccionesSnapshot.size;
 
         setStats({
           totalOrders: total,
@@ -135,6 +150,19 @@ const CustomerDashboard: React.FC = () => {
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
+    
+    // Navegar a la ruta correspondiente
+    const tabToRouteMap: { [key: number]: string } = {
+      0: '/mi-cuenta/perfil',
+      1: '/mi-cuenta/pedidos',
+      2: '/mi-cuenta/direcciones',
+      3: '/mi-cuenta/metodos-pago',
+    };
+    
+    const route = tabToRouteMap[newValue];
+    if (route) {
+      navigate(route);
+    }
   };
 
   if (loading) {
@@ -235,11 +263,15 @@ const CustomerDashboard: React.FC = () => {
           <Tabs
             value={tabValue}
             onChange={handleTabChange}
-            variant="fullWidth"
+            variant="scrollable"
+            scrollButtons="auto"
+            allowScrollButtonsMobile
             sx={{
               '& .MuiTab-root': {
                 fontWeight: 'bold',
-                fontSize: '16px',
+                fontSize: { xs: '14px', sm: '16px' },
+                minWidth: { xs: '100px', sm: '120px' },
+                px: { xs: 1, sm: 2 },
                 '&.Mui-selected': {
                   color: '#2e5a33',
                 },
@@ -247,6 +279,12 @@ const CustomerDashboard: React.FC = () => {
               '& .MuiTabs-indicator': {
                 backgroundColor: '#2e5a33',
                 height: '3px',
+              },
+              '& .MuiTabs-scrollButtons': {
+                color: '#2e5a33',
+                '&.Mui-disabled': {
+                  opacity: 0.3,
+                },
               },
             }}
           >
