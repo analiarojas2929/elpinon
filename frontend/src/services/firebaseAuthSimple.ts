@@ -215,34 +215,43 @@ class FirebaseAuthSimpleService {
 
     switch (error.code) {
       case 'auth/email-already-in-use':
-        message = 'Este email ya está registrado';
+        message = 'Este correo electrónico ya está registrado. Por favor inicia sesión o usa otro correo.';
         break;
       case 'auth/weak-password':
-        message = 'La contraseña es muy débil';
+        message = 'La contraseña es muy débil. Debe tener al menos 6 caracteres.';
         break;
       case 'auth/invalid-email':
-        message = 'Email inválido';
+        message = 'El correo electrónico no es válido';
         break;
       case 'auth/user-not-found':
-        message = 'Usuario no encontrado';
+        message = 'No existe una cuenta con este correo electrónico';
         break;
       case 'auth/wrong-password':
         message = 'Contraseña incorrecta';
         break;
       case 'auth/too-many-requests':
-        message = 'Demasiados intentos. Inténtalo más tarde';
+        message = 'Demasiados intentos fallidos. Por favor intenta más tarde';
         break;
       case 'auth/user-disabled':
         message = 'Esta cuenta ha sido deshabilitada';
         break;
       case 'auth/operation-not-allowed':
-        message = 'Operación no permitida';
+        message = 'El registro con email/contraseña no está habilitado';
         break;
       case 'auth/popup-closed-by-user':
-        message = 'Ventana de autenticación cerrada';
+        message = 'Inicio de sesión cancelado';
         break;
       case 'auth/cancelled-popup-request':
         message = 'Solicitud de autenticación cancelada';
+        break;
+      case 'auth/popup-blocked':
+        message = 'Por favor permite las ventanas emergentes para iniciar sesión con Google';
+        break;
+      case 'auth/network-request-failed':
+        message = 'Error de conexión. Por favor verifica tu conexión a internet';
+        break;
+      case 'auth/account-exists-with-different-credential':
+        message = 'Ya existe una cuenta con este correo usando un método diferente de inicio de sesión';
         break;
       default:
         message = error.message || 'Error desconocido';

@@ -16,7 +16,7 @@ import ContactPage from './components/pages/ContactPage';
 import PromotionsPage from './components/pages/PromotionsPage';
 import ShippingPage from './components/pages/ShippingPage';
 import CartPage from './components/pages/CartPage';
-import FirebaseLoginForm from './components/auth/FirebaseLoginForm';
+import LoginPage from './components/auth/LoginPage';
 import FirebaseRegisterForm from './components/auth/FirebaseRegisterForm';
 
 // Componentes del cliente
@@ -45,6 +45,8 @@ import FirebaseInitializer from './components/admin/FirebaseInitializer';
 import FirebaseInit from './components/admin/FirebaseInit';
 import DatabaseManager from './components/admin/DatabaseManager';
 import DatabaseMigrationPage from './components/admin/DatabaseMigrationPage';
+import DebugUserRole from './components/admin/DebugUserRole';
+import VerificarRolAdmin from './components/admin/VerificarRolAdmin';
 
 const theme = createTheme({
   palette: {
@@ -82,12 +84,8 @@ function App() {
             <Route path="/" element={<PublicHome />} />
             <Route path="/productos" element={<ProductCatalogNew />} />
             
-            {/* Rutas de autenticación con MainLayout */}
-            <Route path="/login" element={
-              <MainLayout>
-                <FirebaseLoginForm />
-              </MainLayout>
-            } />
+            {/* Rutas de autenticación */}
+            <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={
               <MainLayout>
                 <FirebaseRegisterForm />
@@ -166,6 +164,16 @@ function App() {
             } />
             
             {/* Rutas de administración - Solo para administradores */}
+            <Route path="/debug-role" element={
+              <MainLayout>
+                <DebugUserRole />
+              </MainLayout>
+            } />
+            <Route path="/admin/verificar-rol" element={
+              <MainLayout>
+                <VerificarRolAdmin />
+              </MainLayout>
+            } />
             <Route path="/admin/firebase-init" element={
               <MainLayout>
                 <AdminProtectedRoute>

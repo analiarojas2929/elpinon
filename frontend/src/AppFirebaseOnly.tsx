@@ -7,7 +7,7 @@ import CssBaseline from '@mui/material/CssBaseline';
 import { FirebaseAuthProvider } from './context/FirebaseAuthContext';
 
 // Componentes de Firebase
-import FirebaseLoginForm from './components/auth/FirebaseLoginForm';
+import LoginPage from './components/auth/LoginPage';
 import FirebaseRegisterForm from './components/auth/FirebaseRegisterForm';
 
 // Componente simple para dashboard
@@ -90,7 +90,7 @@ function App() {
         <Router>
           <Routes>
             {/* Rutas de autenticación */}
-            <Route path="/login" element={<FirebaseLoginForm />} />
+            <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<FirebaseRegisterForm />} />
             
             {/* Dashboard protegido */}

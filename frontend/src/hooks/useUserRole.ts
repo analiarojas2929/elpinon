@@ -3,7 +3,7 @@ import { User } from 'firebase/auth';
 import { Timestamp } from 'firebase/firestore';
 import { usuariosFirestore, rolesUsuarioFirestore, Usuario } from '../services/firestore-usuarios';
 
-export type RolType = 'cliente' | 'admin' | 'repartidor';
+export type RolType = 'cliente' | 'admin' | 'administrador' | 'repartidor' | 'accionista';
 
 interface UserWithRole {
   user: User;
@@ -83,7 +83,7 @@ export const useUserRole = (firebaseUser: User | null): UserWithRole => {
     user: firebaseUser!,
     usuario,
     rol,
-    isAdmin: rol === 'admin',
+    isAdmin: rol === 'admin' || rol === 'administrador',
     isCliente: rol === 'cliente',
     isRepartidor: rol === 'repartidor',
     loading,

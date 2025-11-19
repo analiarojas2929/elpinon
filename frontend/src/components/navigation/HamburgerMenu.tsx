@@ -1,5 +1,5 @@
 // components/navigation/HamburgerMenu.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   AppBar,
   Toolbar,
@@ -31,11 +31,15 @@ import {
   Settings as SettingsIcon,
   Info as InfoIcon,
   ContactMail as ContactIcon,
+  LocalOffer as LocalOfferIcon,
+  LocalShipping as LocalShippingIcon,
 } from '@mui/icons-material';
 import { styled } from '@mui/material/styles';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
 import { useCart } from '../../context/CartContext';
+import { useUserRole } from '../../hooks/useUserRole';
+import { auth } from '../../config/firebase';
 
 // Styled Components
 const StyledAppBar = styled(AppBar)({
@@ -89,7 +93,7 @@ const SectionTitle = styled(Typography)({
   letterSpacing: '0.5px',
 });
 
-const StyledListItem = styled(ListItem)<{ active?: boolean }>(({ active, theme }) => ({
+const StyledListItem = styled(ListItem)<{ active?: boolean }>(({ active }) => ({
   margin: '4px 8px',
   borderRadius: '12px',
   cursor: 'pointer',
@@ -119,19 +123,35 @@ interface MenuItem {
 
 const HamburgerMenu: React.FC = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [adminChecked, setAdminChecked] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const { user, logout } = useFirebaseAuth();
   const { getTotalItems } = useCart();
+  
+  // Obtener el rol del usuario
+  const firebaseUser = auth.currentUser;
+  const { isAdmin, loading: roleLoading } = useUserRole(firebaseUser);
+
+  // Forzar re-render cuando cambie isAdmin
+  useEffect(() => {
+    if (!roleLoading) {
+      setAdminChecked(isAdmin);
+    }
+  }, [isAdmin, roleLoading]);
+
+  console.log('🔍 HamburgerMenu - isAdmin:', isAdmin, 'loading:', roleLoading, 'adminChecked:', adminChecked);
 
   const publicMenuItems: MenuItem[] = [
     { text: 'Inicio', icon: <HomeIcon />, path: '/' },
     { text: 'Productos', icon: <StoreIcon />, path: '/productos' },
-    { text: 'Mi Carrito', icon: <ShoppingCartIcon />, path: '/carrito' },
+    { text: 'Promociones', icon: <LocalOfferIcon />, path: '/promociones' },
+    { text: 'Envíos y Retiro', icon: <LocalShippingIcon />, path: '/envios' },
     { text: 'Acerca de', icon: <InfoIcon />, path: '/acerca' },
     { text: 'Contacto', icon: <ContactIcon />, path: '/contacto' },
+    { text: 'Mi Carrito', icon: <ShoppingCartIcon />, path: '/carrito' },
   ];
 
   const authMenuItems: MenuItem[] = [
@@ -141,7 +161,6 @@ const HamburgerMenu: React.FC = () => {
 
   const adminMenuItems: MenuItem[] = [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard', requireAuth: true, adminOnly: true },
-    { text: 'Configuración', icon: <SettingsIcon />, path: '/admin/firebase-init', requireAuth: true, adminOnly: true },
   ];
 
   const handleDrawerToggle = () => {
@@ -177,7 +196,7 @@ const HamburgerMenu: React.FC = () => {
         {items
           .filter(item => {
             if (item.requireAuth && !user) return false;
-            if (item.adminOnly && (!user || !user.email?.includes('admin'))) return false;
+            if (item.adminOnly && !isAdmin) return false;
             return true;
           })
           .map((item) => (
@@ -241,12 +260,28 @@ const HamburgerMenu: React.FC = () => {
       {user ? (
         <>
           {renderMenuItems(authMenuItems, 'Mi Cuenta')}
-          {(user.email?.includes('admin') || user.email?.includes('analia')) && (
+          
+          {/* Dashboard Admin - Mostrar solo si es admin y NO está cargando */}
+          {adminChecked && (
             <>
               <Divider sx={{ margin: '8px 16px' }} />
-              {renderMenuItems(adminMenuItems, 'Administración')}
+              <MenuSection>
+                <SectionTitle>Administración</SectionTitle>
+                <List>
+                  <StyledListItem
+                    active={isActivePath('/dashboard')}
+                    onClick={() => handleMenuClick('/dashboard')}
+                  >
+                    <ListItemIcon>
+                      <DashboardIcon />
+                    </ListItemIcon>
+                    <ListItemText primary="Dashboard" />
+                  </StyledListItem>
+                </List>
+              </MenuSection>
             </>
           )}
+          
           <Divider sx={{ margin: '8px 16px' }} />
           <MenuSection>
             <List>
@@ -345,7 +380,7 @@ const HamburgerMenu: React.FC = () => {
                   <Button color="inherit" onClick={() => navigate('/mi-cuenta')}>
                     Mi Cuenta
                   </Button>
-                  {(user.email?.includes('admin') || user.email?.includes('analia')) && (
+                  {adminChecked && (
                     <Button color="inherit" onClick={() => navigate('/dashboard')}>
                       Dashboard
                     </Button>

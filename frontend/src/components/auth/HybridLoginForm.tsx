@@ -4,7 +4,7 @@ import {
 } from '@mui/material';
 import { Link } from 'react-router-dom';
 import LoginForm from './LoginForm';
-import FirebaseLoginForm from './FirebaseLoginForm';
+import LoginModal from './LoginModal';
 
 type AuthType = 'django' | 'firebase';
 
@@ -80,7 +80,29 @@ const HybridLoginForm: React.FC = () => {
 
 // Componente para mostrar solo el contenido del formulario Firebase
 const FirebaseLoginFormContent: React.FC = () => {
-  return <FirebaseLoginForm />;
+  const [showModal, setShowModal] = useState(false);
+  
+  return (
+    <>
+      <Button 
+        fullWidth 
+        variant="contained" 
+        onClick={() => setShowModal(true)}
+      >
+        Iniciar con Firebase
+      </Button>
+      {showModal && (
+        <LoginModal
+          open={showModal}
+          onClose={() => setShowModal(false)}
+          onSwitchToRegister={() => {
+            setShowModal(false);
+            // Aquí podrías navegar a registro si es necesario
+          }}
+        />
+      )}
+    </>
+  );
 };
 
 // Componente para mostrar solo el contenido del formulario Django

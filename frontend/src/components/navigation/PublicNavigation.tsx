@@ -1,5 +1,5 @@
 // components/navigation/PublicNavigation.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   AppBar,
   Toolbar,
@@ -300,7 +300,16 @@ const PublicNavigation: React.FC = () => {
   
   // Obtener el rol del usuario
   const firebaseUser = auth.currentUser;
-  const { isAdmin } = useUserRole(firebaseUser);
+  const { isAdmin, loading: roleLoading } = useUserRole(firebaseUser);
+  
+  // Estado para controlar cuando el admin status ha sido verificado
+  const [adminChecked, setAdminChecked] = useState(false);
+  
+  useEffect(() => {
+    if (!roleLoading) {
+      setAdminChecked(isAdmin);
+    }
+  }, [isAdmin, roleLoading]);
 
   const publicMenuItems: MenuItem[] = [
     { text: 'Inicio', icon: <HomeIcon />, path: '/' },
@@ -524,6 +533,37 @@ const PublicNavigation: React.FC = () => {
               </ListItem>
             ))}
           </List>
+          
+          {/* Sección de administración para admins */}
+          {adminChecked && (
+            <>
+              <Divider />
+              <List>
+                <ListItem
+                  onClick={() => handleMenuClick('/dashboard')}
+                  sx={{
+                    cursor: 'pointer',
+                    backgroundColor: isActivePath('/dashboard') ? 'rgba(46, 90, 51, 0.1)' : 'transparent',
+                    '&:hover': { backgroundColor: 'rgba(0, 0, 0, 0.04)' }
+                  }}
+                >
+                  <ListItemIcon sx={{ color: isActivePath('/dashboard') ? '#2e5a33' : '#666' }}>
+                    <DashboardIcon />
+                  </ListItemIcon>
+                  <ListItemText 
+                    primary="Dashboard Admin"
+                    sx={{ 
+                      '& .MuiListItemText-primary': { 
+                        fontWeight: isActivePath('/dashboard') ? 'bold' : 'normal',
+                        color: isActivePath('/dashboard') ? '#2e5a33' : 'inherit'
+                      }
+                    }}
+                  />
+                </ListItem>
+              </List>
+            </>
+          )}
+          
           <Divider />
           <List>
             <ListItem onClick={handleLogout} sx={{ cursor: 'pointer', '&:hover': { backgroundColor: 'rgba(0, 0, 0, 0.04)' } }}>

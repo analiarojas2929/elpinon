@@ -3,7 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import { FirebaseAuthProvider } from './context/FirebaseAuthContext';
-import FirebaseLoginForm from './components/auth/FirebaseLoginForm';
+import LoginPage from './components/auth/LoginPage';
 import FirebaseRegisterForm from './components/auth/FirebaseRegisterForm';
 
 const theme = createTheme({
@@ -36,7 +36,7 @@ function App() {
       <FirebaseAuthProvider>
         <Router>
           <Routes>
-            <Route path="/login" element={<FirebaseLoginForm />} />
+            <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<FirebaseRegisterForm />} />
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>

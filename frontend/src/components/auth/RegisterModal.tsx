@@ -25,7 +25,6 @@ import {
   Facebook,
   Close,
 } from '@mui/icons-material';
-import { useAuth } from '../../context/AuthContext';
 import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
 import { validateEmail, validateTelefonoChileno } from '../../utils/validations';
 
@@ -141,7 +140,7 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
     nombre: '',
     apellido: '',
     email: '',
-    telefono: '',
+    telefono: '+56 ',
     password: '',
     confirmPassword: '',
   });
@@ -151,10 +150,20 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-  const { register } = useAuth();
-  const { loginWithGoogle } = useFirebaseAuth();
+  const { register, loginWithGoogle } = useFirebaseAuth();
 
   const handleInputChange = (field: keyof typeof formData, value: string) => {
+    // Para el campo teléfono, asegurar que siempre empiece con +56
+    if (field === 'telefono') {
+      if (!value.startsWith('+56')) {
+        value = '+56 ' + value.replace(/^\+?56\s?/, '');
+      }
+      // Evitar que se borre el prefijo +56
+      if (value.length < 4) {
+        value = '+56 ';
+      }
+    }
+    
     setFormData(prev => ({
       ...prev,
       [field]: value
@@ -166,6 +175,36 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
         ...prev,
         [field]: ''
       }));
+    }
+    
+    // Validación en tiempo real para confirmación de contraseña
+    if (field === 'confirmPassword') {
+      if (value && formData.password && value !== formData.password) {
+        setErrors(prev => ({
+          ...prev,
+          confirmPassword: 'Las contraseñas no coinciden'
+        }));
+      } else {
+        setErrors(prev => ({
+          ...prev,
+          confirmPassword: ''
+        }));
+      }
+    }
+    
+    // Validación en tiempo real cuando se cambia la contraseña principal
+    if (field === 'password') {
+      if (formData.confirmPassword && value !== formData.confirmPassword) {
+        setErrors(prev => ({
+          ...prev,
+          confirmPassword: 'Las contraseñas no coinciden'
+        }));
+      } else if (formData.confirmPassword && value === formData.confirmPassword) {
+        setErrors(prev => ({
+          ...prev,
+          confirmPassword: ''
+        }));
+      }
     }
   };
 
@@ -221,18 +260,21 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
 
     setLoading(true);
     try {
+      // Registrar con Firebase
       await register({
-        username: formData.email, // Usar email como username por ahora
         email: formData.email,
         password: formData.password,
-        first_name: formData.nombre,
-        last_name: formData.apellido,
+        displayName: `${formData.nombre} ${formData.apellido}`,
+        firstName: formData.nombre,
+        lastName: formData.apellido,
         telefono: formData.telefono,
-        direccion: '', // Campo requerido pero no pedido en el formulario
+        rol: 'cliente',
       });
       onClose();
     } catch (err: any) {
-      setErrors({ general: err.message || 'Error al crear la cuenta' });
+      // El error ya viene traducido desde firebaseAuthSimple.ts
+      const errorMessage = err.message || 'Error al crear la cuenta';
+      setErrors({ general: errorMessage });
     } finally {
       setLoading(false);
     }
@@ -246,7 +288,9 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
       await loginWithGoogle();
       onClose();
     } catch (err: any) {
-      setErrors({ general: err.message || 'Error al registrar con Google' });
+      // El error ya viene traducido desde firebaseAuthSimple.ts
+      const errorMessage = err.message || 'Error al registrar con Google';
+      setErrors({ general: errorMessage });
     } finally {
       setLoading(false);
     }
