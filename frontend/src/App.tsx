@@ -5,9 +5,6 @@ import CssBaseline from '@mui/material/CssBaseline';
 import { AuthProvider, CartProvider } from './context';
 import { FirebaseAuthProvider } from './context/FirebaseAuthContext';
 
-// Utilidades de diagnóstico
-import './utils/diagnostico-mercadopago';
-
 // Layouts
 import MainLayout from './components/layout/MainLayout';
 
