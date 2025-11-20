@@ -70,6 +70,11 @@ const MercadoPagoButton: React.FC<MercadoPagoButtonProps> = ({
         {
           email: user.email || '',
           name: user.displayName || undefined,
+        },
+        {
+          success: `${window.location.origin}/checkout/success?transaccion_id=${transaccionId}`,
+          failure: `${window.location.origin}/checkout/failure?transaccion_id=${transaccionId}`,
+          pending: `${window.location.origin}/checkout/pending?transaccion_id=${transaccionId}`,
         }
       );
       

@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import LoginModal from './LoginModal';
+import PublicHome from '../public/PublicHome';
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const [showRegister, setShowRegister] = useState(false);
 
   const handleClose = () => {
     navigate('/');
@@ -15,11 +15,14 @@ const LoginPage: React.FC = () => {
   };
 
   return (
-    <LoginModal
-      open={true}
-      onClose={handleClose}
-      onSwitchToRegister={handleSwitchToRegister}
-    />
+    <>
+      <PublicHome />
+      <LoginModal
+        open={true}
+        onClose={handleClose}
+        onSwitchToRegister={handleSwitchToRegister}
+      />
+    </>
   );
 };
 

@@ -97,26 +97,40 @@ export const createMercadoPagoPreference = async (
 }> => {
   try {
     // Usar las URLs proporcionadas o construir URLs por defecto
-    const successUrl = returnUrls?.success || `${window.location.origin}/checkout/success`;
-    const failureUrl = returnUrls?.failure || `${window.location.origin}/checkout/failure`;
-    const pendingUrl = returnUrls?.pending || `${window.location.origin}/checkout/pending`;
+    const baseUrl = window.location.origin;
+    
+    // Construir URLs absolutas
+    const successUrl = returnUrls?.success || `${baseUrl}/checkout/success?transaccion_id=${transaccionId}`;
+    const failureUrl = returnUrls?.failure || `${baseUrl}/checkout/failure?transaccion_id=${transaccionId}`;
+    const pendingUrl = returnUrls?.pending || `${baseUrl}/checkout/pending?transaccion_id=${transaccionId}`;
 
-    const preference: MercadoPagoPreference = {
+    const preference: any = {
       items: items.map(item => ({
-        ...item,
-        currency_id: 'CLP', // Peso chileno
+        title: item.title,
+        quantity: item.quantity,
+        unit_price: Number(item.unit_price),
+        currency_id: 'CLP',
+        ...(item.picture_url && { picture_url: item.picture_url }),
       })),
       payer: {
         email: payer.email,
-        name: payer.name || '',
+        ...(payer.name && { 
+          name: payer.name,
+          surname: '',
+        }),
       },
       back_urls: {
         success: successUrl,
         failure: failureUrl,
         pending: pendingUrl,
       },
-      auto_return: 'approved', // Redirigir automáticamente después del pago aprobado
+      // NO incluir auto_return en producción - MercadoPago lo maneja automáticamente
       external_reference: transaccionId,
+      statement_descriptor: 'El Piñón',
+      payment_methods: {
+        excluded_payment_types: [],
+        installments: 12,
+      },
       // notification_url: `${process.env.REACT_APP_BACKEND_URL}/api/pagos/mercadopago/webhook/`,
     };
 

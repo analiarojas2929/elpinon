@@ -4,7 +4,7 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import { FirebaseAuthProvider } from './context/FirebaseAuthContext';
 import LoginPage from './components/auth/LoginPage';
-import FirebaseRegisterForm from './components/auth/FirebaseRegisterForm';
+import RegisterPage from './components/auth/RegisterPage';
 
 const theme = createTheme({
   palette: {
@@ -37,7 +37,7 @@ function App() {
         <Router>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<FirebaseRegisterForm />} />
+            <Route path="/register" element={<RegisterPage />} />
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
         </Router>

@@ -5,6 +5,9 @@ import CssBaseline from '@mui/material/CssBaseline';
 import { AuthProvider, CartProvider } from './context';
 import { FirebaseAuthProvider } from './context/FirebaseAuthContext';
 
+// Utilidades de diagnóstico
+import './utils/diagnostico-mercadopago';
+
 // Layouts
 import MainLayout from './components/layout/MainLayout';
 
@@ -17,11 +20,14 @@ import PromotionsPage from './components/pages/PromotionsPage';
 import ShippingPage from './components/pages/ShippingPage';
 import CartPage from './components/pages/CartPage';
 import LoginPage from './components/auth/LoginPage';
-import FirebaseRegisterForm from './components/auth/FirebaseRegisterForm';
+import RegisterPage from './components/auth/RegisterPage';
 
 // Componentes del cliente
 import CustomerDashboard from './components/customer/CustomerDashboard';
 import Checkout from './components/checkout/Checkout';
+import CheckoutSuccess from './components/checkout/CheckoutSuccess';
+import CheckoutFailure from './components/checkout/CheckoutFailure';
+import CheckoutPending from './components/checkout/CheckoutPending';
 
 // Componentes privados (dashboard de administrador)
 import Layout from './components/admin/dashboard/Layout';
@@ -86,11 +92,7 @@ function App() {
             
             {/* Rutas de autenticación */}
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={
-              <MainLayout>
-                <FirebaseRegisterForm />
-              </MainLayout>
-            } />
+            <Route path="/register" element={<RegisterPage />} />
             
             {/* Rutas del cliente con MainLayout */}
             <Route path="/mi-cuenta" element={
@@ -132,6 +134,27 @@ function App() {
               <MainLayout>
                 <FirebaseProtectedRoute>
                   <Checkout />
+                </FirebaseProtectedRoute>
+              </MainLayout>
+            } />
+            <Route path="/checkout/success" element={
+              <MainLayout>
+                <FirebaseProtectedRoute>
+                  <CheckoutSuccess />
+                </FirebaseProtectedRoute>
+              </MainLayout>
+            } />
+            <Route path="/checkout/failure" element={
+              <MainLayout>
+                <FirebaseProtectedRoute>
+                  <CheckoutFailure />
+                </FirebaseProtectedRoute>
+              </MainLayout>
+            } />
+            <Route path="/checkout/pending" element={
+              <MainLayout>
+                <FirebaseProtectedRoute>
+                  <CheckoutPending />
                 </FirebaseProtectedRoute>
               </MainLayout>
             } />

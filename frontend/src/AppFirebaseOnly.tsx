@@ -8,7 +8,7 @@ import { FirebaseAuthProvider } from './context/FirebaseAuthContext';
 
 // Componentes de Firebase
 import LoginPage from './components/auth/LoginPage';
-import FirebaseRegisterForm from './components/auth/FirebaseRegisterForm';
+import RegisterPage from './components/auth/RegisterPage';
 
 // Componente simple para dashboard
 import { Box, Typography, Button } from '@mui/material';
@@ -91,7 +91,7 @@ function App() {
           <Routes>
             {/* Rutas de autenticación */}
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<FirebaseRegisterForm />} />
+            <Route path="/register" element={<RegisterPage />} />
             
             {/* Dashboard protegido */}
             <Route 

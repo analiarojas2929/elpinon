@@ -29,6 +29,7 @@ urlpatterns = [
     path('api/inventario/', include('inventario.urls')),
     path('api/ventas/', include('ventas.urls')),
     path('api/pedidos/', include('pedidos.urls')),
+    path('api/pagos/', include('pagos.urls')),
     path('api/auth/', include('auth_app.urls')),
     path('api-auth/', include('rest_framework.urls')),
 ]
