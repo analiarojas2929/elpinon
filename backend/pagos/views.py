@@ -172,3 +172,176 @@ def diagnostico_mercadopago(request):
             'error': str(e),
             'resultado': resultado
         }, status=500)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def create_preference(request):
+    """
+    Endpoint seguro para crear una preferencia de MercadoPago desde el servidor.
+    Recibe JSON con: transaccion_id, items (array), payer { email, name? }, return_urls? 
+    Devuelve: preference id e init_point (o error).
+    """
+    try:
+        data = request.data
+        transaccion_id = data.get('transaccion_id')
+        items = data.get('items')
+        payer = data.get('payer', {})
+        return_urls = data.get('return_urls')
+
+        print(f'\n🔍 DEBUG - Datos recibidos:')
+        print(f'   transaccion_id: {transaccion_id}')
+        print(f'   items: {len(items) if items else 0}')
+        print(f'   payer: {payer}')
+        print(f'   return_urls: {return_urls}')
+
+        if not transaccion_id or not items:
+            return JsonResponse({'error': 'transaccion_id e items son requeridos'}, status=400)
+
+        # Separar nombre en name y surname si viene
+        payer_name = payer.get('name', '').strip()
+        name_parts = payer_name.split(' ', 1) if payer_name else ['', '']
+        
+        # Obtener teléfono y dirección si vienen
+        payer_phone = payer.get('phone', '912345678')
+        payer_address = payer.get('address', 'Dirección de envío')
+        
+        # Construir objeto payer completo con todos los campos requeridos
+        payer_info = {
+            'email': payer.get('email'),
+            'name': name_parts[0] if len(name_parts) > 0 else 'Comprador',
+            'surname': name_parts[1] if len(name_parts) > 1 else '',
+            'phone': {
+                'area_code': '56',
+                'number': payer_phone
+            },
+            'address': {
+                'zip_code': '8320000',
+                'street_name': payer_address,
+                'street_number': 100
+            }
+        }
+        
+        # Agregar identification si está disponible (RUT chileno)
+        # MercadoPago requiere esto para habilitar el botón de pago
+        if payer.get('identification'):
+            payer_info['identification'] = {
+                'type': payer.get('identification', {}).get('type', 'RUT'),
+                'number': payer.get('identification', {}).get('number', '11111111-1')
+            }
+            print(f'   ✅ Identification agregado: {payer_info["identification"]}')
+        
+        preference = {
+            'items': [
+                {
+                    'title': it.get('title'),
+                    'quantity': int(it.get('quantity', 1)),
+                    'unit_price': float(it.get('unit_price', 0)),
+                    'currency_id': it.get('currency_id', 'CLP')
+                }
+                for it in items
+            ],
+            'payer': payer_info,
+            'external_reference': transaccion_id,
+            'statement_descriptor': 'El Piñón',
+            'payment_methods': {
+                'installments': 12,  # Permitir hasta 12 cuotas
+                'default_installments': 1
+            },
+            'shipments': {
+                'cost': 0,
+                'mode': 'not_specified'
+            }
+        }
+
+        # back urls si vienen - ANTES de auto_return
+        if return_urls and isinstance(return_urls, dict):
+            preference['back_urls'] = {
+                'success': return_urls.get('success'),
+                'failure': return_urls.get('failure'),
+                'pending': return_urls.get('pending')
+            }
+            # NO agregar auto_return en desarrollo (localhost no es HTTPS)
+            # preference['auto_return'] = 'approved'
+            print(f'✅ back_urls agregadas: {preference["back_urls"]}')
+        else:
+            print(f'⚠️  NO se agregaron back_urls (return_urls={return_urls})')
+
+        print(f'\n📤 Enviando preferencia a MercadoPago:')
+        print(f'   Items: {len(preference["items"])}')
+        print(f'   Payer: {preference["payer"]}')
+        print(f'   External reference: {preference["external_reference"]}')
+
+        # Llamada a MercadoPago usando el token del servidor
+        mp_response = requests.post(
+            'https://api.mercadopago.com/checkout/preferences',
+            headers={
+                'Content-Type': 'application/json',
+                'Authorization': f'Bearer {MERCADOPAGO_ACCESS_TOKEN}',
+            },
+            json=preference,
+            timeout=15
+        )
+
+        if mp_response.status_code not in (200, 201):
+            return JsonResponse({
+                'error': 'MercadoPago error',
+                'status_code': mp_response.status_code,
+                'detail': mp_response.text
+            }, status=502)
+
+        mp_data = mp_response.json()
+
+        # Retornar solo los campos necesarios al frontend
+        return JsonResponse({
+            'preference_id': mp_data.get('id'),
+            'init_point': mp_data.get('init_point'),
+            'sandbox_init_point': mp_data.get('sandbox_init_point')
+        })
+
+    except Exception as e:
+        print('Error creando preferencia en backend:', str(e))
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def get_payment(request, payment_id):
+    """
+    Endpoint para obtener detalles de un pago desde MercadoPago usando el token del servidor.
+    GET /api/pagos/mercadopago/payment/<payment_id>/
+    """
+    try:
+        # Aceptar payment_id vía path o como query param fallback
+        pid = payment_id or request.GET.get('payment_id')
+        print(f"Obtener pago MercadoPago - payment_id recibido: {pid}")
+
+        if not pid:
+            return JsonResponse({'error': 'payment_id requerido'}, status=400)
+
+        mp_response = requests.get(
+            f'https://api.mercadopago.com/v1/payments/{pid}',
+            headers={'Authorization': f'Bearer {MERCADOPAGO_ACCESS_TOKEN}'},
+            timeout=10
+        )
+
+        # Si MercadoPago devuelve 404, reenviamos el JSON de error con 404
+        if mp_response.status_code == 404:
+            try:
+                err_json = mp_response.json()
+            except Exception:
+                err_json = {'error': 'resource not found', 'detail': mp_response.text}
+            return JsonResponse({'error': 'resource not found', 'mercadopago': err_json}, status=404)
+
+        if mp_response.status_code != 200:
+            # intentar parsear JSON de error
+            try:
+                detail = mp_response.json()
+            except Exception:
+                detail = mp_response.text
+            return JsonResponse({'error': 'MercadoPago error', 'status_code': mp_response.status_code, 'detail': detail}, status=502)
+
+        return JsonResponse(mp_response.json())
+    except Exception as e:
+        print('Error obteniendo pago en backend:', str(e))
+        return JsonResponse({'error': str(e)}, status=500)

@@ -4,13 +4,13 @@
 
 export const MERCADOPAGO_CONFIG = {
   // Public Key para el frontend - PRODUCCIÓN ⚠️
-  publicKey: process.env.REACT_APP_MP_PUBLIC_KEY || 'APP_USR-7b42b948-ca55-4454-8dc9-6405ad25184a',
-  
-  // Access Token - PRODUCCIÓN ⚠️
-  accessToken: process.env.REACT_APP_MP_ACCESS_TOKEN || 'APP_USR-8410397334151264-112013-b980b8c3491ae66128c1df0cc0f1f13d-238235729',
+  publicKey: process.env.REACT_APP_MP_PUBLIC_KEY || 'APP_USR-da549772-8f14-4174-b10f-96bcfd4f7f69',
   
   // Client ID - PRODUCCIÓN ⚠️
-  clientId: process.env.REACT_APP_MP_CLIENT_ID || '8410397334151264',
+  clientId: process.env.REACT_APP_MP_CLIENT_ID || '3344321254971100',
+  
+  // Nota: El Access Token NO debe exponerse en el frontend. Las operaciones que requieren el token
+  // (crear preferencias, obtener pagos, etc.) deben realizarse desde el backend seguro.
   
   // Configuración de preferencias
   preferences: {
@@ -32,9 +32,5 @@ export const getMercadoPagoPublicKey = () => {
   return MERCADOPAGO_CONFIG.publicKey;
 };
 
-/**
- * Obtiene el Access Token de Mercado Pago
- */
-export const getMercadoPagoAccessToken = () => {
-  return MERCADOPAGO_CONFIG.accessToken;
-};
+
+// El Access Token ha sido eliminado y no debe exponerse en el frontend.

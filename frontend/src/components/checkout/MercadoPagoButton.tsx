@@ -4,6 +4,8 @@ import PaymentIcon from '@mui/icons-material/Payment';
 import { createMercadoPagoTransaction, createMercadoPagoPreference } from '../../services/mercadopago-service';
 import { CartItem } from '../../context/CartContext';
 import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../../config/firebase';
 
 interface MercadoPagoButtonProps {
   orderId: string;
@@ -35,6 +37,13 @@ const MercadoPagoButton: React.FC<MercadoPagoButtonProps> = ({
     setError(null);
     
     try {
+      // Obtener datos del usuario desde Firebase
+      const userDocRef = doc(db, 'usuarios', user.uid);
+      const userDoc = await getDoc(userDocRef);
+      const userData = userDoc.exists() ? userDoc.data() : null;
+
+      console.log('📋 Datos del usuario desde Firebase:', userData);
+
       // Preparar datos de productos
       const productos = items.map(item => ({
         nombre: item.product.nombre_producto,
@@ -62,14 +71,27 @@ const MercadoPagoButton: React.FC<MercadoPagoButtonProps> = ({
         unit_price: item.product.precio,
         picture_url: item.product.url_imagen || undefined,
       }));
+
+      // Extraer teléfono del usuario (formato: "+56 9 4927 5045")
+      const telefono = userData?.telefono || '+56912345678';
+      const telefonoLimpio = telefono.replace(/\s/g, '').replace('+56', ''); // Remover espacios y +56
       
-      // Crear preferencia en MercadoPago
+      // Extraer RUT si está disponible
+      const rut = userData?.rut || '11111111-1';
+      
+      // Crear preferencia en MercadoPago con datos completos del usuario
       const { initPoint } = await createMercadoPagoPreference(
         transaccionId,
         mpItems,
         {
-          email: user.email || '',
-          name: user.displayName || undefined,
+          email: user.email || userData?.correo_electronico || '',
+          name: userData?.nombre_completo || user.displayName || 'Cliente',
+          phone: telefonoLimpio,
+          address: userData?.direccion || 'Dirección de envío',
+          identification: {
+            type: 'RUT',
+            number: rut
+          }
         },
         {
           success: `${window.location.origin}/checkout/success?transaccion_id=${transaccionId}`,

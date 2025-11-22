@@ -24,9 +24,10 @@ import {
   Google,
   Facebook,
   Close,
+  BadgeOutlined,
 } from '@mui/icons-material';
 import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
-import { validateEmail, validateTelefonoChileno } from '../../utils/validations';
+import { validateEmail, validateTelefonoChileno, validateRUT, formatRUT } from '../../utils/validations';
 
 // Reutilizar los estilos del LoginModal
 const RegisterContainer = styled(Paper)({
@@ -141,6 +142,7 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
     apellido: '',
     email: '',
     telefono: '+56 ',
+    rut: '',
     password: '',
     confirmPassword: '',
   });
@@ -162,6 +164,11 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
       if (value.length < 4) {
         value = '+56 ';
       }
+    }
+    
+    // Para el campo RUT, formatear automáticamente
+    if (field === 'rut') {
+      value = formatRUT(value);
     }
     
     setFormData(prev => ({
@@ -233,6 +240,13 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
       newErrors.telefono = phoneError;
     }
 
+    // Validar RUT
+    if (!formData.rut.trim()) {
+      newErrors.rut = 'El RUT es requerido';
+    } else if (!validateRUT(formData.rut)) {
+      newErrors.rut = 'RUT inválido';
+    }
+
     // Validar contraseña
     if (!formData.password) {
       newErrors.password = 'La contraseña es requerida';
@@ -268,6 +282,7 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
         firstName: formData.nombre,
         lastName: formData.apellido,
         telefono: formData.telefono,
+        rut: formData.rut,
         rol: 'cliente',
       });
       onClose();
@@ -405,6 +420,23 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
                 startAdornment: (
                   <InputAdornment position="start">
                     <Phone sx={{ color: '#666' }} />
+                  </InputAdornment>
+                ),
+              }}
+            />
+
+            <StyledTextField
+              fullWidth
+              label="RUT"
+              placeholder="12.345.678-9"
+              value={formData.rut}
+              onChange={(e) => handleInputChange('rut', e.target.value)}
+              error={!!errors.rut}
+              helperText={errors.rut}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <BadgeOutlined sx={{ color: '#666' }} />
                   </InputAdornment>
                 ),
               }}

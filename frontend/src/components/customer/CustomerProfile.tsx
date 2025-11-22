@@ -19,6 +19,7 @@ import SaveIcon from '@mui/icons-material/Save';
 import CancelIcon from '@mui/icons-material/Cancel';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import { auth, db } from '../../config/firebase';
+import { formatRUT } from '../../utils/validations';
 import { updateProfile } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
@@ -51,6 +52,7 @@ interface UserProfile {
   nombre_completo: string;
   correo_electronico: string;
   telefono: string;
+  rut?: string;
   direccion: string;
   fecha_nacimiento: string;
   id_rol: string;
@@ -68,6 +70,7 @@ const CustomerProfile: React.FC = () => {
     nombre_completo: '',
     correo_electronico: user?.email || '',
     telefono: '',
+    rut: '',
     direccion: '',
     fecha_nacimiento: '',
     id_rol: 'cliente',
@@ -102,6 +105,7 @@ const CustomerProfile: React.FC = () => {
             nombre_completo: user.displayName || '',
             correo_electronico: user.email || '',
             telefono: '',
+            rut: '',
             direccion: '',
             fecha_nacimiento: '',
             id_rol: 'cliente',
@@ -170,6 +174,7 @@ const CustomerProfile: React.FC = () => {
         nombre_completo: profile.nombre_completo,
         correo_electronico: profile.correo_electronico,
         telefono: profile.telefono || '',
+        rut: profile.rut || '',
         direccion: profile.direccion || '',
         fecha_nacimiento: profile.fecha_nacimiento || '',
         id_rol: profile.id_rol || 'cliente',
@@ -216,6 +221,11 @@ const CustomerProfile: React.FC = () => {
 
   const handleChange = (field: keyof UserProfile) => (event: React.ChangeEvent<HTMLInputElement>) => {
     let value = event.target.value;
+    
+    // Formateo automático para RUT chileno
+    if (field === 'rut') {
+      value = formatRUT(value);
+    }
     
     // Formateo automático para teléfono chileno
     if (field === 'telefono') {
@@ -368,6 +378,17 @@ const CustomerProfile: React.FC = () => {
                     disabled={!editing}
                     variant={editing ? 'outlined' : 'filled'}
                     placeholder="+56 9 XXXX XXXX"
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    fullWidth
+                    label="RUT"
+                    value={profile.rut}
+                    onChange={handleChange('rut')}
+                    disabled={!editing}
+                    variant={editing ? 'outlined' : 'filled'}
+                    placeholder="12.345.678-9"
                   />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6 }}>

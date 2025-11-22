@@ -85,6 +85,12 @@ export const createMercadoPagoPreference = async (
   payer: {
     email: string;
     name?: string;
+    phone?: string;
+    address?: string;
+    identification?: {
+      type: string;
+      number: string;
+    };
   },
   returnUrls?: {
     success: string;
@@ -118,6 +124,15 @@ export const createMercadoPagoPreference = async (
           name: payer.name,
           surname: '',
         }),
+        ...(payer.phone && {
+          phone: payer.phone,
+        }),
+        ...(payer.address && {
+          address: payer.address,
+        }),
+        ...(payer.identification && {
+          identification: payer.identification,
+        }),
       },
       back_urls: {
         success: successUrl,
@@ -134,38 +149,48 @@ export const createMercadoPagoPreference = async (
       // notification_url: `${process.env.REACT_APP_BACKEND_URL}/api/pagos/mercadopago/webhook/`,
     };
 
-    console.log('Creando preferencia MercadoPago:', JSON.stringify(preference, null, 2));
+    console.log('Solicitando creación de preferencia al backend:', JSON.stringify(preference, null, 2));
 
-    const response = await fetch('https://api.mercadopago.com/checkout/preferences', {
+    // Llamar al endpoint del backend que usa el Access Token seguro en el servidor
+    const backendUrl = `${process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001'}/api/pagos/mercadopago/create_preference/`;
+
+    const response = await fetch(backendUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${MERCADOPAGO_CONFIG.accessToken}`,
       },
-      body: JSON.stringify(preference),
+      body: JSON.stringify({
+        transaccion_id: transaccionId,
+        items: preference.items,
+        payer: preference.payer,
+        return_urls: preference.back_urls,
+      }),
     });
 
     if (!response.ok) {
-      const errorData = await response.json();
-      console.error('Error de MercadoPago:', errorData);
-      throw new Error(errorData.message || 'Error al crear preferencia en MercadoPago');
+      const errText = await response.text();
+      console.error('Error desde backend al crear preferencia:', response.status, errText);
+      let parsed;
+      try { parsed = JSON.parse(errText); } catch { parsed = { message: errText }; }
+      throw new Error(parsed.message || parsed.detail || 'Error al crear preferencia en backend');
     }
 
     const data = await response.json();
     
     // Actualizar transacción en Firestore con los datos de MercadoPago
+    // Actualizar transacción en Firestore con los datos devueltos por el backend
     const transaccionRef = doc(db, 'transacciones', transaccionId);
     await updateDoc(transaccionRef, {
-      mercadopago_preference_id: data.id,
-      mercadopago_init_point: data.init_point,
+      mercadopago_preference_id: data.preference_id || data.preferenceId || null,
+      mercadopago_init_point: data.init_point || data.initPoint || null,
       fecha_actualizacion: serverTimestamp(),
     });
 
-    console.log('Preferencia MercadoPago creada:', data.id);
+    console.log('Preferencia creada por backend:', data.preference_id || data.preferenceId);
 
     return {
-      preferenceId: data.id,
-      initPoint: data.init_point,
+      preferenceId: data.preference_id || data.preferenceId,
+      initPoint: data.init_point || data.initPoint,
     };
   } catch (error) {
     console.error('Error creando preferencia MercadoPago:', error);
@@ -203,15 +228,20 @@ export const updateMercadoPagoTransaction = async (
  */
 export const getMercadoPagoPayment = async (paymentId: string): Promise<any> => {
   try {
-    const response = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
+    // Llamar al backend para obtener la información del pago de forma segura
+    const backendUrl = `${process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001'}/api/pagos/mercadopago/payment/${paymentId}/`;
+
+    const response = await fetch(backendUrl, {
       method: 'GET',
       headers: {
-        'Authorization': `Bearer ${MERCADOPAGO_CONFIG.accessToken}`,
+        'Content-Type': 'application/json',
       },
     });
 
     if (!response.ok) {
-      throw new Error('Error al obtener información del pago');
+      const txt = await response.text();
+      console.error('Error backend obteniendo pago:', response.status, txt);
+      throw new Error('Error al obtener información del pago desde backend');
     }
 
     return await response.json();

@@ -30,6 +30,15 @@ import PaymentIcon from '@mui/icons-material/Payment';
 import { db } from '../../config/firebase';
 import { collection, query, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, where, orderBy } from 'firebase/firestore';
 import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
+import PaymentMethodForm from './PaymentMethodForm';
+import {
+  getPaymentMethods,
+  deletePaymentMethod,
+  updatePaymentMethod,
+  linkWalletAccount,
+  getPaymentMethodLabel,
+  PaymentMethod as PaymentMethodType,
+} from '../../services/payment-methods-service';
 import { 
   checkGooglePayAvailability,
   createPaymentsClient,
@@ -92,11 +101,17 @@ interface PaymentMethod {
   nombre_titular?: string;
   mes_expiracion?: string;
   anio_expiracion?: string;
-  es_principal: boolean;
+  es_principal?: boolean;
+  predeterminado?: boolean; // Compatibilidad con nuevo formato
+  activo?: boolean;
+  nombre?: string;
+  detalles?: string;
   apodo?: string; // "Mi tarjeta principal", "Tarjeta de trabajo", etc.
   // Campos específicos para wallets digitales
   email_wallet?: string; // Email de Google Pay o Mercado Pago
   verificado?: boolean;
+  // Datos completos de tarjeta del nuevo servicio
+  cardData?: PaymentMethodType;
 }
 
 const emptyPaymentMethod: Omit<PaymentMethod, 'id'> = {
@@ -156,6 +171,7 @@ const CustomerPayments: React.FC = () => {
   const [bancos, setBancos] = useState<string[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [optionsDialogOpen, setOptionsDialogOpen] = useState(false);
+  const [cardFormOpen, setCardFormOpen] = useState(false);  // Nuevo estado para formulario de tarjeta
   const [loading, setLoading] = useState(true);
   const [editingMethod, setEditingMethod] = useState<PaymentMethod | null>(null);
   const [formData, setFormData] = useState(emptyPaymentMethod);
@@ -173,10 +189,18 @@ const CustomerPayments: React.FC = () => {
     const loadBancos = async () => {
       try {
         const bancosRef = collection(db, 'bancos');
-        const q = query(bancosRef, where('activo', '==', true), orderBy('orden'));
+        const q = query(bancosRef, where('activo', '==', true));
         const snapshot = await getDocs(q);
         
-        const bancosList = snapshot.docs.map(doc => doc.data().nombre as string);
+        // Ordenar en memoria por el campo 'orden'
+        const bancosData = snapshot.docs.map(doc => ({
+          nombre: doc.data().nombre as string,
+          orden: doc.data().orden || 999
+        }));
+        
+        bancosData.sort((a, b) => a.orden - b.orden);
+        const bancosList = bancosData.map(b => b.nombre);
+        
         setBancos(bancosList);
       } catch (error) {
         console.error('Error al cargar bancos:', error);
@@ -209,19 +233,42 @@ const CustomerPayments: React.FC = () => {
 
       try {
         console.log('📥 [MÉTODOS PAGO] Cargando desde Firebase...', user.uid);
+        
+        // Cargar métodos de pago tradicionales (transferencia, efectivo, etc.)
         const methodsRef = collection(db, 'usuarios', user.uid, 'metodos_pago');
         const querySnapshot = await getDocs(methodsRef);
         
         const fetchedMethods: PaymentMethod[] = [];
         querySnapshot.forEach((doc) => {
-          fetchedMethods.push({
-            id: doc.id,
-            ...doc.data()
-          } as PaymentMethod);
+          const data = doc.data();
+          // Solo agregar métodos que NO sean tarjetas (las tarjetas se manejan aparte)
+          if (data.tipo !== 'tarjeta_credito' && data.tipo !== 'tarjeta_debito') {
+            fetchedMethods.push({
+              id: doc.id,
+              ...data
+            } as PaymentMethod);
+          }
         });
 
-        console.log('✅ [MÉTODOS PAGO] Cargados:', fetchedMethods.length);
-        setPaymentMethods(fetchedMethods);
+        // Cargar tarjetas guardadas usando el nuevo servicio
+        const savedCards = await getPaymentMethods(user.uid);
+        console.log('💳 [TARJETAS] Cargadas:', savedCards.length);
+        
+        // Convertir tarjetas al formato local PaymentMethod para compatibilidad
+        const cardMethods: PaymentMethod[] = savedCards.map(card => ({
+          id: card.id || '',
+          tipo: card.tipo as 'tarjeta_credito' | 'tarjeta_debito',
+          nombre: card.titular || card.apodo,
+          detalles: `${card.banco?.toUpperCase() || 'Tarjeta'} •••• ${card.ultimos_digitos}`,
+          predeterminado: card.es_principal || false,
+          activo: true,
+          // Datos específicos de tarjeta
+          cardData: card
+        }));
+
+        const allMethods = [...fetchedMethods, ...cardMethods];
+        console.log('✅ [MÉTODOS PAGO] Total cargados:', allMethods.length);
+        setPaymentMethods(allMethods);
         
         // Verificar si debe mostrar mensaje de ayuda de MercadoPago
         const mpHelpStr = localStorage.getItem('mp_help_message');
@@ -309,7 +356,6 @@ const CustomerPayments: React.FC = () => {
             // Crear el método de pago automáticamente
             try {
               console.log('💾 [MERCADO PAGO] Guardando método de pago...');
-              const methodsRef = collection(db, 'usuarios', user.uid, 'metodos_pago');
               
               // Verificar si ya existe un método de Mercado Pago
               const existingMethods = paymentMethods.filter(m => m.tipo === 'mercado_pago');
@@ -326,19 +372,26 @@ const CustomerPayments: React.FC = () => {
                 return;
               }
               
-              const newMethod = {
+              // Usar la función linkWalletAccount del servicio
+              const newMethod = await linkWalletAccount(
+                user.uid,
+                'mercado_pago',
+                mpData.email || user.email || '',
+                'Mercado Pago'
+              );
+              
+              console.log('✅ [MERCADO PAGO] Método guardado exitosamente:', newMethod);
+              
+              // Agregar a la lista local
+              setPaymentMethods(prev => [...prev, {
+                id: newMethod.id,
                 tipo: 'mercado_pago',
-                email_wallet: mpData.email || user.email || '',
-                apodo: 'Mercado Pago',
-                es_principal: paymentMethods.length === 0,
-                verificado: true,
-                mercadopago_preference_id: preferenceId || mpData.preferenceId,
-                fecha_creacion: serverTimestamp(),
-              };
-              
-              await addDoc(methodsRef, newMethod);
-              
-              console.log('✅ [MERCADO PAGO] Método guardado exitosamente');
+                nombre: newMethod.apodo || 'Mercado Pago',
+                detalles: newMethod.email_wallet,
+                predeterminado: newMethod.es_principal,
+                activo: true,
+                cardData: newMethod
+              }]);
               
               setSnackbar({
                 open: true,
@@ -354,18 +407,6 @@ const CustomerPayments: React.FC = () => {
               const cleanUrl = `${window.location.origin}${window.location.pathname}?tab=payments`;
               window.history.replaceState({}, document.title, cleanUrl);
               console.log('🧹 [MERCADO PAGO] URL limpiada');
-              
-              // Recargar métodos de pago
-              const querySnapshot = await getDocs(methodsRef);
-              const fetchedMethods: PaymentMethod[] = [];
-              querySnapshot.forEach((doc) => {
-                fetchedMethods.push({
-                  id: doc.id,
-                  ...doc.data()
-                } as PaymentMethod);
-              });
-              setPaymentMethods(fetchedMethods);
-              console.log('🔄 [MERCADO PAGO] Métodos de pago recargados');
               
             } catch (error) {
               console.error('❌ [MERCADO PAGO] Error al guardar método:', error);
@@ -424,7 +465,11 @@ const CustomerPayments: React.FC = () => {
     else if (tipo === 'mercado_pago') {
       handleMercadoPagoSetup();
     }
-    // Para tarjetas tradicionales
+    // Para tarjetas de crédito/débito, usar el nuevo formulario
+    else if (tipo === 'tarjeta_credito' || tipo === 'tarjeta_debito') {
+      setCardFormOpen(true);
+    }
+    // Para otros métodos, usar el formulario tradicional
     else {
       setDialogOpen(true);
     }
@@ -717,6 +762,113 @@ const CustomerPayments: React.FC = () => {
     }
     
     return sum % 10 === 0;
+  };
+
+  // Callback cuando se agrega una tarjeta exitosamente desde PaymentMethodForm
+  const handleCardAdded = async (newCard: PaymentMethodType) => {
+    if (!user) return;
+    
+    try {
+      // Convertir al formato local PaymentMethod y agregar a la lista
+      const cardMethod: PaymentMethod = {
+        id: newCard.id || '',
+        tipo: (newCard.tipo === 'tarjeta_credito' ? 'tarjeta_credito' : 'tarjeta_debito') as 'tarjeta_credito' | 'tarjeta_debito',
+        nombre: newCard.titular || newCard.apodo,
+        detalles: `${newCard.banco?.toUpperCase() || 'Tarjeta'} •••• ${newCard.ultimos_digitos}`,
+        predeterminado: newCard.es_principal || false,
+        activo: true,
+        // Datos específicos de tarjeta
+        cardData: newCard
+      };
+
+      setPaymentMethods(prev => [...prev, cardMethod]);
+      setCardFormOpen(false);
+      
+      setSnackbar({
+        open: true,
+        message: '✅ Tarjeta agregada exitosamente',
+        severity: 'success'
+      });
+    } catch (error) {
+      console.error('Error al agregar tarjeta:', error);
+      setSnackbar({
+        open: true,
+        message: '❌ Error al agregar tarjeta',
+        severity: 'error'
+      });
+    }
+  };
+
+  // Eliminar una tarjeta
+  const handleDeleteCard = async (cardId: string) => {
+    if (!user) return;
+    
+    if (!window.confirm('¿Estás seguro de eliminar esta tarjeta?')) {
+      return;
+    }
+
+    try {
+      await deletePaymentMethod(user.uid, cardId);
+      setPaymentMethods(prev => prev.filter(m => m.id !== cardId));
+      
+      setSnackbar({
+        open: true,
+        message: '✅ Tarjeta eliminada',
+        severity: 'success'
+      });
+    } catch (error) {
+      console.error('Error al eliminar tarjeta:', error);
+      setSnackbar({
+        open: true,
+        message: '❌ Error al eliminar tarjeta',
+        severity: 'error'
+      });
+    }
+  };
+
+  // Establecer tarjeta como predeterminada
+  const handleSetDefaultCard = async (cardId: string) => {
+    if (!user) return;
+
+    try {
+      // Primero, quitar el predeterminado de todas las tarjetas
+      const cardUpdates = paymentMethods
+        .filter(m => m.cardData)
+        .map(async (method) => {
+          if (method.id === cardId && method.cardData) {
+            // Actualizar la tarjeta seleccionada
+            await updatePaymentMethod(user.uid, cardId, { es_principal: true });
+          } else if (method.cardData && method.cardData.es_principal) {
+            // Quitar predeterminado de otras tarjetas
+            await updatePaymentMethod(user.uid, method.id, { es_principal: false });
+          }
+        });
+
+      await Promise.all(cardUpdates);
+
+      // Actualizar el estado local
+      setPaymentMethods(prev => prev.map(m => ({
+        ...m,
+        predeterminado: m.id === cardId,
+        cardData: m.cardData ? {
+          ...m.cardData,
+          es_principal: m.id === cardId
+        } : undefined
+      })));
+
+      setSnackbar({
+        open: true,
+        message: '✅ Tarjeta predeterminada actualizada',
+        severity: 'success'
+      });
+    } catch (error) {
+      console.error('Error al establecer tarjeta predeterminada:', error);
+      setSnackbar({
+        open: true,
+        message: '❌ Error al actualizar tarjeta',
+        severity: 'error'
+      });
+    }
   };
 
   const handleSave = async () => {
@@ -1788,6 +1940,16 @@ const CustomerPayments: React.FC = () => {
           La información completa nunca se almacena en nuestros servidores.
         </Typography>
       </Alert>
+
+      {/* Formulario para agregar nueva tarjeta */}
+      {user && (
+        <PaymentMethodForm
+          open={cardFormOpen}
+          onClose={() => setCardFormOpen(false)}
+          userId={user.uid}
+          onSuccess={handleCardAdded}
+        />
+      )}
     </Box>
   );
 };

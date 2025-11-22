@@ -53,6 +53,17 @@ import MercadoPagoButton from './MercadoPagoButton';
 import GooglePayButton from './GooglePayButton';
 import { db } from '../../config/firebase';
 import { collection, query, where, getDocs, orderBy, addDoc, serverTimestamp } from 'firebase/firestore';
+import { 
+  getAddresses, 
+  addAddress, 
+  deleteAddress, 
+  setDefaultAddress,
+  formatAddress,
+  validateAddress,
+  Address,
+  AddressFormData
+} from '../../services/address-service';
+import { migrateUserAddresses } from '../../scripts/migrate-addresses';
 
 // Helper functions locales
 const formatPrice = (price: number): string => {
@@ -163,20 +174,8 @@ const steps = [
 ];
 
 // Interfaces para los datos de Firestore
-interface Direccion {
-  id: string;
-  alias?: string;
-  tipo: 'casa' | 'trabajo' | 'otro';
-  calle: string;
-  numero: string;
-  comuna: string;
-  region: string;
-  instrucciones_entrega: string;
-  telefono: string;
-  es_principal: boolean;
-  latitud?: number;
-  longitud?: number;
-}
+// Usando Address del servicio address-service.ts
+type Direccion = Address;
 
 interface MetodoPago {
   id: string;
@@ -201,15 +200,17 @@ interface Comuna {
   region_id: string;
 }
 
-const emptyDireccion: Omit<Direccion, 'id'> = {
-  alias: '',
-  tipo: 'casa',
+const emptyDireccion: Omit<Direccion, 'id' | 'fecha_creacion' | 'fecha_actualizacion'> = {
+  apodo: '',
   calle: '',
   numero: '',
   comuna: '',
+  ciudad: '',
   region: '',
-  instrucciones_entrega: '',
+  codigo_postal: '',
+  referencia: '',
   telefono: '',
+  nombre_contacto: '',
   es_principal: false,
 };
 
@@ -275,16 +276,15 @@ const Checkout: React.FC = () => {
         });
         setComunas(comunasData);
 
-        // Cargar direcciones
-        const direccionesRef = collection(db, 'usuarios', user.uid, 'direcciones');
-        const direccionesQuery = query(direccionesRef, orderBy('es_principal', 'desc'));
-        const direccionesSnapshot = await getDocs(direccionesQuery);
+        // Migrar direcciones antiguas antes de cargarlas
+        try {
+          await migrateUserAddresses(user.uid);
+        } catch (migrationError) {
+          console.warn('⚠️  Error en migración de direcciones (no crítico):', migrationError);
+        }
 
-        const direccionesData = direccionesSnapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        })) as Direccion[];
-
+        // Cargar direcciones usando el servicio
+        const direccionesData = await getAddresses(user.uid);
         setDirecciones(direccionesData);
 
         // Seleccionar la dirección predeterminada o la primera
@@ -349,12 +349,27 @@ const Checkout: React.FC = () => {
   const handleSaveDireccion = async () => {
     if (!user) return;
 
-    // Validaciones básicas
-    if (!formDireccion.alias || !formDireccion.calle || !formDireccion.numero ||
-      !formDireccion.comuna || !formDireccion.region || !formDireccion.telefono) {
+    // Preparar datos en el formato del servicio
+    const addressData: AddressFormData = {
+      calle: formDireccion.calle || '',
+      numero: formDireccion.numero || '',
+      comuna: formDireccion.comuna || '',
+      ciudad: formDireccion.comuna || '', // Usar comuna como ciudad por ahora
+      region: formDireccion.region || '',
+      referencia: formDireccion.referencia || '',
+      telefono: formDireccion.telefono || '',
+      nombre_contacto: user.displayName || '',
+      apodo: formDireccion.apodo || '',
+      es_principal: formDireccion.es_principal || false,
+    };
+
+    // Validar usando el servicio
+    const { valid, errors } = validateAddress(addressData);
+    if (!valid) {
+      const errorMessages = Object.values(errors).join(', ');
       setSnackbar({
         open: true,
-        message: 'Por favor completa todos los campos obligatorios',
+        message: `Por favor completa correctamente: ${errorMessages}`,
         severity: 'error'
       });
       return;
@@ -363,27 +378,15 @@ const Checkout: React.FC = () => {
     try {
       setSavingAddress(true);
 
-      const direccionData = {
-        ...formDireccion,
-        fecha_creacion: serverTimestamp(),
-        fecha_actualizacion: serverTimestamp(),
-      };
-
-      const direccionesRef = collection(db, 'usuarios', user.uid, 'direcciones');
-      const newDireccionRef = await addDoc(direccionesRef, direccionData);
+      // Usar el servicio para guardar
+      const newAddress = await addAddress(user.uid, addressData);
 
       // Recargar direcciones
-      const direccionesQuery = query(direccionesRef, orderBy('es_principal', 'desc'));
-      const direccionesSnapshot = await getDocs(direccionesQuery);
-      const direccionesData = direccionesSnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      })) as Direccion[];
-
+      const direccionesData = await getAddresses(user.uid);
       setDirecciones(direccionesData);
 
       // Seleccionar la nueva dirección automáticamente
-      setSelectedAddress(newDireccionRef.id);
+      setSelectedAddress(newAddress.id);
 
       setSnackbar({
         open: true,
@@ -518,12 +521,12 @@ const Checkout: React.FC = () => {
     });
 
     message += `*DIRECCIÓN DE ENVÍO:*\n`;
-    message += `📍 ${selectedAddr?.alias || 'Dirección'}\n`;
+    message += `📍 ${selectedAddr?.apodo || 'Dirección'}\n`;
     message += `📍 ${selectedAddr?.calle} ${selectedAddr?.numero}\n`;
     message += `📍 ${selectedAddr?.comuna}, ${selectedAddr?.region}\n`;
     message += `📞 ${selectedAddr?.telefono}\n`;
-    if (selectedAddr?.instrucciones_entrega) {
-      message += `📝 ${selectedAddr.instrucciones_entrega}\n`;
+    if (selectedAddr?.referencia) {
+      message += `📝 ${selectedAddr.referencia}\n`;
     }
     message += `\n`;
 
@@ -641,7 +644,7 @@ const Checkout: React.FC = () => {
                             <Box>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                                 <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>
-                                  {address.alias || 'Sin nombre'}
+                                  {address.apodo || 'Sin nombre'}
                                 </Typography>
                                 {address.es_principal && (
                                   <Chip
@@ -657,9 +660,9 @@ const Checkout: React.FC = () => {
                               <Typography variant="body2" color="textSecondary">
                                 {address.comuna}, {address.region} - {address.telefono}
                               </Typography>
-                              {address.instrucciones_entrega && (
+                              {address.referencia && (
                                 <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, fontStyle: 'italic' }}>
-                                  📝 {address.instrucciones_entrega}
+                                  📝 {address.referencia}
                                 </Typography>
                               )}
                             </Box>
@@ -941,6 +944,7 @@ const Checkout: React.FC = () => {
                     orderId={`ORD-${Date.now()}`}
                     amount={getTotalPrice()}
                     items={items}
+                    disabled={false}
                     onError={(error) => {
                       setSnackbar({
                         open: true,
@@ -1047,7 +1051,7 @@ const Checkout: React.FC = () => {
                 </Typography>
                 {selectedAddr ? (
                   <>
-                    <Typography variant="body2">{selectedAddr.alias || 'Dirección'}</Typography>
+                    <Typography variant="body2">{selectedAddr.apodo || 'Dirección'}</Typography>
                     <Typography variant="body2" color="textSecondary">
                       {selectedAddr.calle} {selectedAddr.numero}
                     </Typography>
@@ -1057,9 +1061,9 @@ const Checkout: React.FC = () => {
                     <Typography variant="body2" color="textSecondary">
                       {selectedAddr.telefono}
                     </Typography>
-                    {selectedAddr.instrucciones_entrega && (
+                    {selectedAddr.referencia && (
                       <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, fontStyle: 'italic' }}>
-                        📝 {selectedAddr.instrucciones_entrega}
+                        📝 {selectedAddr.referencia}
                       </Typography>
                     )}
                   </>
@@ -1161,31 +1165,35 @@ const Checkout: React.FC = () => {
                 >
                   Atrás
                 </Button>
-                <Button
-                  variant="contained"
-                  onClick={handleNext}
-                  disabled={processing}
-                  startIcon={activeStep === steps.length - 1 && paymentMethod === 'whatsapp' ? <WhatsAppIcon /> : null}
-                  sx={{
-                    background: activeStep === steps.length - 1 ?
-                      paymentMethod === 'whatsapp' ?
-                        'linear-gradient(45deg, #25D366, #128C7E)' :
-                        'linear-gradient(45deg, #4caf50, #66bb6a)' :
-                      'linear-gradient(45deg, #2e5a33, #4a7c59)',
-                    '&:hover': {
+                
+                {/* Si está en el paso de pago y seleccionó "online", no mostrar botón Continuar */}
+                {!(activeStep === steps.length - 1 && paymentMethod === 'online') && (
+                  <Button
+                    variant="contained"
+                    onClick={handleNext}
+                    disabled={processing}
+                    startIcon={activeStep === steps.length - 1 && paymentMethod === 'whatsapp' ? <WhatsAppIcon /> : null}
+                    sx={{
                       background: activeStep === steps.length - 1 ?
                         paymentMethod === 'whatsapp' ?
-                          'linear-gradient(45deg, #128C7E, #075E54)' :
-                          'linear-gradient(45deg, #388e3c, #4caf50)' :
-                        'linear-gradient(45deg, #1a3d1e, #2e5a33)',
-                    },
-                  }}
-                >
-                  {processing ? 'Procesando...' :
-                    activeStep === steps.length - 1 ?
-                      paymentMethod === 'whatsapp' ? 'Enviar Pedido por WhatsApp' : 'Confirmar Compra' :
-                      'Continuar'}
-                </Button>
+                          'linear-gradient(45deg, #25D366, #128C7E)' :
+                          'linear-gradient(45deg, #4caf50, #66bb6a)' :
+                        'linear-gradient(45deg, #2e5a33, #4a7c59)',
+                      '&:hover': {
+                        background: activeStep === steps.length - 1 ?
+                          paymentMethod === 'whatsapp' ?
+                            'linear-gradient(45deg, #128C7E, #075E54)' :
+                            'linear-gradient(45deg, #388e3c, #4caf50)' :
+                          'linear-gradient(45deg, #1a3d1e, #2e5a33)',
+                      },
+                    }}
+                  >
+                    {processing ? 'Procesando...' :
+                      activeStep === steps.length - 1 ?
+                        paymentMethod === 'whatsapp' ? 'Enviar Pedido por WhatsApp' : 'Confirmar Compra' :
+                        'Continuar'}
+                  </Button>
+                )}
               </Box>
             </CardContent>
           </StepCard>
@@ -1277,8 +1285,8 @@ const Checkout: React.FC = () => {
               <TextField
                 fullWidth
                 label="Nombre de la dirección *"
-                value={formDireccion.alias}
-                onChange={(e) => setFormDireccion({ ...formDireccion, alias: e.target.value })}
+                value={formDireccion.apodo}
+                onChange={(e) => setFormDireccion({ ...formDireccion, apodo: e.target.value })}
                 placeholder="Ej: Mi Casa, Oficina"
                 sx={textFieldStyles}
               />
@@ -1286,18 +1294,12 @@ const Checkout: React.FC = () => {
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 fullWidth
-                select
-                label="Tipo de dirección"
-                value={formDireccion.tipo}
-                onChange={(e) => setFormDireccion({ ...formDireccion, tipo: e.target.value as 'casa' | 'trabajo' | 'otro' })}
-                SelectProps={{ native: true }}
-                InputLabelProps={{ shrink: true }}
+                label="Nombre de contacto"
+                value={formDireccion.nombre_contacto}
+                onChange={(e) => setFormDireccion({ ...formDireccion, nombre_contacto: e.target.value })}
+                placeholder="Ej: Juan Pérez"
                 sx={textFieldStyles}
-              >
-                <option value="casa">Casa</option>
-                <option value="trabajo">Trabajo</option>
-                <option value="otro">Otro</option>
-              </TextField>
+              />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
@@ -1363,6 +1365,26 @@ const Checkout: React.FC = () => {
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 fullWidth
+                label="Ciudad *"
+                value={formDireccion.ciudad}
+                onChange={(e) => setFormDireccion({ ...formDireccion, ciudad: e.target.value })}
+                placeholder="Ej: Santiago"
+                sx={textFieldStyles}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                label="Código Postal"
+                value={formDireccion.codigo_postal}
+                onChange={(e) => setFormDireccion({ ...formDireccion, codigo_postal: e.target.value })}
+                placeholder="Ej: 7500000"
+                sx={textFieldStyles}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
                 label="Teléfono de contacto *"
                 value={formDireccion.telefono}
                 onChange={(e) => setFormDireccion({ ...formDireccion, telefono: e.target.value })}
@@ -1376,12 +1398,12 @@ const Checkout: React.FC = () => {
                 }}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
+            <Grid size={{ xs: 12 }}>
               <TextField
                 fullWidth
-                label="Instrucciones de entrega"
-                value={formDireccion.instrucciones_entrega}
-                onChange={(e) => setFormDireccion({ ...formDireccion, instrucciones_entrega: e.target.value })}
+                label="Referencia o instrucciones de entrega"
+                value={formDireccion.referencia}
+                onChange={(e) => setFormDireccion({ ...formDireccion, referencia: e.target.value })}
                 placeholder="Edificio color beige, portón negro, etc."
                 multiline
                 rows={2}

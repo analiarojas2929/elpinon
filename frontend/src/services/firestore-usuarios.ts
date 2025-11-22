@@ -28,6 +28,7 @@ export interface Usuario {
   nombre_completo: string;
   correo_electronico: string;
   telefono?: string;
+  rut?: string; // RUT chileno
   uid_firebase?: string; // Para vincular con Firebase Auth
   id_rol: string; // Referencia a roles_usuario
   fecha_registro: Timestamp;

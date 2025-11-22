@@ -8,29 +8,74 @@ import {
   CardContent,
   Button,
   CircularProgress,
+  Alert,
 } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../config/firebase';
+import {
+  getMercadoPagoPayment,
+  updateMercadoPagoTransaction,
+} from '../../services/mercadopago-service';
 
 const CheckoutSuccess: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [transaccion, setTransaccion] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [paymentVerified, setPaymentVerified] = useState(false);
 
-  const transaccionId = searchParams.get('transaccion_id');
-  const paymentId = searchParams.get('payment_id');
-  const status = searchParams.get('status');
+  // Leer parámetros que MercadoPago envía
+  const transaccionId = searchParams.get('transaccion_id') || searchParams.get('external_reference');
+  const paymentId = searchParams.get('payment_id') || searchParams.get('collection_id');
+  const status = searchParams.get('status') || searchParams.get('collection_status');
 
   useEffect(() => {
-    const loadTransaccion = async () => {
+    const verificarYCargarTransaccion = async () => {
       if (!transaccionId) {
+        setError('No se recibió ID de transacción');
         setLoading(false);
         return;
       }
 
       try {
+        // Si tenemos payment_id, verificar el pago primero
+        if (paymentId && !paymentVerified) {
+          console.log('🔍 Verificando pago con ID:', paymentId);
+          
+          try {
+            const pago = await getMercadoPagoPayment(paymentId);
+            console.log('✅ Pago verificado:', pago);
+
+            // Mapear estado de MercadoPago a nuestro estado
+            let estadoInterno: 'approved' | 'in_process' | 'rejected' | 'cancelled' = 'in_process';
+            
+            if (pago.status === 'approved') {
+              estadoInterno = 'approved';
+            } else if (pago.status === 'in_process' || pago.status === 'pending') {
+              estadoInterno = 'in_process';
+            } else if (pago.status === 'cancelled' || pago.status === 'refunded') {
+              estadoInterno = 'cancelled';
+            } else {
+              estadoInterno = 'rejected';
+            }
+
+            // Actualizar transacción en Firestore
+            await updateMercadoPagoTransaction(transaccionId, {
+              estado: estadoInterno,
+              mercadopago_payment_id: paymentId,
+            });
+
+            setPaymentVerified(true);
+          } catch (err: any) {
+            console.error('⚠️ Error verificando pago:', err);
+            // Continuar cargando la transacción aunque falle la verificación
+          }
+        }
+
+        // Cargar transacción desde Firestore
         const transaccionRef = doc(db, 'transacciones', transaccionId);
         const transaccionSnap = await getDoc(transaccionRef);
 
@@ -39,16 +84,19 @@ const CheckoutSuccess: React.FC = () => {
             id: transaccionSnap.id,
             ...transaccionSnap.data()
           });
+        } else {
+          setError('No se encontró la transacción');
         }
-      } catch (error) {
-        console.error('Error al cargar transacción:', error);
+      } catch (error: any) {
+        console.error('Error al procesar:', error);
+        setError(error.message || 'Error al procesar la transacción');
       } finally {
         setLoading(false);
       }
     };
 
-    loadTransaccion();
-  }, [transaccionId]);
+    verificarYCargarTransaccion();
+  }, [transaccionId, paymentId, paymentVerified]);
 
   if (loading) {
     return (

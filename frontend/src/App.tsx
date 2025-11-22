@@ -22,9 +22,9 @@ import RegisterPage from './components/auth/RegisterPage';
 // Componentes del cliente
 import CustomerDashboard from './components/customer/CustomerDashboard';
 import Checkout from './components/checkout/Checkout';
-import CheckoutSuccess from './components/checkout/CheckoutSuccess';
-import CheckoutFailure from './components/checkout/CheckoutFailure';
-import CheckoutPending from './components/checkout/CheckoutPending';
+import CheckoutSuccess from './pages/CheckoutSuccess';
+import CheckoutFailure from './pages/CheckoutFailure';
+import CheckoutPending from './pages/CheckoutPending';
 
 // Componentes privados (dashboard de administrador)
 import Layout from './components/admin/dashboard/Layout';

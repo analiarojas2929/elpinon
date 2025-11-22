@@ -1,6 +1,8 @@
 // FirebaseAuthContext.tsx - Context para autenticación con Firebase
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { firebaseAuthSimpleService as firebaseAuthService, UserProfile } from '../services/firebaseAuthSimple';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../config/firebase';
 
 interface RegisterData {
   email: string;
@@ -9,6 +11,7 @@ interface RegisterData {
   firstName?: string;
   lastName?: string;
   telefono?: string;
+  rut?: string;
   direccion?: string;
   rol?: 'cliente' | 'admin' | 'repartidor';
 }
@@ -75,8 +78,24 @@ export const FirebaseAuthProvider: React.FC<FirebaseAuthProviderProps> = ({ chil
   const register = async (userData: RegisterData) => {
     setLoading(true);
     try {
-      const { email, password, displayName, ...additionalData } = userData;
+      const { email, password, displayName, rut, telefono, ...additionalData } = userData;
       const userProfile = await firebaseAuthService.register(email, password, displayName, additionalData);
+      
+      // Crear documento del usuario en Firestore con todos los datos
+      const userDocRef = doc(db, 'usuarios', userProfile.uid);
+      await setDoc(userDocRef, {
+        nombre_completo: displayName,
+        correo_electronico: email,
+        telefono: telefono || '',
+        rut: rut || '',
+        uid_firebase: userProfile.uid,
+        id_rol: 'cliente',
+        idioma_preferido: 'es',
+        esta_activo: true,
+        fecha_registro: serverTimestamp(),
+        fecha_actualizacion: serverTimestamp(),
+      }, { merge: true });
+      
       setUser(userProfile);
     } catch (error) {
       console.error('Error en registro:', error);
