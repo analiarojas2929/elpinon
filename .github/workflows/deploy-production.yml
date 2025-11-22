@@ -47,13 +47,14 @@ jobs:
           REACT_APP_BACKEND_URL: ${{ secrets.REACT_APP_BACKEND_URL }}
         run: npm run build
 
-      - name:  Deploy to Firebase Hosting
+      - name: 🚀 Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ABARROTE_1B0CE }}
           channelId: live
           projectId: abarrote-1b0ce
+          entryPoint: ./frontend
 
       - name: ✅ Deployment Success
         run: |
