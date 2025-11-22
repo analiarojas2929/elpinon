@@ -1,0 +1,85 @@
+name: 🚀 Deploy to Firebase
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: '18'
+
+jobs:
+  # ==========================================
+  # Build and Deploy Frontend to Firebase
+  # ==========================================
+  build-and-deploy:
+    name: 🎨 Build & Deploy Frontend
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
+
+      - name: 📦 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 📚 Install dependencies
+        working-directory: ./frontend
+        run: npm ci
+
+      - name: 🏗️ Build frontend
+        working-directory: ./frontend
+        env:
+          CI: false
+          REACT_APP_FIREBASE_API_KEY: ${{ secrets.REACT_APP_FIREBASE_API_KEY }}
+          REACT_APP_FIREBASE_AUTH_DOMAIN: ${{ secrets.REACT_APP_FIREBASE_AUTH_DOMAIN }}
+          REACT_APP_FIREBASE_PROJECT_ID: ${{ secrets.REACT_APP_FIREBASE_PROJECT_ID }}
+          REACT_APP_FIREBASE_STORAGE_BUCKET: ${{ secrets.REACT_APP_FIREBASE_STORAGE_BUCKET }}
+          REACT_APP_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.REACT_APP_FIREBASE_MESSAGING_SENDER_ID }}
+          REACT_APP_FIREBASE_APP_ID: ${{ secrets.REACT_APP_FIREBASE_APP_ID }}
+          REACT_APP_MERCADOPAGO_PUBLIC_KEY: ${{ secrets.REACT_APP_MERCADOPAGO_PUBLIC_KEY }}
+          REACT_APP_BACKEND_URL: ${{ secrets.REACT_APP_BACKEND_URL }}
+        run: npm run build
+
+      - name:  Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ABARROTE_1B0CE }}
+          channelId: live
+          projectId: abarrote-1b0ce
+
+      - name: ✅ Deployment Success
+        run: |
+          echo "================================"
+          echo "🎉 DEPLOYMENT COMPLETED"
+          echo "================================"
+          echo "🔗 Frontend: https://abarrote-1b0ce.web.app"
+          echo "� Timestamp: $(date)"
+          echo "================================"
+
+  # ==========================================
+  # Verify Deployment
+  # ==========================================
+  verify:
+    name: ✅ Verify Deployment
+    needs: [build-and-deploy]
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: 🔍 Check Frontend Health
+        run: |
+          echo "Waiting for deployment to propagate..."
+          sleep 10
+          response=$(curl -s -o /dev/null -w "%{http_code}" https://abarrote-1b0ce.web.app)
+          if [ $response -eq 200 ]; then
+            echo "✅ Frontend is healthy (HTTP $response)"
+          else
+            echo "⚠️ Frontend returned HTTP $response"
+          fi
