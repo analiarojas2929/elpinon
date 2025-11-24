@@ -1,0 +1,14 @@
+# Firebase App Hosting configuration
+# https://firebase.google.com/docs/app-hosting
+
+# Especifica el directorio raíz de tu aplicación
+runConfig:
+  # El directorio donde está tu aplicación React
+  rootDirectory: frontend
+
+# Configuración de build
+env:
+  - variable: NODE_VERSION
+    value: "20"
+  - variable: CI
+    value: "false"
