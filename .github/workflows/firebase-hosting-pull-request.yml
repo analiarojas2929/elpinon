@@ -33,3 +33,4 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ABARROTE_1B0CE }}
           projectId: abarrote-1b0ce
           entryPoint: ./frontend
+          target: elpinon

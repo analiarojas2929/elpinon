@@ -55,6 +55,7 @@ jobs:
           channelId: live
           projectId: abarrote-1b0ce
           entryPoint: ./frontend
+          target: elpinon
 
       - name: ✅ Deployment Success
         run: |
