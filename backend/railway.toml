@@ -1,0 +1,13 @@
+# Configuración para Railway - El Piñón Backend
+
+# Root directory donde está el código del backend
+[build]
+builder = "NIXPACKS"
+buildCommand = "pip install -r requirements.txt"
+
+[deploy]
+startCommand = "gunicorn abarrotes_api.wsgi --bind 0.0.0.0:$PORT"
+healthcheckPath = "/api/health/"
+healthcheckTimeout = 100
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10
