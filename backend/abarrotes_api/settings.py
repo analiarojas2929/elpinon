@@ -240,7 +240,14 @@ CORS_ALLOW_CREDENTIALS = True
 
 # Security settings para producción
 if not DEBUG:
-    SECURE_SSL_REDIRECT = True
+    # Railway maneja HTTPS externamente, así que NO forzamos SSL redirect
+    SECURE_SSL_REDIRECT = False
+    
+    # Configuración para proxy reverso (Railway)
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    USE_X_FORWARDED_HOST = True
+    USE_X_FORWARDED_PORT = True
+    
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_BROWSER_XSS_FILTER = True
