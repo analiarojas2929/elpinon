@@ -1,11 +1,12 @@
 # Configuración para Railway - El Piñón Backend
+# Railway ejecuta desde el directorio 'backend' como root
 
 [build]
 builder = "DOCKERFILE"
-dockerfilePath = "Dockerfile"
+dockerfilePath = "./Dockerfile"
 
 [deploy]
-startCommand = "python manage.py migrate && gunicorn abarrotes_api.wsgi --bind 0.0.0.0:$PORT"
+startCommand = "python manage.py migrate && gunicorn abarrotes_api.wsgi --bind 0.0.0.0:$PORT --workers 3 --timeout 120"
 healthcheckPath = "/api/health/"
 healthcheckTimeout = 100
 restartPolicyType = "ON_FAILURE"
