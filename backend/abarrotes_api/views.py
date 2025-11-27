@@ -181,3 +181,14 @@ def home(request):
         'admin': '/admin/',
         'status': 'active'
     })
+
+
+def health_check(request):
+    """
+    Health check endpoint para Railway y monitoreo
+    """
+    return JsonResponse({
+        'status': 'healthy',
+        'service': 'abarrotes-api',
+        'version': '1.0.0'
+    })

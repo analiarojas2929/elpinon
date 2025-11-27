@@ -32,6 +32,7 @@ ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') + [
     '.up.railway.app',
     'almacenlocal.com',
     'www.almacenlocal.com',
+    'elpinon.almacenlocal.com',
 ]
 
 
