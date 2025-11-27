@@ -3,7 +3,7 @@ import { Box, Container, Typography, Card, CardContent, Button } from '@mui/mate
 import { styled } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
 import { useAuthModal } from '../auth/AuthManager';
-import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
+// import eliminado: usar solo AuthContext
 import PublicNavigation from '../navigation/PublicNavigation';
 
 // Styled Components

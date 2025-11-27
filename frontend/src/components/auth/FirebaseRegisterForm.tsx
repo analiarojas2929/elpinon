@@ -6,7 +6,7 @@ import {
 } from '@mui/material';
 import { Visibility, VisibilityOff, Google } from '@mui/icons-material';
 import { Link, useNavigate } from 'react-router-dom';
-import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
+import { useAuth } from '../../context/AuthContext';
 import { 
   validateUsername, 
   validateEmail, 
@@ -56,7 +56,7 @@ const FirebaseRegisterForm: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showPassword2, setShowPassword2] = useState(false);
   
-  const { register, loginWithGoogle } = useFirebaseAuth();
+  const { register, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
 
   const handleClickShowPassword = () => {
@@ -172,11 +172,12 @@ const FirebaseRegisterForm: React.FC = () => {
 
     try {
       await register({
+        username: formData.email,
         email: formData.email,
         password: formData.password,
-        displayName: `${formData.firstName} ${formData.lastName}`.trim(),
-        firstName: formData.firstName,
-        lastName: formData.lastName,
+        password2: formData.password2,
+        first_name: formData.firstName,
+        last_name: formData.lastName,
         telefono: formData.telefono,
         direccion: formData.direccion,
         rol: formData.rol
@@ -195,8 +196,10 @@ const FirebaseRegisterForm: React.FC = () => {
     setError('');
 
     try {
-      await loginWithGoogle();
-      navigate('/dashboard');
+      // TODO: Implementar Google OAuth
+      setError('Registro con Google en desarrollo');
+      // await loginWithGoogle(googleToken);
+      // navigate('/dashboard');
     } catch (error: any) {
       console.error('Error con Google:', error);
       setError(error.message || 'Error al registrarse con Google');

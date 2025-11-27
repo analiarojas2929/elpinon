@@ -46,24 +46,27 @@ import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import AddIcon from '@mui/icons-material/Add';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
-import { Producto } from '../../services/firestore-productos';
-import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
+import { Producto } from '../../services/productos';
+import { useAuth } from '../../hooks/useAuth';
 import { WHATSAPP_BUSINESS_NUMBER } from '../../config/whatsapp';
 import MercadoPagoButton from './MercadoPagoButton';
 import GooglePayButton from './GooglePayButton';
-import { db } from '../../config/firebase';
-import { collection, query, where, getDocs, orderBy, addDoc, serverTimestamp } from 'firebase/firestore';
 import { 
-  getAddresses, 
-  addAddress, 
-  deleteAddress, 
-  setDefaultAddress,
-  formatAddress,
-  validateAddress,
-  Address,
-  AddressFormData
-} from '../../services/address-service';
-import { migrateUserAddresses } from '../../scripts/migrate-addresses';
+  getDirecciones,
+  createDireccion,
+  Direccion,
+  DireccionFormData,
+  validateDireccion,
+} from '../../services/direcciones';
+import {
+  getMetodosPago,
+  MetodoPago,
+} from '../../services/metodosPago';
+import {
+  createPedido,
+  CrearPedidoData,
+} from '../../services/pedidos';
+import { Region, Comuna, getRegiones, getComunas, getComunasByRegion as getComunasByRegionAPI } from '../../services/regiones';
 
 // Helper functions locales
 const formatPrice = (price: number): string => {
@@ -76,7 +79,7 @@ const formatPrice = (price: number): string => {
 };
 
 const getProductImage = (producto: Producto): string => {
-  return producto.url_imagen || '/assets/producto-placeholder.png';
+  return producto.imagen || '/assets/producto-placeholder.png';
 };
 
 const CheckoutContainer = styled(Container)({
@@ -173,34 +176,7 @@ const steps = [
   'Confirmar Compra'
 ];
 
-// Interfaces para los datos de Firestore
-// Usando Address del servicio address-service.ts
-type Direccion = Address;
-
-interface MetodoPago {
-  id: string;
-  tipo: 'tarjeta_credito' | 'tarjeta_debito' | 'google_pay' | 'mercado_pago';
-  apodo?: string;
-  banco?: string;
-  ultimos_digitos?: string;
-  email_wallet?: string;
-  es_principal: boolean;
-  verificado?: boolean;
-}
-
-interface Region {
-  id: string;
-  nombre: string;
-  codigo: string;
-}
-
-interface Comuna {
-  id: string;
-  nombre: string;
-  region_id: string;
-}
-
-const emptyDireccion: Omit<Direccion, 'id' | 'fecha_creacion' | 'fecha_actualizacion'> = {
+const emptyDireccion: DireccionFormData = {
   apodo: '',
   calle: '',
   numero: '',
@@ -217,20 +193,25 @@ const emptyDireccion: Omit<Direccion, 'id' | 'fecha_creacion' | 'fecha_actualiza
 const Checkout: React.FC = () => {
   const navigate = useNavigate();
   const { items, getTotalItems, getTotalPrice, clearCart } = useCart();
-  const { user } = useFirebaseAuth();
+  const { user } = useAuth();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  
+  // Debug logs
+  console.log('🛒 Checkout - Items en carrito:', items.length);
+  console.log('👤 Checkout - Usuario autenticado:', !!user);
+  console.log('📦 Checkout - Items:', items);
   const [activeStep, setActiveStep] = useState(0);
-  const [selectedAddress, setSelectedAddress] = useState('');
+  const [selectedAddress, setSelectedAddress] = useState<number | null>(null);
   const [selectedPayment, setSelectedPayment] = useState('mercadopago');
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('');
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<number | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'whatsapp' | 'online'>('online');
   const [processing, setProcessing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [direcciones, setDirecciones] = useState<Direccion[]>([]);
   const [metodosPago, setMetodosPago] = useState<MetodoPago[]>([]);
   const [dialogDireccionOpen, setDialogDireccionOpen] = useState(false);
-  const [formDireccion, setFormDireccion] = useState(emptyDireccion);
+  const [formDireccion, setFormDireccion] = useState<DireccionFormData>(emptyDireccion);
   const [regiones, setRegiones] = useState<Region[]>([]);
   const [comunas, setComunas] = useState<Comuna[]>([]);
   const [comunasFiltradas, setComunasFiltradas] = useState<Comuna[]>([]);
@@ -240,6 +221,36 @@ const Checkout: React.FC = () => {
     message: '',
     severity: 'success' as 'success' | 'error' | 'warning' | 'info'
   });
+
+  // Cargar regiones y comunas desde la BD
+  useEffect(() => {
+    const loadRegionesYComunas = async () => {
+      try {
+        const [regionesData, comunasData] = await Promise.all([
+          getRegiones(),
+          getComunas()
+        ]);
+        
+        console.log('Regiones cargadas:', regionesData);
+        console.log('Comunas cargadas:', comunasData);
+        
+        // Asegurarnos de que sean arrays
+        setRegiones(Array.isArray(regionesData) ? regionesData : []);
+        setComunas(Array.isArray(comunasData) ? comunasData : []);
+      } catch (error) {
+        console.error('Error al cargar regiones y comunas:', error);
+        setRegiones([]);
+        setComunas([]);
+        setSnackbar({
+          open: true,
+          message: 'Error al cargar regiones y comunas',
+          severity: 'error'
+        });
+      }
+    };
+    
+    loadRegionesYComunas();
+  }, []);
 
   // Cargar direcciones y métodos de pago del usuario
   useEffect(() => {
@@ -252,63 +263,42 @@ const Checkout: React.FC = () => {
       try {
         setLoading(true);
 
-        // Cargar regiones
-        const regionesRef = collection(db, 'regiones');
-        const regionesSnapshot = await getDocs(regionesRef);
-        const regionesData: Region[] = [];
-        regionesSnapshot.forEach((doc) => {
-          regionesData.push({
-            id: doc.id,
-            ...doc.data()
-          } as Region);
-        });
-        setRegiones(regionesData);
-
-        // Cargar comunas
-        const comunasRef = collection(db, 'comunas');
-        const comunasSnapshot = await getDocs(comunasRef);
-        const comunasData: Comuna[] = [];
-        comunasSnapshot.forEach((doc) => {
-          comunasData.push({
-            id: doc.id,
-            ...doc.data()
-          } as Comuna);
-        });
-        setComunas(comunasData);
-
-        // Migrar direcciones antiguas antes de cargarlas
-        try {
-          await migrateUserAddresses(user.uid);
-        } catch (migrationError) {
-          console.warn('⚠️  Error en migración de direcciones (no crítico):', migrationError);
-        }
-
-        // Cargar direcciones usando el servicio
-        const direccionesData = await getAddresses(user.uid);
-        setDirecciones(direccionesData);
+        // Cargar direcciones desde Django
+        const direccionesData = await getDirecciones();
+        console.log('Direcciones cargadas:', direccionesData);
+        
+        // Asegurarnos de que sea un array
+        const direccionesArray = Array.isArray(direccionesData) ? direccionesData : [];
+        setDirecciones(direccionesArray);
 
         // Seleccionar la dirección predeterminada o la primera
-        const defaultDir = direccionesData.find(d => d.es_principal);
+        const defaultDir = direccionesArray.find(d => d.es_principal);
         if (defaultDir) {
           setSelectedAddress(defaultDir.id);
-        } else if (direccionesData.length > 0) {
-          setSelectedAddress(direccionesData[0].id);
+        } else if (direccionesArray.length > 0) {
+          setSelectedAddress(direccionesArray[0].id);
         }
 
-        // Cargar métodos de pago
-        const metodosRef = collection(db, 'usuarios', user.uid, 'metodos_pago');
-        const metodosQuery = query(metodosRef, orderBy('es_principal', 'desc'));
-        const metodosSnapshot = await getDocs(metodosQuery);
+        // Cargar métodos de pago desde Django
+        const metodosData = await getMetodosPago();
+        console.log('Métodos de pago cargados:', metodosData);
+        
+        // Asegurarnos de que sea un array
+        const metodosArray = Array.isArray(metodosData) ? metodosData : [];
+        setMetodosPago(metodosArray);
 
-        const metodosData = metodosSnapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        })) as MetodoPago[];
-
-        setMetodosPago(metodosData);
+        // Seleccionar el método de pago predeterminado o el primero
+        const defaultMetodo = metodosArray.find(m => m.es_principal);
+        if (defaultMetodo) {
+          setSelectedPaymentMethod(defaultMetodo.id);
+        } else if (metodosArray.length > 0) {
+          setSelectedPaymentMethod(metodosArray[0].id);
+        }
 
       } catch (error) {
         console.error('Error al cargar datos del usuario:', error);
+        setDirecciones([]);
+        setMetodosPago([]);
         setSnackbar({
           open: true,
           message: 'Error al cargar tus datos. Por favor, recarga la página.',
@@ -349,22 +339,23 @@ const Checkout: React.FC = () => {
   const handleSaveDireccion = async () => {
     if (!user) return;
 
-    // Preparar datos en el formato del servicio
-    const addressData: AddressFormData = {
-      calle: formDireccion.calle || '',
-      numero: formDireccion.numero || '',
-      comuna: formDireccion.comuna || '',
-      ciudad: formDireccion.comuna || '', // Usar comuna como ciudad por ahora
-      region: formDireccion.region || '',
-      referencia: formDireccion.referencia || '',
-      telefono: formDireccion.telefono || '',
-      nombre_contacto: user.displayName || '',
-      apodo: formDireccion.apodo || '',
+    // Preparar datos en el formato del servicio, limpiando espacios en blanco
+    const addressData: DireccionFormData = {
+      calle: (formDireccion.calle || '').trim(),
+      numero: (formDireccion.numero || '').trim(),
+      comuna: (formDireccion.comuna || '').trim(),
+      ciudad: (formDireccion.ciudad || formDireccion.comuna || '').trim(),
+      region: (formDireccion.region || '').trim(),
+      codigo_postal: (formDireccion.codigo_postal || '').trim(),
+      referencia: (formDireccion.referencia || '').trim(),
+      telefono: (formDireccion.telefono || '').trim(),
+      nombre_contacto: (formDireccion.nombre_contacto || user.first_name + ' ' + user.last_name || user.email || '').trim(),
+      apodo: (formDireccion.apodo || '').trim(),
       es_principal: formDireccion.es_principal || false,
     };
 
     // Validar usando el servicio
-    const { valid, errors } = validateAddress(addressData);
+    const { valid, errors } = validateDireccion(addressData);
     if (!valid) {
       const errorMessages = Object.values(errors).join(', ');
       setSnackbar({
@@ -378,11 +369,13 @@ const Checkout: React.FC = () => {
     try {
       setSavingAddress(true);
 
-      // Usar el servicio para guardar
-      const newAddress = await addAddress(user.uid, addressData);
+      console.log('📤 Enviando datos de dirección:', addressData);
+
+      // Usar el servicio de Django para guardar
+      const newAddress = await createDireccion(addressData);
 
       // Recargar direcciones
-      const direccionesData = await getAddresses(user.uid);
+      const direccionesData = await getDirecciones();
       setDirecciones(direccionesData);
 
       // Seleccionar la nueva dirección automáticamente
@@ -395,11 +388,34 @@ const Checkout: React.FC = () => {
       });
 
       handleCloseDialogDireccion();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error al guardar dirección:', error);
+      
+      // Extraer mensaje de error específico del backend
+      let errorMessage = 'Error al guardar la dirección. Intenta nuevamente.';
+      
+      if (error.response?.data) {
+        const errorData = error.response.data;
+        // Si es un objeto con campos, mostrar el primer error
+        if (typeof errorData === 'object' && !Array.isArray(errorData)) {
+          const firstError = Object.values(errorData)[0];
+          if (Array.isArray(firstError)) {
+            errorMessage = firstError[0];
+          } else if (typeof firstError === 'string') {
+            errorMessage = firstError;
+          }
+        } else if (typeof errorData === 'string') {
+          errorMessage = errorData;
+        } else if (errorData.detail) {
+          errorMessage = errorData.detail;
+        } else if (errorData.message) {
+          errorMessage = errorData.message;
+        }
+      }
+      
       setSnackbar({
         open: true,
-        message: 'Error al guardar la dirección. Intenta nuevamente.',
+        message: errorMessage,
         severity: 'error'
       });
     } finally {
@@ -436,6 +452,34 @@ const Checkout: React.FC = () => {
     );
   }
 
+  // Verificar autenticación
+  if (!user && !loading) {
+    return (
+      <CheckoutContainer maxWidth="md">
+        <Card sx={{ textAlign: 'center', p: 4, borderRadius: '20px' }}>
+          <Typography variant="h5" gutterBottom>
+            Debes iniciar sesión
+          </Typography>
+          <Typography variant="body1" color="textSecondary" sx={{ mb: 3 }}>
+            Inicia sesión para continuar con tu compra
+          </Typography>
+          <Button
+            variant="contained"
+            onClick={() => navigate('/login')}
+            sx={{
+              background: 'linear-gradient(45deg, #2e5a33, #4a7c59)',
+              '&:hover': {
+                background: 'linear-gradient(45deg, #1a3d1e, #2e5a33)',
+              },
+            }}
+          >
+            Iniciar Sesión
+          </Button>
+        </Card>
+      </CheckoutContainer>
+    );
+  }
+
   // Mostrar loading mientras se cargan los datos
   if (loading) {
     return (
@@ -465,40 +509,66 @@ const Checkout: React.FC = () => {
       return;
     }
 
+    // Validar que se haya seleccionado dirección y método de pago
+    if (!selectedAddress) {
+      setSnackbar({
+        open: true,
+        message: 'Por favor selecciona una dirección de envío',
+        severity: 'warning'
+      });
+      return;
+    }
+
+    if (!selectedPaymentMethod) {
+      setSnackbar({
+        open: true,
+        message: 'Por favor selecciona un método de pago',
+        severity: 'warning'
+      });
+      return;
+    }
+
     setProcessing(true);
 
-    // Simular proceso de pago
     try {
-      await new Promise(resolve => setTimeout(resolve, 3000));
+      // Preparar productos para el pedido
+      const productosData = items.map(item => ({
+        producto: item.product.id,
+        cantidad: item.quantity,
+        precio_unitario: parseFloat(item.product.precio_venta.toString())
+      }));
 
-      // Crear el pedido
-      const order = {
-        id: `ORD-${Date.now()}`,
-        productos: items,
-        total: getTotalPrice(),
-        direccion: direcciones.find(addr => addr.id === selectedAddress),
-        metodoPago: selectedPayment,
-        fecha: new Date().toISOString(),
+      // Crear datos del pedido
+      const pedidoData: CrearPedidoData = {
+        productos: productosData,
+        direccion_envio: selectedAddress,
+        metodo_pago: selectedPaymentMethod,
+        notas: '', // Puedes agregar un campo de notas si lo necesitas
       };
+
+      // Crear el pedido en Django
+      const pedido = await createPedido(pedidoData);
 
       // Limpiar carrito
       clearCart();
 
       setSnackbar({
         open: true,
-        message: `¡Compra realizada exitosamente! Pedido #${order.id}`,
+        message: `¡Compra realizada exitosamente! Pedido #${pedido.numero_pedido}`,
         severity: 'success'
       });
 
-      // Redirigir a página de éxito o mi cuenta
+      // Redirigir a página de éxito
       setTimeout(() => {
-        navigate('/mi-cuenta?tab=1'); // Tab de pedidos
+        navigate(`/checkout/success/${pedido.id}`);
       }, 2000);
 
-    } catch (error) {
+    } catch (error: any) {
+      console.error('Error al procesar la compra:', error);
+      const errorMessage = error?.response?.data?.error || error?.message || 'Error al procesar la compra. Intenta nuevamente.';
       setSnackbar({
         open: true,
-        message: 'Error al procesar la compra. Intenta nuevamente.',
+        message: errorMessage,
         severity: 'error'
       });
     } finally {
@@ -514,10 +584,10 @@ const Checkout: React.FC = () => {
     message += `*PRODUCTOS:*\n`;
 
     items.forEach((item, index) => {
-      message += `${index + 1}. ${item.product.nombre_producto}\n`;
+      message += `${index + 1}. ${item.product.nombre}\n`;
       message += `   Cantidad: ${item.quantity}\n`;
-      message += `   Precio: ${formatPrice(item.product.precio)} c/u\n`;
-      message += `   Subtotal: ${formatPrice(Number(item.product.precio) * item.quantity)}\n\n`;
+      message += `   Precio: ${formatPrice(item.product.precio_venta)} c/u\n`;
+      message += `   Subtotal: ${formatPrice(Number(item.product.precio_venta) * item.quantity)}\n\n`;
     });
 
     message += `*DIRECCIÓN DE ENVÍO:*\n`;
@@ -567,22 +637,22 @@ const Checkout: React.FC = () => {
             </Typography>
             <List>
               {items.map((item, index) => (
-                <React.Fragment key={item.product.id_producto}>
+                <React.Fragment key={item.product.id}>
                   <ListItem>
                     <ListItemAvatar>
                       <Avatar
                         src={getProductImage(item.product)}
-                        alt={item.product.nombre_producto}
+                        alt={item.product.nombre}
                         sx={{ width: 60, height: 60, borderRadius: '12px' }}
                       />
                     </ListItemAvatar>
                     <ListItemText
-                      primary={item.product.nombre_producto}
-                      secondary={`Cantidad: ${item.quantity} - ${formatPrice(item.product.precio)} c/u`}
+                      primary={item.product.nombre}
+                      secondary={`Cantidad: ${item.quantity} - ${formatPrice(item.product.precio_venta)} c/u`}
                       sx={{ ml: 2 }}
                     />
                     <Typography variant="subtitle1" sx={{ fontWeight: 'bold', color: '#2e5a33' }}>
-                      {formatPrice(Number(item.product.precio) * item.quantity)}
+                      {formatPrice(Number(item.product.precio_venta) * item.quantity)}
                     </Typography>
                   </ListItem>
                   {index < items.length - 1 && <Divider />}
@@ -625,7 +695,7 @@ const Checkout: React.FC = () => {
               <FormControl component="fieldset" fullWidth>
                 <RadioGroup
                   value={selectedAddress}
-                  onChange={(e) => setSelectedAddress(e.target.value)}
+                  onChange={(e) => setSelectedAddress(parseInt(e.target.value))}
                 >
                   {direcciones.map((address) => (
                     <Card
@@ -829,7 +899,7 @@ const Checkout: React.FC = () => {
                     </Typography>
                     <RadioGroup
                       value={selectedPaymentMethod}
-                      onChange={(e) => setSelectedPaymentMethod(e.target.value)}
+                      onChange={(e) => setSelectedPaymentMethod(parseInt(e.target.value))}
                     >
                       {metodosPago.map((metodo) => (
                         <Card
@@ -844,7 +914,7 @@ const Checkout: React.FC = () => {
                               boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
                             },
                           }}
-                          onClick={() => setSelectedPaymentMethod(metodo.id || '')}
+                          onClick={() => setSelectedPaymentMethod(metodo.id)}
                         >
                           <CardContent sx={{ display: 'flex', alignItems: 'center', py: 2 }}>
                             <FormControlLabel
@@ -1032,8 +1102,8 @@ const Checkout: React.FC = () => {
                   📦 Productos ({getTotalItems()})
                 </Typography>
                 {items.slice(0, 3).map(item => (
-                  <Typography key={item.product.id_producto} variant="body2" color="textSecondary">
-                    • {item.product.nombre_producto} x{item.quantity}
+                  <Typography key={item.product.id} variant="body2" color="textSecondary">
+                    • {item.product.nombre} x{item.quantity}
                   </Typography>
                 ))}
                 {items.length > 3 && (

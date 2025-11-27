@@ -2,18 +2,12 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
-
-// Solo Firebase Auth por ahora para evitar conflictos
-import { FirebaseAuthProvider } from './context/FirebaseAuthContext';
-
-// Componentes de Firebase
+import { Box, Typography, Button } from '@mui/material';
+import { useAuth } from './context/AuthContext';
 import LoginPage from './components/auth/LoginPage';
 import RegisterPage from './components/auth/RegisterPage';
 
-// Componente simple para dashboard
-import { Box, Typography, Button } from '@mui/material';
-import { useFirebaseAuth } from './context/FirebaseAuthContext';
-
+// Tema personalizado
 const theme = createTheme({
   palette: {
     primary: {
@@ -37,24 +31,22 @@ const theme = createTheme({
   },
 });
 
-// Componente Dashboard simplificado para pruebas
+// Componente Dashboard simplificado
 const SimpleDashboard: React.FC = () => {
-  const { user, logout } = useFirebaseAuth();
-
+  const { user, logout } = useAuth();
+  
   return (
-    <Box sx={{ p: 3 }}>
+    <Box sx={{ p: 4 }}>
       <Typography variant="h4" gutterBottom>
-        ¡Bienvenido, {user?.displayName || user?.email}!
+        ¡Bienvenido, {user?.nombre || user?.email || 'Usuario'}!
       </Typography>
       <Typography variant="body1" sx={{ mb: 2 }}>
-        Has iniciado sesión correctamente con Firebase.
+        Has iniciado sesión correctamente.
       </Typography>
       <Typography variant="body2" sx={{ mb: 3 }}>
         <strong>Email:</strong> {user?.email}<br />
-        <strong>Nombre:</strong> {user?.firstName}<br />
-        <strong>Apellido:</strong> {user?.lastName}<br />
-        <strong>Teléfono:</strong> {user?.telefono}<br />
-        <strong>Rol:</strong> {user?.rol}
+        <strong>Nombre:</strong> {user?.nombre || 'No especificado'}<br />
+        <strong>Rol:</strong> {user?.rol}<br />
       </Typography>
       <Button variant="contained" onClick={logout}>
         Cerrar Sesión
@@ -63,10 +55,10 @@ const SimpleDashboard: React.FC = () => {
   );
 };
 
-// Ruta protegida simplificada
+// Ruta protegida
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, loading } = useFirebaseAuth();
-
+  const { user, loading } = useAuth();
+  
   if (loading) {
     return (
       <Box display="flex" justifyContent="center" alignItems="center" minHeight="100vh">
@@ -74,11 +66,11 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
       </Box>
     );
   }
-
+  
   if (!user) {
     return <Navigate to="/login" replace />;
   }
-
+  
   return <>{children}</>;
 };
 
@@ -86,28 +78,18 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <FirebaseAuthProvider>
-        <Router>
-          <Routes>
-            {/* Rutas de autenticación */}
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            
-            {/* Dashboard protegido */}
-            <Route 
-              path="/dashboard" 
-              element={
-                <ProtectedRoute>
-                  <SimpleDashboard />
-                </ProtectedRoute>
-              } 
-            />
-            
-            {/* Redirigir a login por defecto */}
-            <Route path="*" element={<Navigate to="/login" replace />} />
-          </Routes>
-        </Router>
-      </FirebaseAuthProvider>
+      <Router>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/dashboard" element={
+            <ProtectedRoute>
+              <SimpleDashboard />
+            </ProtectedRoute>
+          } />
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </Router>
     </ThemeProvider>
   );
 }

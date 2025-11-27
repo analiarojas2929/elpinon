@@ -1,4 +1,3 @@
-// components/navigation/HamburgerMenu.tsx
 import React, { useState, useEffect } from 'react';
 import {
   AppBar,
@@ -36,10 +35,9 @@ import {
 } from '@mui/icons-material';
 import { styled } from '@mui/material/styles';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
+import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useUserRole } from '../../hooks/useUserRole';
-import { auth } from '../../config/firebase';
 
 // Styled Components
 const StyledAppBar = styled(AppBar)({
@@ -128,12 +126,11 @@ const HamburgerMenu: React.FC = () => {
   const location = useLocation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  const { user, logout } = useFirebaseAuth();
+  const { user, logout } = useAuth();
   const { getTotalItems } = useCart();
   
-  // Obtener el rol del usuario
-  const firebaseUser = auth.currentUser;
-  const { isAdmin, loading: roleLoading } = useUserRole(firebaseUser);
+  // Obtener el rol del usuario de Django
+  const { isAdmin, loading: roleLoading } = useUserRole(user);
 
   // Forzar re-render cuando cambie isAdmin
   useEffect(() => {
@@ -142,7 +139,7 @@ const HamburgerMenu: React.FC = () => {
     }
   }, [isAdmin, roleLoading]);
 
-  console.log('🔍 HamburgerMenu - isAdmin:', isAdmin, 'loading:', roleLoading, 'adminChecked:', adminChecked);
+  console.log('🔍 HamburgerMenu - isAdmin:', isAdmin, 'loading:', roleLoading, 'adminChecked:', adminChecked, 'user:', user);
 
   const publicMenuItems: MenuItem[] = [
     { text: 'Inicio', icon: <HomeIcon />, path: '/' },

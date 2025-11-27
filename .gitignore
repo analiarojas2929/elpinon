@@ -1,4 +1,6 @@
-# Python
+# ============================================
+# PYTHON
+# ============================================
 __pycache__/
 *.py[cod]
 *$py.class
@@ -16,69 +18,267 @@ parts/
 sdist/
 var/
 wheels/
+pip-wheel-metadata/
+share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
 MANIFEST
+*.pyc
 
-# Django
+# ============================================
+# DJANGO
+# ============================================
 *.log
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
 /media
+/staticfiles
 /static
+backend/media/
+backend/staticfiles/
+backend/db.sqlite3
 
-# Virtual Environment
+# Migraciones (opcional - descomentar si no quieres versionar migraciones)
+# */migrations/*.py
+# */migrations/*.pyc
+# !*/migrations/__init__.py
+
+# ============================================
+# VIRTUAL ENVIRONMENT
+# ============================================
 venv/
 env/
 .venv/
 .env/
+ENV/
+env.bak/
+venv.bak/
 backend/venv/
 backend/env/
 backend/.venv/
 backend/.env/
+pythonenv*/
 
-# Node.js
+# ============================================
+# NODE.JS / REACT
+# ============================================
+node_modules/
 frontend/node_modules/
 frontend/.pnp
 frontend/.pnp.js
 frontend/coverage/
 frontend/build/
-frontend/.env.local
-frontend/.env.development.local
-frontend/.env.test.local
-frontend/.env.production.local
+frontend/dist/
 
-# Logs
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-lerna-debug.log*
+# Testing
+coverage/
+.nyc_output
 
-# OS
-.DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
-Thumbs.db
+# Production
+build/
+dist/
 
-# IDEs
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# Environment variables
+# ============================================
+# ENVIRONMENT VARIABLES
+# ============================================
 .env
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
+.env.*.local
+frontend/.env
+frontend/.env.local
+frontend/.env.development.local
+frontend/.env.test.local
+frontend/.env.production.local
+backend/.env
+backend/.env.local
 
-# Git
+# ============================================
+# LOGS
+# ============================================
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+.pnpm-debug.log*
+*.log.*
+
+# ============================================
+# SISTEMA OPERATIVO
+# ============================================
+# macOS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+
+# Linux
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
+
+# ============================================
+# IDEs y EDITORES
+# ============================================
+# VSCode
+.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.code-workspace
+
+# JetBrains (PyCharm, WebStorm, IntelliJ)
+.idea/
+.idea/*
+*.iml
+*.ipr
+*.iws
+.idea_modules/
+out/
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+*.swp
+*.swo
+*~
+.*.sw[a-p]
+
+# Emacs
+*~
+\#*\#
+.\#*
+.projectile
+
+# ============================================
+# DOCKER
+# ============================================
+.dockerignore
+docker-compose.override.yml
+
+# ============================================
+# TESTING
+# ============================================
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.hypothesis/
+junit/
+*.cover
+*.py,cover
+.cache
+nosetests.xml
+coverage.xml
+*.coveragerc
+
+# ============================================
+# CACHE y TEMPORALES
+# ============================================
+.cache/
+.parcel-cache/
+.next/
+.nuxt/
+.vuepress/dist
+.serverless/
+.fusebox/
+.dynamodb/
+.tern-port
+.temp/
+tmp/
+temp/
+
+# ============================================
+# ARCHIVOS DE CONFIGURACIÓN SENSIBLES
+# ============================================
+# Credenciales
+*.pem
+*.key
+*.cert
+*.crt
+secrets.json
+credentials.json
+serviceAccountKey.json
+
+# Configuraciones locales
+config.local.js
+config.local.json
+settings_local.py
+
+# ============================================
+# ARCHIVOS GRANDES / MEDIA
+# ============================================
+# Imágenes subidas por usuarios
+uploads/
+media/productos/
+media/uploads/
+
+# Backups
+*.sql
+*.dump
+*.backup
+*.bak
+
+# ============================================
+# GIT
+# ============================================
 .git/
-frontend/.git/
+.gitattributes
+*.orig
+
+# ============================================
+# OTROS
+# ============================================
+# Package lock (opcional - descomentar el que NO uses)
+# package-lock.json  # Si usas yarn
+# yarn.lock          # Si usas npm
+
+# Dependencias de sistema
+.pnpm-store/
+
+# Archivos de runtime
+*.pid
+*.seed
+*.pid.lock
+
+# TypeScript
+*.tsbuildinfo
+
+# ESLint
+.eslintcache
+
+# Misc
+.sass-cache/
+connect.lock
+typings/
+.grunt

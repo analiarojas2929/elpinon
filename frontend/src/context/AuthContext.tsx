@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { authService, User, RegisterData, setAuthToken } from '../services';
+import { authService, User, RegisterData } from '../services';
 
 interface AuthContextType {
   user: User | null;
@@ -7,8 +7,10 @@ interface AuthContextType {
   isAuthenticated: boolean;
   login: (username: string, password: string) => Promise<void>;
   register: (userData: RegisterData) => Promise<void>;
+  loginWithGoogle: (googleToken: string) => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (userData: Partial<User>) => Promise<void>;
+  refreshUser: () => Promise<void>;
   checkAuth: () => Promise<void>;
 }
 
@@ -34,18 +36,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const savedUser = localStorage.getItem('user');
 
       if (token && savedUser) {
-        setAuthToken(token);
+        // Establecer el usuario guardado primero (para evitar pantallas en blanco)
         setUser(JSON.parse(savedUser));
         
-        // Verificar que el token siga siendo válido
+        // Verificar que el token siga siendo válido y refrescar datos del usuario
         try {
-          await authService.checkAuth();
+          const response = await authService.checkAuth();
+          if (response.authenticated && response.user) {
+            // Actualizar con los datos más recientes del servidor
+            setUser(response.user);
+          } else {
+            // Token no válido, limpiar
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('refresh_token');
+            localStorage.removeItem('user');
+            setUser(null);
+          }
         } catch (error) {
           // Token inválido, limpiar
           localStorage.removeItem('access_token');
           localStorage.removeItem('refresh_token');
           localStorage.removeItem('user');
-          setAuthToken(null);
           setUser(null);
         }
       }
@@ -60,7 +71,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const login = async (username: string, password: string) => {
     setLoading(true);
     try {
-      const response = await authService.login(username, password);
+      const response = await authService.login({ username, password });
       setUser(response.user);
     } catch (error) {
       console.error('Error en login:', error);
@@ -83,6 +94,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
+  const loginWithGoogle = async (googleToken: string) => {
+    setLoading(true);
+    try {
+      const response = await authService.loginWithGoogle(googleToken);
+      setUser(response.user);
+    } catch (error) {
+      console.error('Error en login con Google:', error);
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const logout = async () => {
     setLoading(true);
     try {
@@ -98,10 +122,21 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const updateUser = async (userData: Partial<User>) => {
     try {
       const updatedUser = await authService.updateProfile(userData);
+      setUser(updatedUser.user);
+      localStorage.setItem('user', JSON.stringify(updatedUser.user));
+    } catch (error) {
+      console.error('Error al actualizar usuario:', error);
+      throw error;
+    }
+  };
+
+  const refreshUser = async () => {
+    try {
+      const updatedUser = await authService.getProfile();
       setUser(updatedUser);
       localStorage.setItem('user', JSON.stringify(updatedUser));
     } catch (error) {
-      console.error('Error al actualizar usuario:', error);
+      console.error('Error al refrescar usuario:', error);
       throw error;
     }
   };
@@ -114,8 +149,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     isAuthenticated,
     login,
     register,
+    loginWithGoogle,
     logout,
     updateUser,
+    refreshUser,
     checkAuth
   };
 

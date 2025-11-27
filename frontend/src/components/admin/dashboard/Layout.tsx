@@ -36,7 +36,7 @@ import {
 } from '@mui/icons-material';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
-import { useFirebaseAuth } from '../../../context/FirebaseAuthContext';
+import { useAuth } from '../../../context/AuthContext';
 
 const drawerWidth = 240;
 
@@ -65,7 +65,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, logout } = useFirebaseAuth();
+  const { user, logout } = useAuth();
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
@@ -146,20 +146,16 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         {user && (
           <ListItem divider sx={{ mt: 2, pt: 2 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%' }}>
-              {user.photoURL ? (
-                <Avatar src={user.photoURL} sx={{ width: 32, height: 32 }} />
-              ) : (
-                <Avatar sx={{ width: 32, height: 32 }}>
-                  {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
-                </Avatar>
-              )}
-              <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                <Typography variant="body2" noWrap>
-                  {user.displayName || 'Usuario'}
-                </Typography>
-                <Typography variant="caption" noWrap color="text.secondary">
-                  {user.email}
-                </Typography>
+               <Avatar sx={{ width: 32, height: 32 }}>
+                 {(user.nombre || user.email || 'U').charAt(0).toUpperCase()}
+               </Avatar>
+               <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                 <Typography variant="body2" noWrap>
+                   {user.nombre || 'Usuario'}
+                 </Typography>
+                 <Typography variant="caption" noWrap color="text.secondary">
+                   {user.email}
+                 </Typography>
               </Box>
             </Box>
           </ListItem>
@@ -195,9 +191,9 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           {/* Información del usuario y menú de logout */}
           {user && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Typography variant="body2" sx={{ display: { xs: 'none', sm: 'block' } }}>
-                {user.displayName || user.email}
-              </Typography>
+               <Typography variant="body2" sx={{ display: { xs: 'none', sm: 'block' } }}>
+                 {user.nombre || user.email}
+               </Typography>
               <IconButton
                 size="large"
                 aria-label="account of current user"
@@ -206,11 +202,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                 onClick={handleMenu}
                 color="inherit"
               >
-                {user.photoURL ? (
-                  <Avatar src={user.photoURL} sx={{ width: 32, height: 32 }} />
-                ) : (
-                  <AccountCircle />
-                )}
+                 <AccountCircle />
               </IconButton>
               <Menu
                 id="menu-appbar"

@@ -9,14 +9,15 @@ import {
 } from '@mui/icons-material';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../../context';
-import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
+import { useAuth } from '../../context/AuthContext';
 
 interface PublicHeaderProps {
   onCartClick?: () => void;
 }
 
 const PublicHeader: React.FC<PublicHeaderProps> = ({ onCartClick }) => {
-  const { user, logout } = useFirebaseAuth();
+  const { user, logout } = useAuth();
+  // Usar solo AuthContext
   const { getTotalItems } = useCart();
   const navigate = useNavigate();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
@@ -33,7 +34,7 @@ const PublicHeader: React.FC<PublicHeaderProps> = ({ onCartClick }) => {
 
   const handleLogout = async () => {
     try {
-      await logout();
+  await logout();
       handleUserMenuClose();
       navigate('/');
     } catch (error) {
@@ -89,7 +90,7 @@ const PublicHeader: React.FC<PublicHeaderProps> = ({ onCartClick }) => {
                   onClick={handleUserMenuOpen}
                 >
                   <Avatar sx={{ width: 32, height: 32, bgcolor: 'primary.dark' }}>
-                    {user?.displayName ? user.displayName[0].toUpperCase() : user?.email ? user.email[0].toUpperCase() : 'U'}
+                     {user?.nombre ? user.nombre[0].toUpperCase() : user?.email ? user.email[0].toUpperCase() : 'U'}
                   </Avatar>
                 </IconButton>
               </Tooltip>
@@ -109,7 +110,7 @@ const PublicHeader: React.FC<PublicHeaderProps> = ({ onCartClick }) => {
               >
                 <MenuItem disabled>
                   <Typography variant="body2">
-                    {user?.displayName || user?.email}
+                     {user?.nombre || user?.email}
                   </Typography>
                 </MenuItem>
                 

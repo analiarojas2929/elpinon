@@ -1,38 +1,31 @@
-from rest_framework import status, permissions
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework import status, permissions, generics, viewsets
+from rest_framework.decorators import api_view, permission_classes, action
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import IsAuthenticated, AllowAny, IsAdminUser
 from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework_simplejwt.views import TokenObtainPairView
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
+from .models import UserProfile, Direccion, MetodoPago, Region, Comuna
 from .serializers import (
     UserSerializer, UserRegistrationSerializer, LoginSerializer,
-    ChangePasswordSerializer, UserUpdateSerializer
+    ChangePasswordSerializer, UserProfileSerializer, RepartidorSerializer,
+    DireccionSerializer, MetodoPagoSerializer, RegionSerializer, ComunaSerializer
 )
 
-class CustomTokenObtainPairView(TokenObtainPairView):
-    """Vista personalizada para obtener tokens JWT"""
+
+class LoginView(APIView):
+    """Vista para login de usuarios con JWT"""
+    permission_classes = [AllowAny]
     
-    def post(self, request, *args, **kwargs):
+    def post(self, request):
         serializer = LoginSerializer(data=request.data)
         
         if serializer.is_valid():
-            user = serializer.validated_data['user']
-            refresh = RefreshToken.for_user(user)
-            
-            # Obtener datos del usuario
-            user_serializer = UserSerializer(user)
-            
-            return Response({
-                'refresh': str(refresh),
-                'access': str(refresh.access_token),
-                'user': user_serializer.data,
-                'message': 'Login exitoso'
-            })
+            return Response(serializer.validated_data, status=status.HTTP_200_OK)
         
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
 
 class RegisterView(APIView):
     """Vista para registro de usuarios"""
@@ -66,11 +59,18 @@ class UserProfileView(APIView):
         return Response(serializer.data)
     
     def put(self, request):
-        serializer = UserUpdateSerializer(request.user, data=request.data, partial=True)
+        # Actualizar perfil del usuario
+        profile_data = {k: v for k, v in request.data.items() 
+                       if k in ['telefono', 'direccion', 'fecha_nacimiento', 'dni', 
+                               'avatar', 'vehiculo_tipo', 'placa_vehiculo', 
+                               'zona_asignada', 'en_servicio', 'latitud_actual', 
+                               'longitud_actual']}
+        
+        serializer = UserProfileSerializer(request.user.profile, data=profile_data, partial=True)
         
         if serializer.is_valid():
             serializer.save()
-            # Devolver datos actualizados
+            # Devolver datos actualizados del usuario completo
             user_serializer = UserSerializer(request.user)
             return Response({
                 'user': user_serializer.data,
@@ -78,6 +78,7 @@ class UserProfileView(APIView):
             })
         
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
 
 class ChangePasswordView(APIView):
     """Vista para cambiar contraseña"""
@@ -160,3 +161,218 @@ def check_email(request):
         'email': email,
         'available': not exists
     })
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def repartidores_disponibles(request):
+    """Obtener lista de repartidores disponibles (en servicio)"""
+    # Solo admins pueden ver esta información
+    if not request.user.profile.es_admin:
+        return Response({
+            'error': 'No tienes permisos para ver esta información'
+        }, status=status.HTTP_403_FORBIDDEN)
+    
+    repartidores = UserProfile.objects.filter(
+        rol='repartidor',
+        activo=True,
+        en_servicio=True
+    ).select_related('user')
+    
+    serializer = RepartidorSerializer(repartidores, many=True)
+    return Response(serializer.data)
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def todos_repartidores(request):
+    """Obtener lista de todos los repartidores"""
+    # Solo admins pueden ver esta información
+    if not request.user.profile.es_admin:
+        return Response({
+            'error': 'No tienes permisos para ver esta información'
+        }, status=status.HTTP_403_FORBIDDEN)
+    
+    repartidores = UserProfile.objects.filter(
+        rol='repartidor'
+    ).select_related('user')
+    
+    serializer = RepartidorSerializer(repartidores, many=True)
+    return Response(serializer.data)
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def actualizar_ubicacion_repartidor(request):
+    """Actualizar ubicación GPS del repartidor"""
+    # Solo repartidores pueden usar este endpoint
+    if not request.user.profile.es_repartidor:
+        return Response({
+            'error': 'Solo repartidores pueden actualizar su ubicación'
+        }, status=status.HTTP_403_FORBIDDEN)
+    
+    latitud = request.data.get('latitud')
+    longitud = request.data.get('longitud')
+    en_servicio = request.data.get('en_servicio')
+    
+    if latitud is None or longitud is None:
+        return Response({
+            'error': 'Latitud y longitud son requeridas'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    profile = request.user.profile
+    profile.latitud_actual = latitud
+    profile.longitud_actual = longitud
+    
+    if en_servicio is not None:
+        profile.en_servicio = en_servicio
+    
+    profile.save()
+    
+    serializer = RepartidorSerializer(profile)
+    return Response({
+        'message': 'Ubicación actualizada',
+        'repartidor': serializer.data
+    })
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def usuarios_list(request):
+    """Obtener lista de todos los usuarios (solo admins)"""
+    if not request.user.profile.es_admin:
+        return Response({
+            'error': 'No tienes permisos para ver esta información'
+        }, status=status.HTTP_403_FORBIDDEN)
+    
+    usuarios = User.objects.all().select_related('profile')
+    serializer = UserSerializer(usuarios, many=True)
+    return Response(serializer.data)
+
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
+def usuario_update(request, user_id):
+    """Actualizar información de un usuario (solo admins)"""
+    if not request.user.profile.es_admin:
+        return Response({
+            'error': 'No tienes permisos para realizar esta acción'
+        }, status=status.HTTP_403_FORBIDDEN)
+    
+    try:
+        usuario = User.objects.get(id=user_id)
+    except User.DoesNotExist:
+        return Response({
+            'error': 'Usuario no encontrado'
+        }, status=status.HTTP_404_NOT_FOUND)
+    
+    # Actualizar datos del usuario
+    if 'username' in request.data:
+        usuario.username = request.data['username']
+    if 'email' in request.data:
+        usuario.email = request.data['email']
+    
+    # Actualizar perfil
+    if 'profile' in request.data:
+        profile_data = request.data['profile']
+        
+        # Actualizar rol
+        if 'rol' in profile_data:
+            rol = profile_data['rol'].lower()
+            
+            # Resetear todos los roles
+            usuario.profile.es_admin = False
+            usuario.profile.es_cliente = False
+            usuario.profile.es_repartidor = False
+            
+            # Asignar el nuevo rol
+            if rol == 'admin' or rol == 'administrador':
+                usuario.profile.es_admin = True
+                usuario.profile.rol = 'admin'
+            elif rol == 'cliente':
+                usuario.profile.es_cliente = True
+                usuario.profile.rol = 'cliente'
+            elif rol == 'repartidor':
+                usuario.profile.es_repartidor = True
+                usuario.profile.rol = 'repartidor'
+            
+            usuario.profile.save()
+    
+    usuario.save()
+    
+    # Retornar el usuario actualizado
+    serializer = UserSerializer(usuario)
+    return Response({
+        'message': 'Usuario actualizado correctamente',
+        'usuario': serializer.data
+    })
+
+
+class DireccionViewSet(viewsets.ModelViewSet):
+    """ViewSet para gestión de direcciones de usuario"""
+    serializer_class = DireccionSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        """Retornar solo las direcciones del usuario autenticado"""
+        return Direccion.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        """Asociar la dirección al usuario autenticado"""
+        serializer.save(user=self.request.user)
+
+    @action(detail=True, methods=['post'])
+    def set_principal(self, request, pk=None):
+        """Marcar una dirección como principal"""
+        direccion = self.get_object()
+        # Desmarcar todas las demás
+        Direccion.objects.filter(user=request.user, es_principal=True).update(es_principal=False)
+        # Marcar esta como principal
+        direccion.es_principal = True
+        direccion.save()
+        serializer = self.get_serializer(direccion)
+        return Response(serializer.data)
+
+
+class MetodoPagoViewSet(viewsets.ModelViewSet):
+    """ViewSet para gestión de métodos de pago de usuario"""
+    serializer_class = MetodoPagoSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        """Retornar solo los métodos de pago del usuario autenticado"""
+        return MetodoPago.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        """Asociar el método de pago al usuario autenticado"""
+        serializer.save(user=self.request.user)
+
+    @action(detail=True, methods=['post'])
+    def set_principal(self, request, pk=None):
+        """Marcar un método de pago como principal"""
+        metodo = self.get_object()
+        # Desmarcar todos los demás
+        MetodoPago.objects.filter(user=request.user, es_principal=True).update(es_principal=False)
+        # Marcar este como principal
+        metodo.es_principal = True
+        metodo.save()
+        serializer = self.get_serializer(metodo)
+        return Response(serializer.data)
+
+
+class RegionViewSet(viewsets.ReadOnlyModelViewSet):
+    """ViewSet para consultar regiones (solo lectura)"""
+    queryset = Region.objects.all()
+    serializer_class = RegionSerializer
+    permission_classes = [AllowAny]
+
+
+class ComunaViewSet(viewsets.ReadOnlyModelViewSet):
+    """ViewSet para consultar comunas (solo lectura)"""
+    queryset = Comuna.objects.all()
+    serializer_class = ComunaSerializer
+    permission_classes = [AllowAny]
+    
+    def get_queryset(self):
+        """Filtrar comunas por región si se proporciona el parámetro"""
+        queryset = Comuna.objects.all()
+        region_id = self.request.query_params.get('region', None)
+        if region_id:
+            queryset = queryset.filter(region_id=region_id)
+        return queryset

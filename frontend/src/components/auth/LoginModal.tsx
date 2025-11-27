@@ -23,7 +23,8 @@ import {
   Facebook,
   Close,
 } from '@mui/icons-material';
-import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
+import { GoogleLogin } from '@react-oauth/google';
+import { useAuth } from '../../context/AuthContext';
 
 // Styled Components
 const LoginContainer = styled(Paper)({
@@ -140,7 +141,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const { login, loginWithGoogle } = useFirebaseAuth();
+  const { login, loginWithGoogle } = useAuth();
 
   const handleInputChange = (field: keyof typeof formData, value: string) => {
     setFormData(prev => ({
@@ -189,18 +190,26 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
     }
   };
 
-  const handleGoogleLogin = async () => {
+  const handleGoogleSuccess = async (credentialResponse: any) => {
     setLoading(true);
     setError('');
     
     try {
-      await loginWithGoogle();
-      onClose();
+      if (credentialResponse.credential) {
+        await loginWithGoogle(credentialResponse.credential);
+        onClose();
+      } else {
+        setError('No se recibió el token de Google');
+      }
     } catch (err: any) {
       setError(err.message || 'Error al iniciar sesión con Google');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleGoogleError = () => {
+    setError('Error al iniciar sesión con Google. Por favor intenta de nuevo.');
   };
 
   if (!open) return null;
@@ -324,19 +333,30 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
             </Typography>
           </Divider>
 
-          <Box sx={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
-            <SocialButton
-              fullWidth
-              startIcon={<Google />}
-              onClick={handleGoogleLogin}
-              disabled={loading}
-            >
-              Google
-            </SocialButton>
+          <Box sx={{ 
+            display: 'flex', 
+            flexDirection: 'column',
+            gap: '12px', 
+            marginBottom: '20px',
+            '& .nsm7Bb-HzV7m-LgbsSe': {
+              width: '100% !important',
+              justifyContent: 'center !important'
+            }
+          }}>
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={handleGoogleError}
+              theme="outline"
+              size="large"
+              text="signin_with"
+              shape="rectangular"
+              width="400"
+              logo_alignment="left"
+            />
             <SocialButton
               fullWidth
               startIcon={<Facebook />}
-              disabled={loading}
+              disabled={true}
             >
               Facebook
             </SocialButton>

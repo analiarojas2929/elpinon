@@ -1,13 +1,24 @@
-from rest_framework import viewsets, status
+from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.db.models import Q
 from .models import Categoria, Proveedor, Producto
 from .serializers import CategoriaSerializer, ProveedorSerializer, ProductoSerializer, ProductoCreateSerializer
 
+# Permiso personalizado: solo admin puede crear/editar/eliminar
+class IsAdminOrReadOnly(permissions.BasePermission):
+    def has_permission(self, request, view):
+        # Permitir lectura a TODOS (incluyendo usuarios no autenticados)
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        # Solo admins pueden crear/editar/eliminar
+        return request.user and request.user.is_authenticated and hasattr(request.user, 'profile') and request.user.profile.es_admin
+
 class CategoriaViewSet(viewsets.ModelViewSet):
     queryset = Categoria.objects.all()
     serializer_class = CategoriaSerializer
+    permission_classes = [AllowAny]  # Temporalmente permitir acceso sin autenticación
 
     def get_queryset(self):
         queryset = Categoria.objects.all()
@@ -26,6 +37,7 @@ class CategoriaViewSet(viewsets.ModelViewSet):
 class ProveedorViewSet(viewsets.ModelViewSet):
     queryset = Proveedor.objects.all()
     serializer_class = ProveedorSerializer
+    permission_classes = [IsAdminOrReadOnly]
 
     def get_queryset(self):
         queryset = Proveedor.objects.all()
@@ -43,11 +55,29 @@ class ProveedorViewSet(viewsets.ModelViewSet):
 
 class ProductoViewSet(viewsets.ModelViewSet):
     queryset = Producto.objects.all()
+    permission_classes = [IsAdminOrReadOnly]
     
     def get_serializer_class(self):
-        if self.action == 'create' or self.action == 'update':
+        if self.action in ['create', 'update', 'partial_update']:
             return ProductoCreateSerializer
         return ProductoSerializer
+    
+    def update(self, request, *args, **kwargs):
+        """Sobrescribir update para devolver ProductoSerializer en la respuesta"""
+        partial = kwargs.pop('partial', False)
+        instance = self.get_object()
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        
+        # Usar ProductoSerializer para la respuesta
+        response_serializer = ProductoSerializer(instance, context={'request': request})
+        return Response(response_serializer.data)
+    
+    def partial_update(self, request, *args, **kwargs):
+        """Sobrescribir partial_update para devolver ProductoSerializer en la respuesta"""
+        kwargs['partial'] = True
+        return self.update(request, *args, **kwargs)
 
     def get_queryset(self):
         queryset = Producto.objects.select_related('categoria', 'proveedor').all()

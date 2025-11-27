@@ -55,9 +55,9 @@ import {
   PhotoCamera,
   CloudUpload as CloudUploadIcon,
 } from '@mui/icons-material';
-import { productosFirestore, Producto, Categoria, categoriasFirestore } from '../../../services/firestore-productos';
-import { Timestamp } from 'firebase/firestore';
-import InitDataButton from '../InitDataButton';
+import { productoService, Producto } from '../../../services/productos';
+import { categoriasService, CategoriaResponse } from '../../../services/categorias';
+// import InitDataButton from '../InitDataButton'; // DESACTIVADO - Era para Firebase
 
 // Styled Components con diseño El Piñón
 const DashboardContainer = styled(Box)({
@@ -144,7 +144,7 @@ const formatCurrency = (amount: number): string => {
 const DashboardProductosBasic: React.FC = () => {
   const [productos, setProductos] = useState<Producto[]>([]);
   const [filteredProductos, setFilteredProductos] = useState<Producto[]>([]);
-  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [categorias, setCategorias] = useState<CategoriaResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -157,14 +157,14 @@ const DashboardProductosBasic: React.FC = () => {
   
   // Estado del formulario
   const [formData, setFormData] = useState({
-    nombre_producto: '',
+    nombre: '',
     descripcion: '',
-    id_categoria: '',
-    precio: '',
-    stock_disponible: '',
-    codigo_sku: '',
-    url_imagen: '',
-    esta_activo: true,
+    categoria: '',
+    precio_venta: '',
+    stock_actual: '',
+    codigo: '',
+    imagen: '',
+    activo: true,
   });
 
   useEffect(() => {
@@ -174,10 +174,16 @@ const DashboardProductosBasic: React.FC = () => {
 
   useEffect(() => {
     // Aplicar filtro de búsqueda
+    if (!Array.isArray(productos)) {
+      setFilteredProductos([]);
+      return;
+    }
+    
     if (searchTerm) {
       const filtered = productos.filter(producto =>
-        producto.nombre_producto.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        producto.descripcion?.toLowerCase().includes(searchTerm.toLowerCase())
+        producto.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        producto.descripcion?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        producto.codigo?.toLowerCase().includes(searchTerm.toLowerCase())
       );
       setFilteredProductos(filtered);
     } else {
@@ -189,12 +195,12 @@ const DashboardProductosBasic: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const data = await productosFirestore.getAll();
+      const data = await productoService.getProductos();
       setProductos(data);
-      console.log('✅ Productos cargados:', data.length);
+      console.log('✅ Productos cargados desde Django:', data.length);
     } catch (error) {
       console.error('❌ Error al cargar productos:', error);
-      setError('Error al cargar productos. Verifica la conexión a Firestore.');
+      setError('Error al cargar productos desde el backend.');
       setProductos([]);
     } finally {
       setLoading(false);
@@ -203,46 +209,48 @@ const DashboardProductosBasic: React.FC = () => {
 
   const loadCategorias = async () => {
     try {
-      const data = await categoriasFirestore.getAll(false); // false para incluir inactivas también
+      const data = await categoriasService.getAll(); // Cargar todas las categorías
       setCategorias(data);
-      console.log('✅ Categorías cargadas:', data.length);
+      console.log('✅ Categorías cargadas desde Django:', data.length);
     } catch (error) {
       console.error('❌ Error al cargar categorías:', error);
+      setCategorias([]); // Asegurar que sea un array vacío en caso de error
     }
   };
 
-  const getCategoriaName = (id_categoria: string): string => {
-    const categoria = categorias.find(cat => cat.id_categoria === id_categoria);
-    return categoria?.nombre_categoria || 'Sin categoría';
+  const getCategoriaName = (id_categoria: number): string => {
+    if (!Array.isArray(categorias)) return 'Sin categoría';
+    const categoria = categorias.find(cat => cat.id === id_categoria);
+    return categoria?.nombre || 'Sin categoría';
   };
 
   const handleOpenDialog = (producto?: Producto) => {
-    if (producto && producto.id_producto) {
+    if (producto && producto.id) {
       // Modo edición
       setEditingProduct(producto);
       setFormData({
-        nombre_producto: producto.nombre_producto,
+        nombre: producto.nombre,
         descripcion: producto.descripcion || '',
-        id_categoria: producto.id_categoria,
-        precio: producto.precio.toString(),
-        stock_disponible: producto.stock_disponible.toString(),
-        codigo_sku: producto.codigo_sku || '',
-        url_imagen: producto.url_imagen || '',
-        esta_activo: producto.esta_activo,
+        categoria: producto.categoria.toString(),
+        precio_venta: producto.precio_venta.toString(),
+        stock_actual: producto.stock_actual.toString(),
+        codigo: producto.codigo || '',
+        imagen: producto.imagen || '',
+        activo: producto.activo,
       });
-      setImagePreview(producto.url_imagen || '');
+      setImagePreview(producto.imagen || '');
     } else {
       // Modo creación
       setEditingProduct(null);
       setFormData({
-        nombre_producto: '',
+        nombre: '',
         descripcion: '',
-        id_categoria: '',
-        precio: '',
-        stock_disponible: '',
-        codigo_sku: '',
-        url_imagen: '',
-        esta_activo: true,
+        categoria: '',
+        precio_venta: '',
+        stock_actual: '',
+        codigo: '',
+        imagen: '',
+        activo: true,
       });
       setImagePreview('');
     }
@@ -290,62 +298,56 @@ const DashboardProductosBasic: React.FC = () => {
   const handleSubmit = async () => {
     try {
       // Validaciones básicas
-      if (!formData.nombre_producto.trim()) {
+      if (!formData.nombre.trim()) {
         setSnackbar({ open: true, message: 'El nombre es requerido', severity: 'error' });
         return;
       }
-      if (!formData.id_categoria) {
+      if (!formData.categoria) {
         setSnackbar({ open: true, message: 'La categoría es requerida', severity: 'error' });
         return;
       }
-      if (!formData.precio || parseFloat(formData.precio) <= 0) {
+      if (!formData.precio_venta || parseFloat(formData.precio_venta) <= 0) {
         setSnackbar({ open: true, message: 'El precio debe ser mayor a 0', severity: 'error' });
         return;
       }
-      if (!formData.stock_disponible || parseInt(formData.stock_disponible) < 0) {
+      if (!formData.stock_actual || parseInt(formData.stock_actual) < 0) {
         setSnackbar({ open: true, message: 'El stock no puede ser negativo', severity: 'error' });
         return;
       }
 
-      let imageUrl = formData.url_imagen;
-
-      // Si hay una nueva imagen seleccionada, subirla a Firebase Storage
-      if (selectedImage) {
-        setUploadingImage(true);
-        try {
-          imageUrl = await productosFirestore.uploadImage(selectedImage);
-        } catch (uploadError) {
-          console.error('Error al subir imagen:', uploadError);
-          setSnackbar({ open: true, message: 'Error al subir la imagen', severity: 'error' });
-          setUploadingImage(false);
-          return;
-        }
-        setUploadingImage(false);
-      }
-
-      const productoData: Omit<Producto, 'id_producto'> = {
-        nombre_producto: formData.nombre_producto.trim(),
-        descripcion: formData.descripcion.trim() || undefined,
-        id_categoria: formData.id_categoria,
-        precio: parseFloat(formData.precio),
-        stock_disponible: parseInt(formData.stock_disponible),
-        codigo_sku: formData.codigo_sku.trim() || undefined,
-        url_imagen: imageUrl,
-        esta_activo: formData.esta_activo,
-        fecha_creacion: Timestamp.now(),
-        fecha_actualizacion: Timestamp.now(),
+      const productoData: any = {
+        codigo: formData.codigo.trim() || 'AUTO',
+        nombre: formData.nombre.trim(),
+        descripcion: formData.descripcion.trim() || '',
+        categoria: parseInt(formData.categoria),
+        precio_compra: parseFloat(formData.precio_venta) * 0.7, // 30% de margen
+        precio_venta: parseFloat(formData.precio_venta),
+        unidad_medida: 'und', // Minúsculas como espera el backend
+        stock_minimo: 5,
+        activo: formData.activo,
       };
+      
+      // NO enviar stock_actual - es una propiedad calculada en el backend
 
-      if (editingProduct && editingProduct.id_producto) {
+      // Si hay una nueva imagen seleccionada, agregarla
+      if (selectedImage) {
+        productoData.imagen = selectedImage;
+        console.log('✅ Enviando imagen:', selectedImage.name, selectedImage.type, selectedImage.size);
+      } else if (formData.imagen && !editingProduct) {
+        // Solo para productos nuevos con URL pero sin archivo
+        productoData.imagen = formData.imagen;
+      }
+      // Para actualización sin nueva imagen, no enviar el campo imagen
+      
+      console.log('📦 Datos a enviar:', Object.keys(productoData));
+
+      if (editingProduct && editingProduct.id) {
         // Actualizar producto existente
-        await productosFirestore.update(editingProduct.id_producto, {
-          ...productoData,
-          fecha_actualizacion: Timestamp.now(),
-        });
+        await productoService.updateProducto(editingProduct.id, productoData);
         setSnackbar({ open: true, message: '✅ Producto actualizado exitosamente', severity: 'success' });
       } else {
         // Crear nuevo producto
-        await productosFirestore.create(productoData);
+        await productoService.createProducto(productoData);
         setSnackbar({ open: true, message: '✅ Producto creado exitosamente', severity: 'success' });
       }
 
@@ -357,13 +359,13 @@ const DashboardProductosBasic: React.FC = () => {
     }
   };
 
-  const handleDelete = async (productoId: string) => {
+  const handleDelete = async (productoId: number) => {
     if (!window.confirm('¿Está seguro de eliminar este producto?')) {
       return;
     }
 
     try {
-      await productosFirestore.delete(productoId);
+      await productoService.deleteProducto(productoId);
       setSnackbar({ open: true, message: '✅ Producto eliminado', severity: 'success' });
       loadProductos();
     } catch (error) {
@@ -373,13 +375,13 @@ const DashboardProductosBasic: React.FC = () => {
   };
 
   const handleToggleActivo = async (producto: Producto) => {
-    if (!producto.id_producto) return;
+    if (!producto.id) return;
     
     try {
-      await productosFirestore.toggleStatus(producto.id_producto);
+      await productoService.toggleStatus(producto.id);
       setSnackbar({ 
         open: true, 
-        message: `✅ Producto ${!producto.esta_activo ? 'activado' : 'desactivado'}`, 
+        message: `✅ Producto ${!producto.activo ? 'activado' : 'desactivado'}`, 
         severity: 'success' 
       });
       loadProductos();
@@ -390,9 +392,9 @@ const DashboardProductosBasic: React.FC = () => {
   };
 
   const getStockStatus = (producto: Producto) => {
-    if (producto.stock_disponible === 0) {
+    if (producto.stock_actual === 0) {
       return { label: 'Sin Stock', color: 'error' as const };
-    } else if (producto.stock_disponible <= 10) { // Stock bajo si <= 10 unidades
+    } else if (producto.necesita_reposicion || producto.stock_actual <= producto.stock_minimo) {
       return { label: 'Stock Bajo', color: 'warning' as const };
     } else {
       return { label: 'Stock OK', color: 'success' as const };
@@ -444,7 +446,7 @@ const DashboardProductosBasic: React.FC = () => {
               Productos Activos
             </Typography>
             <Typography variant="h4">
-              {productos.filter(p => p.esta_activo).length}
+              {Array.isArray(productos) ? productos.filter(p => p.activo).length : 0}
             </Typography>
           </CardContent>
         </Card>
@@ -455,7 +457,7 @@ const DashboardProductosBasic: React.FC = () => {
               Stock Bajo
             </Typography>
             <Typography variant="h4">
-              {productos.filter(p => p.stock_disponible <= 10 && p.stock_disponible > 0).length}
+              {Array.isArray(productos) ? productos.filter(p => p.stock_actual <= p.stock_minimo && p.stock_actual > 0).length : 0}
             </Typography>
           </CardContent>
         </Card>
@@ -466,7 +468,7 @@ const DashboardProductosBasic: React.FC = () => {
               Sin Stock
             </Typography>
             <Typography variant="h4">
-              {productos.filter(p => p.stock_disponible === 0).length}
+              {Array.isArray(productos) ? productos.filter(p => p.stock_actual === 0).length : 0}
             </Typography>
           </CardContent>
         </Card>
@@ -480,10 +482,10 @@ const DashboardProductosBasic: React.FC = () => {
               📦 No hay productos en la base de datos
             </Typography>
             <Typography variant="body2">
-              Puedes crear productos manualmente con el botón "Agregar Producto" o usar el botón de abajo para crear 5 productos de demostración.
+              Puedes crear productos manualmente con el botón "Agregar Producto".
             </Typography>
           </Alert>
-          <InitDataButton />
+          {/* <InitDataButton /> */} {/* DESACTIVADO - Era para Firebase */}
         </Box>
       )}
 
@@ -526,13 +528,13 @@ const DashboardProductosBasic: React.FC = () => {
             </TableRow>
           </TableHead>
           <TableBody>
-            {filteredProductos.map((producto) => {
+            {Array.isArray(filteredProductos) && filteredProductos.map((producto) => {
               const stockStatus = getStockStatus(producto);
               return (
-                <TableRow key={producto.id_producto}>
+                <TableRow key={producto.id}>
                   <TableCell>
                     <Typography variant="subtitle2">
-                      {producto.nombre_producto}
+                      {producto.nombre}
                     </Typography>
                     <Typography variant="body2" color="textSecondary">
                       {producto.descripcion}
@@ -540,17 +542,17 @@ const DashboardProductosBasic: React.FC = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2" color="textSecondary">
-                      {producto.codigo_sku}
+                      {producto.codigo}
                     </Typography>
                   </TableCell>
                   <TableCell>
                     <Typography variant="subtitle2">
-                      {formatCurrency(producto.precio)}
+                      {formatCurrency(producto.precio_venta)}
                     </Typography>
                   </TableCell>
                   <TableCell>
                     <Typography variant="subtitle2">
-                      {producto.stock_disponible}
+                      {producto.stock_actual}
                     </Typography>
                     <Typography variant="caption" color="textSecondary">
                       Unidades disponibles
@@ -564,8 +566,8 @@ const DashboardProductosBasic: React.FC = () => {
                         size="small"
                       />
                       <Chip
-                        label={producto.esta_activo ? 'Activo' : 'Inactivo'}
-                        color={producto.esta_activo ? 'success' : 'default'}
+                        label={producto.activo ? 'Activo' : 'Inactivo'}
+                        color={producto.activo ? 'success' : 'default'}
                         size="small"
                         variant="outlined"
                       />
@@ -573,7 +575,7 @@ const DashboardProductosBasic: React.FC = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2">
-                      {getCategoriaName(producto.id_categoria)}
+                      {getCategoriaName(producto.categoria)}
                     </Typography>
                   </TableCell>
                   <TableCell align="right">
@@ -588,16 +590,16 @@ const DashboardProductosBasic: React.FC = () => {
                       </IconButton>
                       <IconButton
                         size="small"
-                        color={producto.esta_activo ? 'warning' : 'success'}
+                        color={producto.activo ? 'warning' : 'success'}
                         onClick={() => handleToggleActivo(producto)}
-                        title={producto.esta_activo ? 'Desactivar' : 'Activar'}
+                        title={producto.activo ? 'Desactivar' : 'Activar'}
                       >
-                        {producto.esta_activo ? <Visibility fontSize="small" /> : <CheckCircle fontSize="small" />}
+                        {producto.activo ? <Visibility fontSize="small" /> : <CheckCircle fontSize="small" />}
                       </IconButton>
                       <IconButton
                         size="small"
                         color="error"
-                        onClick={() => producto.id_producto && handleDelete(producto.id_producto)}
+                        onClick={() => producto.id && handleDelete(producto.id)}
                         title="Eliminar producto"
                       >
                         <Delete fontSize="small" />
@@ -645,16 +647,16 @@ const DashboardProductosBasic: React.FC = () => {
               <TextField
                 fullWidth
                 label="Nombre del Producto *"
-                value={formData.nombre_producto}
-                onChange={(e) => handleFormChange('nombre_producto', e.target.value)}
+                value={formData.nombre}
+                onChange={(e) => handleFormChange('nombre', e.target.value)}
                 placeholder="Ej: Arroz Grado 2 1kg"
                 sx={{ flex: 2 }}
               />
               <TextField
                 fullWidth
                 label="Código SKU"
-                value={formData.codigo_sku}
-                onChange={(e) => handleFormChange('codigo_sku', e.target.value)}
+                value={formData.codigo}
+                onChange={(e) => handleFormChange('codigo', e.target.value)}
                 placeholder="Ej: ARR001"
                 sx={{ flex: 1 }}
               />
@@ -674,13 +676,13 @@ const DashboardProductosBasic: React.FC = () => {
               <FormControl fullWidth>
                 <InputLabel>Categoría *</InputLabel>
                 <Select
-                  value={formData.id_categoria}
-                  onChange={(e) => handleFormChange('id_categoria', e.target.value)}
+                  value={formData.categoria}
+                  onChange={(e) => handleFormChange('categoria', e.target.value)}
                   label="Categoría *"
                 >
-                  {categorias.map((cat) => (
-                    <MenuItem key={cat.id_categoria} value={cat.id_categoria}>
-                      {cat.nombre_categoria}
+                  {Array.isArray(categorias) && categorias.map((cat) => (
+                    <MenuItem key={cat.id} value={cat.id}>
+                      {cat.nombre}
                     </MenuItem>
                   ))}
                 </Select>
@@ -689,8 +691,8 @@ const DashboardProductosBasic: React.FC = () => {
               <FormControlLabel
                 control={
                   <Switch
-                    checked={formData.esta_activo}
-                    onChange={(e) => handleFormChange('esta_activo', e.target.checked)}
+                    checked={formData.activo}
+                    onChange={(e) => handleFormChange('activo', e.target.checked)}
                     color="success"
                   />
                 }
@@ -703,9 +705,9 @@ const DashboardProductosBasic: React.FC = () => {
               <TextField
                 fullWidth
                 type="number"
-                label="Precio *"
-                value={formData.precio}
-                onChange={(e) => handleFormChange('precio', e.target.value)}
+                label="Precio Venta *"
+                value={formData.precio_venta}
+                onChange={(e) => handleFormChange('precio_venta', e.target.value)}
                 placeholder="0"
                 InputProps={{
                   startAdornment: <Typography sx={{ mr: 1 }}>$</Typography>,
@@ -714,9 +716,9 @@ const DashboardProductosBasic: React.FC = () => {
               <TextField
                 fullWidth
                 type="number"
-                label="Stock Disponible *"
-                value={formData.stock_disponible}
-                onChange={(e) => handleFormChange('stock_disponible', e.target.value)}
+                label="Stock Actual *"
+                value={formData.stock_actual}
+                onChange={(e) => handleFormChange('stock_actual', e.target.value)}
                 placeholder="0"
                 inputProps={{ min: 0 }}
               />

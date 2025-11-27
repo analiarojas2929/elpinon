@@ -6,6 +6,10 @@ import { getStorage } from 'firebase/storage';
 import { getAnalytics } from 'firebase/analytics';
 import { enableNetwork, disableNetwork, connectFirestoreEmulator } from 'firebase/firestore';
 
+// ⚠️ FIREBASE DESACTIVADO TEMPORALMENTE - USANDO SOLO DJANGO
+// Si necesitas Firebase para autenticación, descomenta el código abajo
+const FIREBASE_ENABLED = false;
+
 // Configuración de Firebase desde variables de entorno
 const firebaseConfig = {
   apiKey: process.env.REACT_APP_FIREBASE_API_KEY,
@@ -17,28 +21,51 @@ const firebaseConfig = {
   measurementId: process.env.REACT_APP_FIREBASE_MEASUREMENT_ID
 };
 
-// Verificar que las variables de entorno estén cargadas
-if (!firebaseConfig.apiKey) {
-  console.error('Error: Variables de entorno de Firebase no configuradas');
-  throw new Error('Firebase configuration is incomplete. Check your .env file.');
+// Solo inicializar Firebase si está habilitado
+let app = null;
+let auth = null;
+let db = null;
+let storage = null;
+let analytics = null;
+
+if (FIREBASE_ENABLED) {
+  // Verificar que las variables de entorno estén cargadas
+  if (!firebaseConfig.apiKey) {
+    console.error('Error: Variables de entorno de Firebase no configuradas');
+    throw new Error('Firebase configuration is incomplete. Check your .env file.');
+  }
+
+  // Inicializar Firebase
+  app = initializeApp(firebaseConfig);
+  
+  // Servicios de Firebase
+  auth = getAuth(app);
+  
+  // Configurar Firestore con configuraciones adicionales para evitar errores
+  db = getFirestore(app);
+  
+  // Configurar persistencia offline para mejorar la experiencia
+  // Solo en desarrollo, mostrar información de conexión
+  if (process.env.NODE_ENV === 'development') {
+    console.log('Conectando a Firestore...');
+  }
+  
+  storage = getStorage(app);
+  analytics = typeof window !== 'undefined' ? getAnalytics(app) : null;
+} else {
+  console.warn('⚠️ Firebase está desactivado. La aplicación usa solo Django para backend.');
+  
+  // Crear objetos mock para evitar errores en componentes que aún referencian Firebase
+  auth = {
+    currentUser: null,
+    onAuthStateChanged: () => () => {},
+    signOut: () => Promise.resolve(),
+  };
+  
+  db = null; // Dejar como null para que falle rápido si alguien intenta usarlo
+  storage = null;
+  analytics = null;
 }
 
-// Inicializar Firebase
-const app = initializeApp(firebaseConfig);
-
-// Servicios de Firebase
-export const auth = getAuth(app);
-
-// Configurar Firestore con configuraciones adicionales para evitar errores
-export const db = getFirestore(app);
-
-// Configurar persistencia offline para mejorar la experiencia
-// Solo en desarrollo, mostrar información de conexión
-if (process.env.NODE_ENV === 'development') {
-  console.log('Conectando a Firestore...');
-}
-
-export const storage = getStorage(app);
-export const analytics = typeof window !== 'undefined' ? getAnalytics(app) : null;
-
+export { auth, db, storage, analytics };
 export default app;

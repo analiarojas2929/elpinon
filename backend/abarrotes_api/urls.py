@@ -19,12 +19,21 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from rest_framework.routers import DefaultRouter
-from .dashboard_views import dashboard_view, api_info
+from .dashboard_stats import (
+    dashboard_stats,
+    dashboard_productos,
+    dashboard_categorias,
+    dashboard_usuarios
+)
+from .views import api_root
 
 urlpatterns = [
-    path('', dashboard_view, name='home'),
-    path('api/', api_info, name='api-root'),
+    path('', api_root, name='api-root'),
     path('admin/', admin.site.urls),
+    path('api/dashboard/stats/', dashboard_stats, name='dashboard-stats'),
+    path('api/dashboard/productos/', dashboard_productos, name='dashboard-productos'),
+    path('api/dashboard/categorias/', dashboard_categorias, name='dashboard-categorias'),
+    path('api/dashboard/usuarios/', dashboard_usuarios, name='dashboard-usuarios'),
     path('api/productos/', include('productos.urls')),
     path('api/inventario/', include('inventario.urls')),
     path('api/ventas/', include('ventas.urls')),

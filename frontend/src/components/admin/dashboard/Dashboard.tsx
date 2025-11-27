@@ -15,11 +15,7 @@ import {
   People,
   Warning,
 } from '@mui/icons-material';
-import { productoService } from '../../../services/productos';
-import { ventaService } from '../../../services/ventas';
-import { clienteService } from '../../../services/ventas';
-import { alertaService } from '../../../services/inventario';
-import { Producto, Venta, Cliente, AlertaStock } from '../../../types';
+import { dashboardService } from '../../../services/dashboard';
 
 interface DashboardStats {
   totalProductos: number;
@@ -45,19 +41,28 @@ const Dashboard: React.FC = () => {
       try {
         setLoading(true);
         
-        // Simular datos mientras las APIs no están disponibles
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        // Cargar estadísticas desde Django API usando dashboardService
+        const data = await dashboardService.getStats();
         
         setStats({
-          totalProductos: 8,
-          productosStockBajo: 2,
-          ventasHoy: 5,
-          totalClientes: 12,
-          alertasActivas: 3,
+          totalProductos: data.totalProductos,
+          productosStockBajo: data.productosStockBajo,
+          ventasHoy: data.ventasHoy,
+          totalClientes: data.totalClientes,
+          alertasActivas: data.alertasActivas,
         });
       } catch (err) {
         setError('Error al cargar los datos del dashboard');
         console.error('Error fetching dashboard data:', err);
+        
+        // Mostrar datos vacíos en caso de error
+        setStats({
+          totalProductos: 0,
+          productosStockBajo: 0,
+          ventasHoy: 0,
+          totalClientes: 0,
+          alertasActivas: 0,
+        });
       } finally {
         setLoading(false);
       }

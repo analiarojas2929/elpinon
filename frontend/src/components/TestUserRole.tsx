@@ -6,20 +6,20 @@
 import React from 'react';
 import { Box, Paper, Typography, Chip, Alert } from '@mui/material';
 import { useUserRole } from '../hooks/useUserRole';
-import { auth } from '../config/firebase';
+import { useAuth } from '../context/AuthContext';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import PersonIcon from '@mui/icons-material/Person';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 
 export default function TestUserRole() {
-  const firebaseUser = auth.currentUser;
-  const { usuario, rol, isAdmin, isCliente, isRepartidor, loading } = useUserRole(firebaseUser);
+  const { user } = useAuth();
+  const { usuario, rol, isAdmin, isCliente, isRepartidor, loading } = useUserRole(user);
 
-  if (!firebaseUser) {
+  if (!user) {
     return (
       <Box sx={{ p: 3 }}>
         <Alert severity="info">
-          No has iniciado sesión. Por favor inicia sesión con Google para ver tu rol.
+          No has iniciado sesión. Por favor inicia sesión para ver tu rol.
         </Alert>
       </Box>
     );
@@ -42,28 +42,29 @@ export default function TestUserRole() {
 
         <Box sx={{ mt: 3, mb: 2 }}>
           <Typography variant="h6" gutterBottom>
-            Datos de Firebase Auth:
+            Datos del Usuario Django:
           </Typography>
-          <Typography>📧 Email: {firebaseUser.email}</Typography>
-          <Typography>👤 Nombre: {firebaseUser.displayName}</Typography>
-          <Typography>🔑 UID: {firebaseUser.uid}</Typography>
+          <Typography>📧 Email: {user.email}</Typography>
+          <Typography>👤 Username: {user.username}</Typography>
+          <Typography>🔑 ID: {user.id}</Typography>
         </Box>
 
         <Box sx={{ mt: 3, mb: 2 }}>
           <Typography variant="h6" gutterBottom>
-            Datos en Firestore:
+            Datos del Perfil:
           </Typography>
           {usuario ? (
             <>
-              <Typography>📝 ID Usuario: {usuario.id_usuario}</Typography>
-              <Typography>👤 Nombre: {usuario.nombre_completo}</Typography>
-              <Typography>📧 Email: {usuario.correo_electronico}</Typography>
-              <Typography>📞 Teléfono: {usuario.telefono || 'No registrado'}</Typography>
-              <Typography>🔐 ID Rol: {usuario.id_rol}</Typography>
-              <Typography>✅ Activo: {usuario.esta_activo ? 'Sí' : 'No'}</Typography>
+              <Typography>📝 ID Usuario: {usuario.id}</Typography>
+              <Typography>👤 Username: {usuario.username}</Typography>
+              <Typography>� Email: {usuario.email}</Typography>
+              <Typography>� Rol: {usuario.rol || usuario.profile?.rol || 'No definido'}</Typography>
+              <Typography>✅ Es Admin: {usuario.es_admin || usuario.profile?.es_admin ? 'Sí' : 'No'}</Typography>
+              <Typography>✅ Es Cliente: {usuario.es_cliente || usuario.profile?.es_cliente ? 'Sí' : 'No'}</Typography>
+              <Typography>✅ Es Repartidor: {usuario.es_repartidor || usuario.profile?.es_repartidor ? 'Sí' : 'No'}</Typography>
             </>
           ) : (
-            <Typography color="error">No se encontró usuario en Firestore</Typography>
+            <Typography color="error">No se encontró información del usuario</Typography>
           )}
         </Box>
 
@@ -108,11 +109,11 @@ export default function TestUserRole() {
               📋 Cómo funciona:
             </Typography>
             <Typography variant="body2">
-              1. Al iniciar sesión por primera vez, se crea automáticamente como CLIENTE
+              1. Al iniciar sesión, el sistema Django asigna automáticamente el rol CLIENTE
               <br />
-              2. Un administrador puede cambiar tu rol en /dashboard/usuarios
+              2. Un administrador puede cambiar tu rol en la base de datos
               <br />
-              3. Los cambios de rol se aplican inmediatamente en Firestore
+              3. Los cambios de rol se aplican inmediatamente
               <br />
               4. Cierra sesión y vuelve a iniciar para ver los cambios reflejados
             </Typography>

@@ -1,16 +1,32 @@
-from django.urls import path
+﻿from django.urls import path, include
 from rest_framework_simplejwt.views import TokenRefreshView
+from rest_framework.routers import DefaultRouter
 from .views import (
-    CustomTokenObtainPairView, RegisterView, UserProfileView,
-    ChangePasswordView, LogoutView, check_auth, check_username, check_email
+    LoginView, RegisterView, UserProfileView,
+    ChangePasswordView, LogoutView, check_auth, check_username, check_email,
+    repartidores_disponibles, todos_repartidores, 
+    actualizar_ubicacion_repartidor, usuarios_list, usuario_update,
+    DireccionViewSet, MetodoPagoViewSet, RegionViewSet, ComunaViewSet
 )
+from .google_auth import GoogleLoginView, GoogleRoleUpdateView
+
+# Router para ViewSets
+router = DefaultRouter()
+router.register(r'direcciones', DireccionViewSet, basename='direccion')
+router.register(r'metodos-pago', MetodoPagoViewSet, basename='metodo-pago')
+router.register(r'regiones', RegionViewSet, basename='region')
+router.register(r'comunas', ComunaViewSet, basename='comuna')
 
 urlpatterns = [
-    # Autenticación JWT
-    path('login/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
+    # Autenticación JWT tradicional
+    path('login/', LoginView.as_view(), name='token_obtain_pair'),
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('register/', RegisterView.as_view(), name='register'),
     path('logout/', LogoutView.as_view(), name='logout'),
+    
+    # Autenticación con Google OAuth
+    path('google/login/', GoogleLoginView.as_view(), name='google-login'),
+    path('google/update-role/', GoogleRoleUpdateView.as_view(), name='google-update-role'),
     
     # Perfil de usuario
     path('profile/', UserProfileView.as_view(), name='user-profile'),
@@ -20,4 +36,16 @@ urlpatterns = [
     path('check-auth/', check_auth, name='check-auth'),
     path('check-username/', check_username, name='check-username'),
     path('check-email/', check_email, name='check-email'),
+    
+    # Gestión de repartidores
+    path('repartidores/disponibles/', repartidores_disponibles, name='repartidores-disponibles'),
+    path('repartidores/todos/', todos_repartidores, name='todos-repartidores'),
+    path('repartidores/ubicacion/', actualizar_ubicacion_repartidor, name='actualizar-ubicacion'),
+    
+    # Gestión de usuarios (solo admins)
+    path('usuarios/', usuarios_list, name='usuarios-list'),
+    path('usuarios/<int:user_id>/', usuario_update, name='usuario-update'),
+    
+    # Rutas de direcciones y métodos de pago
+    path('', include(router.urls)),
 ]

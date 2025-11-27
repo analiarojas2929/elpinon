@@ -33,7 +33,8 @@ import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import CloseIcon from '@mui/icons-material/Close';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
-import { productosFirestore, Producto } from '../../services/firestore-productos';
+import { productoService } from '../../services/productos';
+import type { Producto } from '../../services/productos';
 import PublicNavigation from '../navigation/PublicNavigation';
 
 // Funciones helper
@@ -46,7 +47,7 @@ const formatPrice = (amount: number): string => {
 };
 
 const getProductImage = (product: Producto): string => {
-  return product.url_imagen || 'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=400&h=300&fit=crop&auto=format';
+  return product.imagen || 'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=400&h=300&fit=crop&auto=format';
 };
 
 // Productos estáticos como fallback (representativo de abarrote chileno)
@@ -554,7 +555,7 @@ const ProductCatalog: React.FC = () => {
     // Aplicar filtro de búsqueda
     if (searchTerm) {
       const filtered = productos.filter(producto =>
-        producto.nombre_producto.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        producto.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
         producto.descripcion?.toLowerCase().includes(searchTerm.toLowerCase())
       );
       setFilteredProductos(filtered);
@@ -566,11 +567,11 @@ const ProductCatalog: React.FC = () => {
   const loadProductos = async () => {
     try {
       setLoading(true);
-      const availableProducts = await productosFirestore.getAll();
+      const availableProducts = await productoService.getProductos();
       // Filtrar solo productos activos con stock
-      const filtered = availableProducts.filter(p => p.esta_activo && p.stock_disponible > 0);
+      const filtered = availableProducts.filter(p => p.activo && p.stock_actual > 0);
       setProductos(filtered);
-      console.log('✅ Productos cargados desde Firestore:', filtered.length);
+      console.log('✅ Productos cargados desde Django:', filtered.length);
     } catch (error) {
       console.error('❌ Error al cargar productos:', error);
       setProductos([]);
@@ -580,11 +581,11 @@ const ProductCatalog: React.FC = () => {
   };
 
   const handleAddToCart = (product: Producto) => {
-    if (product.stock_disponible > 0) {
+    if (product.stock_actual > 0) {
       addToCart(product, 1);
       setSnackbar({
         open: true,
-        message: `${product.nombre_producto} agregado al carrito`,
+        message: `${product.nombre} agregado al carrito`,
         severity: 'success'
       });
     }
@@ -592,15 +593,15 @@ const ProductCatalog: React.FC = () => {
 
   const handleWhatsApp = () => {
     const cartMessage = items.length > 0 
-      ? `Hola! Quiero hacer un pedido:%0A${items.map(item => `• ${item.product.nombre_producto} x${item.quantity} - ${formatPrice(item.product.precio)}`).join('%0A')}%0A%0ATotal: ${formatPrice(getTotalPrice())}`
+      ? `Hola! Quiero hacer un pedido:%0A${items.map(item => `• ${item.product.nombre} x${item.quantity} - ${formatPrice(item.product.precio_venta)}`).join('%0A')}%0A%0ATotal: ${formatPrice(getTotalPrice())}`
       : 'Hola! Quiero hacer un pedido';
     window.open(`https://wa.me/56949275045?text=${cartMessage}`, '_blank');
   };
 
   const getStockStatus = (producto: Producto) => {
-    if (producto.stock_disponible === 0) {
+    if (producto.stock_actual === 0) {
       return { label: 'Sin Stock', color: '#f44336', available: false };
-    } else if (producto.stock_disponible <= 10) {
+    } else if (producto.stock_actual <= 10) {
       return { label: 'Pocas unidades', color: '#ff9800', available: true };
     } else {
       return { label: 'Disponible', color: '#4caf50', available: true };
@@ -684,10 +685,10 @@ const ProductCatalog: React.FC = () => {
           {filteredProductos.map((producto) => {
             const stockStatus = getStockStatus(producto);
             return (
-              <ProductCard key={producto.id_producto}>
+              <ProductCard key={producto.id}>
                 <ProductImage 
-                  src={producto.url_imagen || 'https://via.placeholder.com/280x200?text=Sin+Imagen'} 
-                  alt={producto.nombre_producto}
+                  src={producto.imagen || 'https://via.placeholder.com/280x200?text=Sin+Imagen'} 
+                  alt={producto.nombre}
                 />
                 
                 <CardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
@@ -706,7 +707,7 @@ const ProductCatalog: React.FC = () => {
                       overflow: 'hidden'
                     }}
                   >
-                    {producto.nombre_producto}
+                    {producto.nombre}
                   </Typography>
                   
                   <Typography 
@@ -734,7 +735,7 @@ const ProductCatalog: React.FC = () => {
                         size="small"
                       />
                       <Chip 
-                        label={producto.id_categoria || 'General'}
+                        label={producto.categoria || 'General'}
                         size="small"
                         sx={{ ml: 1, backgroundColor: '#f5f5f5' }}
                       />
@@ -742,7 +743,7 @@ const ProductCatalog: React.FC = () => {
 
                     {/* Precio */}
                     <PriceTag>
-                      {formatPrice(producto.precio)}
+                      {formatPrice(producto.precio_venta)}
                     </PriceTag>
 
                     {/* Botón de agregar al carrito */}
@@ -821,24 +822,24 @@ const ProductCatalog: React.FC = () => {
             ) : (
               <Box>
                 {items.map((item) => (
-                  <CartItemCard key={item.product.id_producto} elevation={0}>
+                  <CartItemCard key={item.product.id} elevation={0}>
                     <Box sx={{ display: 'flex', alignItems: 'center' }}>
                       <CartItemImage
                         src={getProductImage(item.product)}
-                        alt={item.product.nombre_producto}
+                        alt={item.product.nombre}
                       />
                       <Box sx={{ flex: 1 }}>
                         <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 0.5 }}>
-                          {item.product.nombre_producto}
+                          {item.product.nombre}
                         </Typography>
                         <Typography variant="body2" color="textSecondary" gutterBottom>
-                          {formatPrice(item.product.precio)} c/u
+                          {formatPrice(item.product.precio_venta)} c/u
                         </Typography>
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1 }}>
                           <QuantityControls>
                             <QuantityButton
                               size="small"
-                              onClick={() => item.product.id_producto && updateQuantity(item.product.id_producto, item.quantity - 1)}
+                              onClick={() => item.product.id && updateQuantity(item.product.id, item.quantity - 1)}
                               disabled={item.quantity <= 1}
                             >
                               <Remove fontSize="small" />
@@ -848,19 +849,19 @@ const ProductCatalog: React.FC = () => {
                             </Typography>
                             <QuantityButton
                               size="small"
-                              onClick={() => item.product.id_producto && updateQuantity(item.product.id_producto, item.quantity + 1)}
-                              disabled={item.quantity >= item.product.stock_disponible}
+                              onClick={() => item.product.id && updateQuantity(item.product.id, item.quantity + 1)}
+                              disabled={item.quantity >= item.product.stock_actual}
                             >
                               <Add fontSize="small" />
                             </QuantityButton>
                           </QuantityControls>
                           <Box sx={{ textAlign: 'right' }}>
                             <Typography variant="subtitle2" sx={{ fontWeight: 'bold', color: '#2e5a33' }}>
-                              {formatPrice(item.product.precio * item.quantity)}
+                              {formatPrice(item.product.precio_venta * item.quantity)}
                             </Typography>
                             <IconButton
                               size="small"
-                              onClick={() => item.product.id_producto && removeFromCart(item.product.id_producto)}
+                              onClick={() => item.product.id && removeFromCart(item.product.id)}
                               sx={{ color: '#f44336', mt: 0.5 }}
                             >
                               <Delete fontSize="small" />

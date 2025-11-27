@@ -1,14 +1,14 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { Box, CircularProgress } from '@mui/material';
-import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
+import { useAuth } from '../../context/AuthContext';
 
 interface FirebaseProtectedRouteProps {
   children: React.ReactNode;
 }
 
 const FirebaseProtectedRoute: React.FC<FirebaseProtectedRouteProps> = ({ children }) => {
-  const { user, loading } = useFirebaseAuth();
+  const { user, loading } = useAuth();
 
   if (loading) {
     return (

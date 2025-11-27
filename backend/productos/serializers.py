@@ -27,6 +27,7 @@ class ProductoSerializer(serializers.ModelSerializer):
     stock_actual = serializers.ReadOnlyField()
     necesita_reposicion = serializers.ReadOnlyField()
     margen_ganancia = serializers.ReadOnlyField()
+    imagen = serializers.SerializerMethodField()
 
     class Meta:
         model = Producto
@@ -38,6 +39,15 @@ class ProductoSerializer(serializers.ModelSerializer):
             'necesita_reposicion', 'margen_ganancia'
         ]
 
+    def get_imagen(self, obj):
+        """Retorna la URL completa de la imagen"""
+        if obj.imagen:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.imagen.url)
+            return obj.imagen.url
+        return None
+
 class ProductoCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Producto
@@ -48,11 +58,30 @@ class ProductoCreateSerializer(serializers.ModelSerializer):
         ]
 
     def validate_codigo(self, value):
+        # Si estamos actualizando, permitir el código actual del producto
+        instance = self.instance
+        if instance and instance.codigo == value:
+            return value
+        
+        # Si es un producto nuevo o el código cambió, verificar que no exista
         if Producto.objects.filter(codigo=value).exists():
             raise serializers.ValidationError("Ya existe un producto con este código.")
         return value
 
     def validate(self, data):
-        if data['precio_venta'] <= data['precio_compra']:
+        # Obtener los valores actuales si estamos actualizando
+        instance = self.instance
+        precio_compra = data.get('precio_compra')
+        precio_venta = data.get('precio_venta')
+        
+        # Si estamos actualizando y falta algún precio, usar el valor actual
+        if instance:
+            if precio_compra is None:
+                precio_compra = instance.precio_compra
+            if precio_venta is None:
+                precio_venta = instance.precio_venta
+        
+        # Validar que el precio de venta sea mayor al precio de compra
+        if precio_compra and precio_venta and precio_venta <= precio_compra:
             raise serializers.ValidationError("El precio de venta debe ser mayor al precio de compra.")
         return data

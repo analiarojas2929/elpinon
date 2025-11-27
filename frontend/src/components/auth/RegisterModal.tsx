@@ -26,7 +26,8 @@ import {
   Close,
   BadgeOutlined,
 } from '@mui/icons-material';
-import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
+import { GoogleLogin } from '@react-oauth/google';
+import { useAuth } from '../../context/AuthContext';
 import { validateEmail, validateTelefonoChileno, validateRUT, formatRUT } from '../../utils/validations';
 
 // Reutilizar los estilos del LoginModal
@@ -152,7 +153,7 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-  const { register, loginWithGoogle } = useFirebaseAuth();
+  const { register, loginWithGoogle } = useAuth();
 
   const handleInputChange = (field: keyof typeof formData, value: string) => {
     // Para el campo teléfono, asegurar que siempre empiece con +56
@@ -267,27 +268,25 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
     if (!validateForm()) {
       return;
     }
 
     setLoading(true);
     try {
-      // Registrar con Firebase
+      // Registrar con el backend de Django
       await register({
+        username: formData.email, // Usar email como username
         email: formData.email,
         password: formData.password,
-        displayName: `${formData.nombre} ${formData.apellido}`,
-        firstName: formData.nombre,
-        lastName: formData.apellido,
+        password2: formData.confirmPassword, // Corregido: usar confirmPassword
+        first_name: formData.nombre,
+        last_name: formData.apellido,
         telefono: formData.telefono,
-        rut: formData.rut,
         rol: 'cliente',
       });
       onClose();
     } catch (err: any) {
-      // El error ya viene traducido desde firebaseAuthSimple.ts
       const errorMessage = err.message || 'Error al crear la cuenta';
       setErrors({ general: errorMessage });
     } finally {
@@ -295,20 +294,27 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
     }
   };
 
-  const handleGoogleRegister = async () => {
+  const handleGoogleSuccess = async (credentialResponse: any) => {
     setLoading(true);
     setErrors({});
     
     try {
-      await loginWithGoogle();
-      onClose();
+      if (credentialResponse.credential) {
+        await loginWithGoogle(credentialResponse.credential);
+        onClose();
+      } else {
+        setErrors({ general: 'No se recibió el token de Google' });
+      }
     } catch (err: any) {
-      // El error ya viene traducido desde firebaseAuthSimple.ts
       const errorMessage = err.message || 'Error al registrar con Google';
       setErrors({ general: errorMessage });
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleGoogleError = () => {
+    setErrors({ general: 'Error al registrar con Google. Por favor intenta de nuevo.' });
   };
 
   if (!open) return null;
@@ -513,19 +519,30 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
             </Typography>
           </Divider>
 
-          <Box sx={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
-            <SocialButton
-              fullWidth
-              startIcon={<Google />}
-              onClick={handleGoogleRegister}
-              disabled={loading}
-            >
-              Google
-            </SocialButton>
+          <Box sx={{ 
+            display: 'flex', 
+            flexDirection: 'column',
+            gap: '12px', 
+            marginBottom: '20px',
+            '& .nsm7Bb-HzV7m-LgbsSe': {
+              width: '100% !important',
+              justifyContent: 'center !important'
+            }
+          }}>
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={handleGoogleError}
+              theme="outline"
+              size="large"
+              text="signup_with"
+              shape="rectangular"
+              width="400"
+              logo_alignment="left"
+            />
             <SocialButton
               fullWidth
               startIcon={<Facebook />}
-              disabled={loading}
+              disabled={true}
             >
               Facebook
             </SocialButton>

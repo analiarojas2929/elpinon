@@ -1,6 +1,5 @@
 import api from './api';
 import { Categoria, Proveedor, Producto, ProductoFormData, ApiResponse } from '../types';
-import { firebaseProductService } from './firebaseAdapter';
 
 // Servicios para Categorías
 export const categoriaService = {
@@ -285,23 +284,30 @@ export const productoService = {
       const formData = new FormData();
       Object.entries(data).forEach(([key, value]) => {
         if (value !== undefined && value !== null) {
-          if (key === 'imagen' && value instanceof File) {
+          if (value instanceof File) {
+            // Si es un archivo (imagen), agregarlo directamente
             formData.append(key, value);
+            console.log(`📎 FormData: ${key} = [File: ${value.name}]`);
           } else {
+            // Para otros valores, convertir a string
             formData.append(key, value.toString());
+            console.log(`📎 FormData: ${key} = ${value}`);
           }
         }
       });
       
-      const response = await api.put<Producto>(`/productos/productos/${id}/`, formData, {
+      // Usar PATCH para actualizaciones parciales
+      const response = await api.patch<Producto>(`/productos/productos/${id}/`, formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
       });
       return response.data;
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ Error al actualizar producto:', error);
-      throw new Error('No se pudo actualizar el producto. El backend no está disponible.');
+      console.error('❌ Detalles del error:', error.response?.data);
+      console.error('❌ Status:', error.response?.status);
+      throw new Error(error.response?.data?.detail || error.response?.data?.error || 'No se pudo actualizar el producto.');
     }
   },
 

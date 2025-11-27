@@ -1,4 +1,4 @@
-from rest_framework import viewsets, status
+from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -17,20 +17,61 @@ from .serializers import (
     RepartidorAsignacionSerializer, PedidoCalificacionSerializer
 )
 
+# Permisos personalizados
+class IsPedidoOwnerOrAdmin(permissions.BasePermission):
+    """Permiso: Solo el dueño del pedido o admin puede ver/editar"""
+    def has_object_permission(self, request, view, obj):
+        # Admin puede todo
+        if hasattr(request.user, 'profile') and request.user.profile.es_admin:
+            return True
+        # Cliente solo puede ver sus propios pedidos
+        if hasattr(obj, 'cliente'):
+            return obj.cliente == request.user
+        return False
+
+class IsAdminOrRepartidor(permissions.BasePermission):
+    """Permiso: Solo admin o repartidor"""
+    def has_permission(self, request, view):
+        return (request.user and request.user.is_authenticated and 
+                hasattr(request.user, 'profile') and 
+                (request.user.profile.es_admin or request.user.profile.es_repartidor))
+
+class IsOwnerOrAdmin(permissions.BasePermission):
+    """Permiso: Solo el dueño o admin"""
+    def has_object_permission(self, request, view, obj):
+        if hasattr(request.user, 'profile') and request.user.profile.es_admin:
+            return True
+        if hasattr(obj, 'cliente'):
+            return obj.cliente == request.user
+        return False
+
 class DireccionEntregaViewSet(viewsets.ModelViewSet):
     queryset = DireccionEntrega.objects.all()
     serializer_class = DireccionEntregaSerializer
+    permission_classes = [IsAuthenticated, IsOwnerOrAdmin]
     
     def get_queryset(self):
         queryset = super().get_queryset()
+        # Cliente solo ve sus direcciones, admin ve todas
+        if hasattr(self.request.user, 'profile') and not self.request.user.profile.es_admin:
+            queryset = queryset.filter(cliente=self.request.user)
+        
         cliente_id = self.request.query_params.get('cliente', None)
-        if cliente_id:
+        if cliente_id and hasattr(self.request.user, 'profile') and self.request.user.profile.es_admin:
             queryset = queryset.filter(cliente=cliente_id)
         return queryset.filter(activa=True)
+    
+    def perform_create(self, serializer):
+        # Auto-asignar el cliente actual si no es admin
+        if not hasattr(self.request.user, 'profile') or not self.request.user.profile.es_admin:
+            serializer.save(cliente=self.request.user)
+        else:
+            serializer.save()
 
 class RepartidorViewSet(viewsets.ModelViewSet):
     queryset = Repartidor.objects.all()
     serializer_class = RepartidorSerializer
+    permission_classes = [IsAuthenticated, IsAdminOrRepartidor]
     
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -83,6 +124,7 @@ class RepartidorViewSet(viewsets.ModelViewSet):
 
 class PedidoOnlineViewSet(viewsets.ModelViewSet):
     queryset = PedidoOnline.objects.all()
+    permission_classes = [IsAuthenticated, IsPedidoOwnerOrAdmin]
     
     def get_serializer_class(self):
         if self.action == 'create':
@@ -95,6 +137,14 @@ class PedidoOnlineViewSet(viewsets.ModelViewSet):
         queryset = super().get_queryset().select_related(
             'cliente', 'direccion_entrega', 'repartidor'
         ).prefetch_related('items__producto', 'seguimiento')
+        
+        # Cliente solo ve sus pedidos, admin y repartidor ven todos
+        if hasattr(self.request.user, 'profile'):
+            if self.request.user.profile.es_cliente:
+                queryset = queryset.filter(cliente=self.request.user)
+            elif self.request.user.profile.es_repartidor:
+                # Repartidor ve pedidos asignados a él
+                queryset = queryset.filter(repartidor=self.request.user)
         
         # Filtros
         estado = self.request.query_params.get('estado', None)

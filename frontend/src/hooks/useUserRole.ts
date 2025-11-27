@@ -1,13 +1,27 @@
 import { useState, useEffect } from 'react';
-import { User } from 'firebase/auth';
-import { Timestamp } from 'firebase/firestore';
-import { usuariosFirestore, rolesUsuarioFirestore, Usuario } from '../services/firestore-usuarios';
 
 export type RolType = 'cliente' | 'admin' | 'administrador' | 'repartidor' | 'accionista';
 
+// Interfaz para el usuario de Django
+interface DjangoUser {
+  id: number;
+  username: string;
+  email: string;
+  rol?: string;
+  profile?: {
+    rol?: string;
+    es_admin?: boolean;
+    es_cliente?: boolean;
+    es_repartidor?: boolean;
+  };
+  es_admin?: boolean;
+  es_cliente?: boolean;
+  es_repartidor?: boolean;
+}
+
 interface UserWithRole {
-  user: User;
-  usuario: Usuario | null;
+  user: DjangoUser | null;
+  usuario: DjangoUser | null;
   rol: RolType;
   isAdmin: boolean;
   isCliente: boolean;
@@ -15,15 +29,16 @@ interface UserWithRole {
   loading: boolean;
 }
 
-export const useUserRole = (firebaseUser: User | null): UserWithRole => {
-  const [usuario, setUsuario] = useState<Usuario | null>(null);
+/**
+ * Hook para obtener el rol del usuario desde Django backend
+ */
+export const useUserRole = (djangoUser: DjangoUser | null): UserWithRole => {
   const [rol, setRol] = useState<RolType>('cliente');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const loadUserData = async () => {
-      if (!firebaseUser) {
-        setUsuario(null);
+      if (!djangoUser) {
         setRol('cliente');
         setLoading(false);
         return;
@@ -32,42 +47,23 @@ export const useUserRole = (firebaseUser: User | null): UserWithRole => {
       try {
         setLoading(true);
 
-        // Buscar usuario en Firestore por uid_firebase
-        const usuarioExistente = await usuariosFirestore.getByUidFirebase(firebaseUser.uid);
-
-        if (usuarioExistente) {
-          setUsuario(usuarioExistente);
-          
-          // Obtener el rol
-          const rolDoc = await rolesUsuarioFirestore.getById(usuarioExistente.id_rol);
-          if (rolDoc) {
-            setRol(rolDoc.codigo as RolType);
-          }
-        } else {
-          // Usuario no existe en Firestore, crear uno nuevo como cliente
-          const rolCliente = await rolesUsuarioFirestore.getByCode('cliente');
-          
-          if (rolCliente) {
-            const newUser: any = {
-              nombre_completo: firebaseUser.displayName || firebaseUser.email || 'Usuario',
-              correo_electronico: firebaseUser.email || '',
-              uid_firebase: firebaseUser.uid,
-              id_rol: rolCliente.id_rol!,
-              esta_activo: true,
-            };
-            
-            // Solo agregar teléfono si existe
-            if (firebaseUser.phoneNumber) {
-              newUser.telefono = firebaseUser.phoneNumber;
-            }
-            
-            const nuevoUsuarioId = await usuariosFirestore.create(newUser);
-
-            const nuevoUsuario = await usuariosFirestore.getById(nuevoUsuarioId);
-            setUsuario(nuevoUsuario);
-            setRol('cliente');
-          }
+        // Obtener el rol del usuario de Django
+        // Prioridad: profile.rol > rol directo > es_admin flag
+        let userRol: RolType = 'cliente';
+        
+        if (djangoUser.profile?.rol) {
+          userRol = djangoUser.profile.rol as RolType;
+        } else if (djangoUser.rol) {
+          userRol = djangoUser.rol as RolType;
+        } else if (djangoUser.es_admin || djangoUser.profile?.es_admin) {
+          userRol = 'admin';
+        } else if (djangoUser.es_repartidor || djangoUser.profile?.es_repartidor) {
+          userRol = 'repartidor';
+        } else if (djangoUser.es_cliente || djangoUser.profile?.es_cliente) {
+          userRol = 'cliente';
         }
+
+        setRol(userRol);
       } catch (error) {
         console.error('Error al cargar datos del usuario:', error);
         setRol('cliente');
@@ -77,15 +73,31 @@ export const useUserRole = (firebaseUser: User | null): UserWithRole => {
     };
 
     loadUserData();
-  }, [firebaseUser]);
+  }, [djangoUser]);
+
+  const isAdmin = 
+    rol === 'admin' || 
+    rol === 'administrador' || 
+    djangoUser?.es_admin === true || 
+    djangoUser?.profile?.es_admin === true;
+
+  const isCliente = 
+    rol === 'cliente' || 
+    djangoUser?.es_cliente === true || 
+    djangoUser?.profile?.es_cliente === true;
+
+  const isRepartidor = 
+    rol === 'repartidor' || 
+    djangoUser?.es_repartidor === true || 
+    djangoUser?.profile?.es_repartidor === true;
 
   return {
-    user: firebaseUser!,
-    usuario,
+    user: djangoUser,
+    usuario: djangoUser,
     rol,
-    isAdmin: rol === 'admin' || rol === 'administrador',
-    isCliente: rol === 'cliente',
-    isRepartidor: rol === 'repartidor',
+    isAdmin,
+    isCliente,
+    isRepartidor,
     loading,
   };
 };
@@ -93,15 +105,15 @@ export const useUserRole = (firebaseUser: User | null): UserWithRole => {
 /**
  * Hook para verificar si el usuario tiene permisos de admin
  */
-export const useRequireAdmin = (firebaseUser: User | null) => {
-  const { isAdmin, loading } = useUserRole(firebaseUser);
+export const useRequireAdmin = (djangoUser: DjangoUser | null) => {
+  const { isAdmin, loading } = useUserRole(djangoUser);
   
   useEffect(() => {
-    if (!loading && !isAdmin && firebaseUser) {
+    if (!loading && !isAdmin && djangoUser) {
       console.warn('⚠️ Acceso denegado: Se requieren permisos de administrador');
       // Aquí podrías redirigir o mostrar un mensaje
     }
-  }, [isAdmin, loading, firebaseUser]);
+  }, [isAdmin, loading, djangoUser]);
 
   return { isAdmin, loading };
 };

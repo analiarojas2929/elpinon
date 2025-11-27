@@ -43,10 +43,9 @@ import {
 import { styled } from '@mui/material/styles';
 import { useNavigate, useLocation } from 'react-router-dom';
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
-import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
+import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useUserRole } from '../../hooks/useUserRole';
-import { auth } from '../../config/firebase';
 import LoginModal from '../auth/LoginModal';
 import RegisterModal from '../auth/RegisterModal';
 
@@ -295,12 +294,11 @@ const PublicNavigation: React.FC = () => {
   const location = useLocation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  const { user, logout } = useFirebaseAuth();
+  const { user, logout } = useAuth();
   const { items, updateQuantity, removeFromCart, getTotalItems, getTotalPrice, clearCart } = useCart();
   
-  // Obtener el rol del usuario
-  const firebaseUser = auth.currentUser;
-  const { isAdmin, loading: roleLoading } = useUserRole(firebaseUser);
+  // Obtener el rol del usuario de Django
+  const { isAdmin, loading: roleLoading } = useUserRole(user);
   
   // Estado para controlar cuando el admin status ha sido verificado
   const [adminChecked, setAdminChecked] = useState(false);
@@ -371,17 +369,17 @@ const PublicNavigation: React.FC = () => {
     setCartDrawerOpen(!cartDrawerOpen);
   };
 
-  const handleCartIncrement = (productId: string, currentQuantity: number) => {
+  const handleCartIncrement = (productId: number, currentQuantity: number) => {
     updateQuantity(productId, currentQuantity + 1);
   };
 
-  const handleCartDecrement = (productId: string, currentQuantity: number) => {
+  const handleCartDecrement = (productId: number, currentQuantity: number) => {
     if (currentQuantity > 1) {
       updateQuantity(productId, currentQuantity - 1);
     }
   };
 
-  const handleCartRemoveItem = (productId: string) => {
+  const handleCartRemoveItem = (productId: number) => {
     removeFromCart(productId);
   };
 
@@ -637,11 +635,11 @@ const PublicNavigation: React.FC = () => {
             {user ? (
               <UserProfile onClick={handleUserMenuClick}>
                 <Avatar sx={{ width: 36, height: 36, bgcolor: '#2e5a33' }}>
-                  {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
+                  {(user.displayName || user.nombre_completo || user.email || 'U').charAt(0).toUpperCase()}
                 </Avatar>
                 <UserInfo>
                   <UserName>
-                    {user.displayName || 'Usuario'}
+                    {user.displayName || user.nombre_completo || 'Usuario'}
                   </UserName>
                   <UserEmail>
                     {user.email}
@@ -785,7 +783,7 @@ const PublicNavigation: React.FC = () => {
               <Box sx={{ flex: 1, overflowY: 'auto', mb: 2 }}>
                 {items.map((item) => (
                   <Box
-                    key={item.product.id_producto}
+                    key={item.product.id}
                     sx={{
                       display: 'flex',
                       alignItems: 'center',
@@ -800,8 +798,8 @@ const PublicNavigation: React.FC = () => {
                     {/* Imagen del producto */}
                     <Box
                       component="img"
-                      src={item.product.url_imagen || 'https://via.placeholder.com/60'}
-                      alt={item.product.nombre_producto}
+                      src={item.product.imagen || 'https://via.placeholder.com/60'}
+                      alt={item.product.nombre}
                       sx={{
                         width: 60,
                         height: 60,
@@ -814,10 +812,10 @@ const PublicNavigation: React.FC = () => {
                     {/* Info del producto */}
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
-                        {item.product.nombre_producto}
+                        {item.product.nombre}
                       </Typography>
                       <Typography variant="body2" color="primary.main" sx={{ fontWeight: 700 }}>
-                        {formatCurrency(item.product.precio)}
+                        {formatCurrency(item.product.precio_venta)}
                       </Typography>
                     </Box>
 
@@ -825,7 +823,7 @@ const PublicNavigation: React.FC = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <IconButton
                         size="small"
-                        onClick={() => item.product.id_producto && handleCartDecrement(item.product.id_producto, item.quantity)}
+                        onClick={() => item.product.id && handleCartDecrement(item.product.id, item.quantity)}
                         sx={{
                           bgcolor: '#2e5a33',
                           color: 'white',
@@ -843,7 +841,7 @@ const PublicNavigation: React.FC = () => {
                       
                       <IconButton
                         size="small"
-                        onClick={() => item.product.id_producto && handleCartIncrement(item.product.id_producto, item.quantity)}
+                        onClick={() => item.product.id && handleCartIncrement(item.product.id, item.quantity)}
                         sx={{
                           bgcolor: '#2e5a33',
                           color: 'white',
@@ -857,7 +855,7 @@ const PublicNavigation: React.FC = () => {
                       
                       <IconButton
                         size="small"
-                        onClick={() => item.product.id_producto && handleCartRemoveItem(item.product.id_producto)}
+                        onClick={() => item.product.id && handleCartRemoveItem(item.product.id)}
                         sx={{ color: 'error.main', ml: 1 }}
                       >
                         <DeleteIcon fontSize="small" />

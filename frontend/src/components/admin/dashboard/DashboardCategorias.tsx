@@ -36,8 +36,7 @@ import {
   Visibility,
   VisibilityOff,
 } from '@mui/icons-material';
-import { categoriasFirestore, Categoria, productosFirestore } from '../../../services/firestore-productos';
-import { Timestamp } from 'firebase/firestore';
+import { categoriasService, CategoriaResponse, CategoriaBase } from '../../../services/categorias';
 
 // Styled Components con diseño El Piñón
 const DashboardContainer = styled(Box)({
@@ -86,10 +85,8 @@ const ActionButton = styled(Button)({
   },
 });
 
-// Interface para mostrar
-interface CategoriaDisplay extends Categoria {
-  totalProductos?: number;
-}
+// Interface para mostrar (usar directamente CategoriaResponse)
+type CategoriaDisplay = CategoriaResponse;
 
 interface StatCardProps {
   title: string;
@@ -140,13 +137,12 @@ const DashboardCategorias: React.FC = () => {
   const [editingCategoria, setEditingCategoria] = useState<CategoriaDisplay | null>(null);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' as 'success' | 'error' });
   const [formData, setFormData] = useState({
-    nombre_categoria: '',
+    nombre: '',
     descripcion: '',
-    slug: '',
-    esta_activa: true,
+    activo: true,
   });
 
-  // Cargar categorías desde Firestore
+  // Cargar categorías desde Django API
   useEffect(() => {
     loadCategorias();
   }, []);
@@ -154,21 +150,15 @@ const DashboardCategorias: React.FC = () => {
   const loadCategorias = async () => {
     try {
       setLoading(true);
-      const data = await categoriasFirestore.getAll(false); // false para incluir inactivas
+      // Obtener categorías desde el servicio CRUD
+      const data = await categoriasService.getAll();
       
-      // Obtener todos los productos para contar por categoría
-      const productos = await productosFirestore.getAll();
-      
-      // Contar productos por categoría
-      const categoriasConProductos = data.map(cat => {
-        const totalProductos = productos.filter(p => p.id_categoria === cat.id_categoria).length;
-        return { ...cat, totalProductos };
-      });
-      
-      setCategorias(categoriasConProductos);
-      console.log('✅ Categorías cargadas:', data.length);
+      // El servicio ya maneja la paginación y devuelve un array
+      setCategorias(data);
+      console.log('✅ Categorías cargadas desde Django:', data.length);
     } catch (error) {
       console.error('❌ Error al cargar categorías:', error);
+      setCategorias([]);
       setSnackbar({ open: true, message: 'Error al cargar categorías', severity: 'error' });
     } finally {
       setLoading(false);
@@ -177,29 +167,32 @@ const DashboardCategorias: React.FC = () => {
 
   // Search filter
   useEffect(() => {
+    if (!Array.isArray(categorias)) {
+      setFilteredCategorias([]);
+      return;
+    }
+    
     const filtered = categorias.filter(categoria =>
-      categoria.nombre_categoria.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      categoria.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
       categoria.descripcion?.toLowerCase().includes(searchTerm.toLowerCase())
     );
     setFilteredCategorias(filtered);
   }, [searchTerm, categorias]);
 
   const handleOpenDialog = (categoria?: CategoriaDisplay) => {
-    if (categoria && categoria.id_categoria) {
+    if (categoria) {
       setEditingCategoria(categoria);
       setFormData({
-        nombre_categoria: categoria.nombre_categoria,
+        nombre: categoria.nombre,
         descripcion: categoria.descripcion || '',
-        slug: categoria.slug,
-        esta_activa: categoria.esta_activa,
+        activo: categoria.activo,
       });
     } else {
       setEditingCategoria(null);
       setFormData({
-        nombre_categoria: '',
+        nombre: '',
         descripcion: '',
-        slug: '',
-        esta_activa: true,
+        activo: true,
       });
     }
     setDialogOpen(true);
@@ -213,76 +206,66 @@ const DashboardCategorias: React.FC = () => {
   const handleSave = async () => {
     try {
       // Validaciones
-      if (!formData.nombre_categoria.trim()) {
+      if (!formData.nombre.trim()) {
         setSnackbar({ open: true, message: 'El nombre es requerido', severity: 'error' });
         return;
       }
 
-      // Generar slug si está vacío
-      const slug = formData.slug || formData.nombre_categoria
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/\s+/g, '-')
-        .replace(/[^\w-]+/g, '');
-
-      const categoriaData = {
-        nombre_categoria: formData.nombre_categoria.trim(),
+      const categoriaData: CategoriaBase = {
+        nombre: formData.nombre.trim(),
         descripcion: formData.descripcion.trim() || undefined,
-        slug,
-        esta_activa: formData.esta_activa,
-        fecha_creacion: Timestamp.now(),
+        activo: formData.activo,
       };
 
-      if (editingCategoria && editingCategoria.id_categoria) {
+      if (editingCategoria) {
         // Actualizar categoría existente
-        await categoriasFirestore.update(editingCategoria.id_categoria, categoriaData);
-        setSnackbar({ open: true, message: '✅ Categoría actualizada', severity: 'success' });
+        await categoriasService.update(editingCategoria.id, categoriaData);
+        setSnackbar({ open: true, message: '✅ Categoría actualizada exitosamente', severity: 'success' });
       } else {
         // Crear nueva categoría
-        await categoriasFirestore.create(categoriaData);
-        setSnackbar({ open: true, message: '✅ Categoría creada', severity: 'success' });
+        await categoriasService.create(categoriaData);
+        setSnackbar({ open: true, message: '✅ Categoría creada exitosamente', severity: 'success' });
       }
 
       handleCloseDialog();
       loadCategorias();
     } catch (error) {
       console.error('Error al guardar categoría:', error);
-      setSnackbar({ open: true, message: '❌ Error al guardar la categoría', severity: 'error' });
+      setSnackbar({ open: true, message: `❌ ${error}`, severity: 'error' });
     }
   };
 
-  const toggleEstado = async (id: string) => {
+  const toggleEstado = async (id: number) => {
     try {
-      await categoriasFirestore.toggleStatus(id);
-      setSnackbar({ open: true, message: '✅ Estado actualizado', severity: 'success' });
+      await categoriasService.toggleStatus(id);
+      setSnackbar({ open: true, message: '✅ Estado actualizado exitosamente', severity: 'success' });
       loadCategorias();
     } catch (error) {
       console.error('Error al cambiar estado:', error);
-      setSnackbar({ open: true, message: '❌ Error al cambiar el estado', severity: 'error' });
+      setSnackbar({ open: true, message: `❌ ${error}`, severity: 'error' });
     }
   };
 
-  const eliminarCategoria = async (id: string) => {
+  const eliminarCategoria = async (id: number) => {
     if (!window.confirm('¿Estás seguro de que deseas eliminar esta categoría?')) {
       return;
     }
 
     try {
-      await categoriasFirestore.delete(id);
-      setSnackbar({ open: true, message: '✅ Categoría eliminada', severity: 'success' });
+      await categoriasService.delete(id);
+      setSnackbar({ open: true, message: '✅ Categoría eliminada exitosamente', severity: 'success' });
       loadCategorias();
     } catch (error) {
       console.error('Error al eliminar:', error);
-      setSnackbar({ open: true, message: '❌ Error al eliminar la categoría', severity: 'error' });
+      setSnackbar({ open: true, message: `❌ ${error}`, severity: 'error' });
     }
   };
 
   const stats = {
-    total: categorias.length,
-    activas: categorias.filter(c => c.esta_activa).length,
-    inactivas: categorias.filter(c => !c.esta_activa).length,
-    totalProductos: categorias.reduce((sum, c) => sum + (c.totalProductos || 0), 0),
+    total: Array.isArray(categorias) ? categorias.length : 0,
+    activas: Array.isArray(categorias) ? categorias.filter(c => c.activo).length : 0,
+    inactivas: Array.isArray(categorias) ? categorias.filter(c => !c.activo).length : 0,
+    totalProductos: 0, // Se actualiza cuando se implementen productos
   };
 
   if (loading) {
@@ -394,14 +377,13 @@ const DashboardCategorias: React.FC = () => {
                 <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Categoría</TableCell>
                 <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Descripción</TableCell>
                 <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Estado</TableCell>
-                <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Productos</TableCell>
                 <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Fecha Creación</TableCell>
                 <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Acciones</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {filteredCategorias.map((categoria) => (
-                <TableRow key={categoria.id_categoria} hover>
+              {Array.isArray(filteredCategorias) && filteredCategorias.map((categoria) => (
+                <TableRow key={categoria.id} hover>
                   <TableCell>
                     <Box display="flex" alignItems="center" gap={2}>
                       <Avatar 
@@ -414,7 +396,7 @@ const DashboardCategorias: React.FC = () => {
                       >
                         <Category />
                       </Avatar>
-                      <Typography fontWeight={600}>{categoria.nombre_categoria}</Typography>
+                      <Typography fontWeight={600}>{categoria.nombre}</Typography>
                     </Box>
                   </TableCell>
                   <TableCell>
@@ -424,22 +406,15 @@ const DashboardCategorias: React.FC = () => {
                   </TableCell>
                   <TableCell>
                     <Chip
-                      label={categoria.esta_activa ? 'Activa' : 'Inactiva'}
-                      color={categoria.esta_activa ? 'success' : 'default'}
+                      label={categoria.activo ? 'Activa' : 'Inactiva'}
+                      color={categoria.activo ? 'success' : 'default'}
                       size="small"
-                      onClick={() => categoria.id_categoria && toggleEstado(categoria.id_categoria)}
+                      onClick={() => toggleEstado(categoria.id)}
                       sx={{ cursor: 'pointer' }}
                     />
                   </TableCell>
                   <TableCell>
-                    <Chip
-                      label={categoria.totalProductos || 0}
-                      color="primary"
-                      size="small"
-                    />
-                  </TableCell>
-                  <TableCell>
-                    {categoria.fecha_creacion?.toDate().toLocaleDateString('es-CL') || 'N/A'}
+                    {categoria.fecha_creacion ? new Date(categoria.fecha_creacion).toLocaleDateString('es-CL') : 'N/A'}
                   </TableCell>
                   <TableCell>
                     <Box display="flex" gap={1}>
@@ -447,13 +422,15 @@ const DashboardCategorias: React.FC = () => {
                         size="small"
                         onClick={() => handleOpenDialog(categoria)}
                         sx={{ color: '#2e5a33' }}
+                        title="Editar categoría"
                       >
                         <Edit />
                       </IconButton>
                       <IconButton
                         size="small"
-                        onClick={() => categoria.id_categoria && eliminarCategoria(categoria.id_categoria)}
+                        onClick={() => eliminarCategoria(categoria.id)}
                         sx={{ color: '#d32f2f' }}
+                        title="Eliminar categoría"
                       >
                         <Delete />
                       </IconButton>
@@ -483,16 +460,9 @@ const DashboardCategorias: React.FC = () => {
             <TextField
               label="Nombre de la categoría *"
               fullWidth
-              value={formData.nombre_categoria}
-              onChange={(e) => setFormData({ ...formData, nombre_categoria: e.target.value })}
+              value={formData.nombre}
+              onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
               required
-            />
-            <TextField
-              label="Slug (URL amigable)"
-              fullWidth
-              value={formData.slug}
-              onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-              helperText="Se genera automáticamente si se deja vacío"
             />
             <TextField
               label="Descripción"
@@ -505,9 +475,9 @@ const DashboardCategorias: React.FC = () => {
             <Box display="flex" alignItems="center" gap={1}>
               <Typography>Estado:</Typography>
               <Chip
-                label={formData.esta_activa ? 'Activa' : 'Inactiva'}
-                color={formData.esta_activa ? 'success' : 'default'}
-                onClick={() => setFormData({ ...formData, esta_activa: !formData.esta_activa })}
+                label={formData.activo ? 'Activa' : 'Inactiva'}
+                color={formData.activo ? 'success' : 'default'}
+                onClick={() => setFormData({ ...formData, activo: !formData.activo })}
                 sx={{ cursor: 'pointer' }}
               />
             </Box>

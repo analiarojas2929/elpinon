@@ -6,52 +6,38 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Box, CircularProgress, Alert } from '@mui/material';
-import { useUserRole } from '../../hooks/useUserRole';
-import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
-import { auth } from '../../config/firebase';
+import { useAuth } from '../../context/AuthContext';
 
 interface AdminProtectedRouteProps {
   children: React.ReactNode;
 }
 
 export default function AdminProtectedRoute({ children }: AdminProtectedRouteProps) {
-  const { user: firebaseAuthUser } = useFirebaseAuth();
-  const [authReady, setAuthReady] = useState(false);
   const [hasCheckedRole, setHasCheckedRole] = useState(false);
-  const firebaseUser = auth.currentUser;
-  const { isAdmin, loading } = useUserRole(firebaseUser);
-
-  // Esperar a que la autenticación esté lista
-  useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged((user) => {
-      setAuthReady(true);
-    });
-    return () => unsubscribe();
-  }, []);
+  const { user, loading } = useAuth();
 
   // Marcar que ya se verificó el rol una vez que termine de cargar
   useEffect(() => {
-    if (!loading && authReady) {
+    if (!loading) {
       setHasCheckedRole(true);
     }
-  }, [loading, authReady]);
+  }, [loading]);
 
   // Debug
   console.log('🔍 AdminProtectedRoute Debug:');
-  console.log('  - firebaseUser:', firebaseUser?.email);
-  console.log('  - isAdmin:', isAdmin);
+  console.log('  - user:', user?.email);
+  console.log('  - isAdmin:', user?.es_admin);
   console.log('  - loading:', loading);
-  console.log('  - authReady:', authReady);
   console.log('  - hasCheckedRole:', hasCheckedRole);
   console.log('  - Decisión:', 
-    loading || !authReady || !hasCheckedRole ? 'MOSTRAR LOADER' :
-    !firebaseUser ? 'REDIRIGIR A LOGIN' :
-    !isAdmin ? 'REDIRIGIR A INICIO (NO ES ADMIN)' :
+    loading || !hasCheckedRole ? 'MOSTRAR LOADER' :
+    !user ? 'REDIRIGIR A LOGIN' :
+    !user.es_admin ? 'REDIRIGIR A INICIO (NO ES ADMIN)' :
     'MOSTRAR CONTENIDO'
   );
 
   // Mostrar loader mientras se verifica
-  if (loading || !authReady || !hasCheckedRole) {
+  if (loading || !hasCheckedRole) {
     return (
       <Box
         sx={{
@@ -72,12 +58,12 @@ export default function AdminProtectedRoute({ children }: AdminProtectedRoutePro
   }
 
   // Si no está autenticado, redirigir a login
-  if (!firebaseUser && hasCheckedRole) {
+  if (!user && hasCheckedRole) {
     return <Navigate to="/login" replace />;
   }
 
   // Si no es admin, mostrar mensaje y redirigir
-  if (!isAdmin && hasCheckedRole) {
+  if (!user?.es_admin && hasCheckedRole) {
     return <Navigate to="/" replace />;
   }
 

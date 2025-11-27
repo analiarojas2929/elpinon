@@ -24,10 +24,7 @@ import {
   Notifications,
   Sync as SyncIcon,
 } from '@mui/icons-material';
-import { productoService } from '../../../services/productos';
-import { ventaService } from '../../../services/ventas';
-import { clienteService } from '../../../services/ventas';
-import { alertaService } from '../../../services/inventario';
+import { dashboardService } from '../../../services';
 import { useNavigate } from 'react-router-dom';
 
 // Styled Components con temática El Piñón
@@ -116,15 +113,15 @@ const Dashboard: React.FC = () => {
       try {
         setLoading(true);
         
-        // Simular datos mientras las APIs no están disponibles
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        // Obtener estadísticas reales desde el backend
+        const data = await dashboardService.getStats();
         
         setStats({
-          totalProductos: 8,
-          productosStockBajo: 2,
-          ventasHoy: 5,
-          totalClientes: 12,
-          alertasActivas: 3,
+          totalProductos: data.totalProductos,
+          productosStockBajo: data.productosStockBajo,
+          ventasHoy: data.ventasHoy,
+          totalClientes: data.totalClientes,
+          alertasActivas: data.alertasActivas,
         });
       } catch (err) {
         setError('Error al cargar los datos del dashboard');

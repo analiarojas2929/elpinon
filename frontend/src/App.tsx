@@ -2,8 +2,8 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
-import { AuthProvider, CartProvider } from './context';
-import { FirebaseAuthProvider } from './context/FirebaseAuthContext';
+import { AuthProvider } from './context/AuthContext';
+import { CartProvider } from './context/CartContext';
 
 // Layouts
 import MainLayout from './components/layout/MainLayout';
@@ -19,12 +19,12 @@ import CartPage from './components/pages/CartPage';
 import LoginPage from './components/auth/LoginPage';
 import RegisterPage from './components/auth/RegisterPage';
 
-// Componentes del cliente
-import CustomerDashboard from './components/customer/CustomerDashboard';
+// Checkout components
 import Checkout from './components/checkout/Checkout';
-import CheckoutSuccess from './pages/CheckoutSuccess';
-import CheckoutFailure from './pages/CheckoutFailure';
-import CheckoutPending from './pages/CheckoutPending';
+import CheckoutSuccess from './components/checkout/CheckoutSuccess';
+
+// COMPONENTES DE FIREBASE DESACTIVADOS - Usando Django para todo
+// import CustomerDashboard from './components/customer/CustomerDashboard';
 
 // Componentes privados (dashboard de administrador)
 import Layout from './components/admin/dashboard/Layout';
@@ -39,17 +39,9 @@ import DashboardInventario from './components/admin/dashboard/DashboardInventari
 import DashboardVentas from './components/admin/dashboard/DashboardVentas';
 import DashboardClientes from './components/admin/dashboard/DashboardClientes';
 import DashboardReportes from './components/admin/dashboard/DashboardReportes';
-import DashboardUsuarios from './components/DashboardUsuarios';
-// import TestUserRole from './components/TestUserRole';
-import SyncUsersFromAuth from './components/SyncUsersFromAuth';
-import FirebaseProtectedRoute from './components/auth/FirebaseProtectedRoute';
+import DashboardUsuarios from './components/admin/dashboard/DashboardUsuarios';
 import AdminProtectedRoute from './components/auth/AdminProtectedRoute';
-import FirebaseInitializer from './components/admin/FirebaseInitializer';
-import FirebaseInit from './components/admin/FirebaseInit';
-import DatabaseManager from './components/admin/DatabaseManager';
-import DatabaseMigrationPage from './components/admin/DatabaseMigrationPage';
 import DebugUserRole from './components/admin/DebugUserRole';
-import VerificarRolAdmin from './components/admin/VerificarRolAdmin';
 
 const theme = createTheme({
   palette: {
@@ -78,7 +70,6 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <FirebaseAuthProvider>
         <AuthProvider>
           <CartProvider>
             <Router>
@@ -91,70 +82,18 @@ function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             
-            {/* Rutas del cliente con MainLayout */}
-            <Route path="/mi-cuenta" element={
-              <MainLayout>
-                <FirebaseProtectedRoute>
-                  <CustomerDashboard />
-                </FirebaseProtectedRoute>
-              </MainLayout>
-            } />
-            <Route path="/mi-cuenta/perfil" element={
-              <MainLayout>
-                <FirebaseProtectedRoute>
-                  <CustomerDashboard />
-                </FirebaseProtectedRoute>
-              </MainLayout>
-            } />
-            <Route path="/mi-cuenta/pedidos" element={
-              <MainLayout>
-                <FirebaseProtectedRoute>
-                  <CustomerDashboard />
-                </FirebaseProtectedRoute>
-              </MainLayout>
-            } />
-            <Route path="/mi-cuenta/direcciones" element={
-              <MainLayout>
-                <FirebaseProtectedRoute>
-                  <CustomerDashboard />
-                </FirebaseProtectedRoute>
-              </MainLayout>
-            } />
-            <Route path="/mi-cuenta/metodos-pago" element={
-              <MainLayout>
-                <FirebaseProtectedRoute>
-                  <CustomerDashboard />
-                </FirebaseProtectedRoute>
-              </MainLayout>
-            } />
-            <Route path="/checkout" element={
-              <MainLayout>
-                <FirebaseProtectedRoute>
-                  <Checkout />
-                </FirebaseProtectedRoute>
-              </MainLayout>
-            } />
-            <Route path="/checkout/success" element={
-              <MainLayout>
-                <FirebaseProtectedRoute>
-                  <CheckoutSuccess />
-                </FirebaseProtectedRoute>
-              </MainLayout>
-            } />
-            <Route path="/checkout/failure" element={
-              <MainLayout>
-                <FirebaseProtectedRoute>
-                  <CheckoutFailure />
-                </FirebaseProtectedRoute>
-              </MainLayout>
-            } />
-            <Route path="/checkout/pending" element={
-              <MainLayout>
-                <FirebaseProtectedRoute>
-                  <CheckoutPending />
-                </FirebaseProtectedRoute>
-              </MainLayout>
-            } />
+            {/* Rutas de Checkout */}
+            <Route path="/checkout" element={<MainLayout><Checkout /></MainLayout>} />
+            <Route path="/checkout/success/:pedidoId" element={<MainLayout><CheckoutSuccess /></MainLayout>} />
+            
+            {/* RUTAS DE CLIENTE DESACTIVADAS - Funcionalidades pendientes de migración a Django */}
+            {/*
+            <Route path="/mi-cuenta" element={<MainLayout><CustomerDashboard /></MainLayout>} />
+            <Route path="/mi-cuenta/perfil" element={<MainLayout><CustomerDashboard /></MainLayout>} />
+            <Route path="/mi-cuenta/pedidos" element={<MainLayout><CustomerDashboard /></MainLayout>} />
+            <Route path="/mi-cuenta/direcciones" element={<MainLayout><CustomerDashboard /></MainLayout>} />
+            <Route path="/mi-cuenta/metodos-pago" element={<MainLayout><CustomerDashboard /></MainLayout>} />
+            */}
             
             {/* Rutas adicionales */}
             <Route path="/acerca" element={
@@ -189,6 +128,8 @@ function App() {
                 <DebugUserRole />
               </MainLayout>
             } />
+            {/* RUTAS DE FIREBASE DESACTIVADAS - Ya no se usan */}
+            {/*
             <Route path="/admin/verificar-rol" element={
               <MainLayout>
                 <VerificarRolAdmin />
@@ -222,6 +163,7 @@ function App() {
                 </AdminProtectedRoute>
               </MainLayout>
             } />
+            */}
             
             {/* Rutas protegidas (Dashboard) - Solo para administradores */}
             <Route path="/dashboard/*" element={
@@ -241,7 +183,7 @@ function App() {
                     <Route path="clientes" element={<DashboardClientes />} />
                     <Route path="reportes" element={<DashboardReportes />} />
                     {/* <Route path="test-roles" element={<TestUserRole />} /> */}
-                    <Route path="sync-users" element={<SyncUsersFromAuth />} />
+                    {/* <Route path="sync-users" element={<SyncUsersFromAuth />} /> */}
                   </Routes>
                 </Layout>
               </AdminProtectedRoute>
@@ -253,7 +195,7 @@ function App() {
           </Router>
           </CartProvider>
         </AuthProvider>
-      </FirebaseAuthProvider>
+  {/* FirebaseAuthProvider eliminado, usar solo AuthProvider */}
     </ThemeProvider>
   );
 }
