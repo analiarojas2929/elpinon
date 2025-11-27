@@ -23,8 +23,7 @@ import RegisterPage from './components/auth/RegisterPage';
 import Checkout from './components/checkout/Checkout';
 import CheckoutSuccess from './components/checkout/CheckoutSuccess';
 
-// COMPONENTES DE FIREBASE DESACTIVADOS - Usando Django para todo
-// import CustomerDashboard from './components/customer/CustomerDashboard';
+import CustomerDashboard from './components/customer/CustomerDashboard';
 
 // Componentes privados (dashboard de administrador)
 import Layout from './components/admin/dashboard/Layout';
@@ -41,6 +40,7 @@ import DashboardClientes from './components/admin/dashboard/DashboardClientes';
 import DashboardReportes from './components/admin/dashboard/DashboardReportes';
 import DashboardUsuarios from './components/admin/dashboard/DashboardUsuarios';
 import AdminProtectedRoute from './components/auth/AdminProtectedRoute';
+import ProtectedRoute from './components/auth/ProtectedRoute';
 import DebugUserRole from './components/admin/DebugUserRole';
 
 const theme = createTheme({
@@ -85,15 +85,34 @@ function App() {
             {/* Rutas de Checkout */}
             <Route path="/checkout" element={<MainLayout><Checkout /></MainLayout>} />
             <Route path="/checkout/success/:pedidoId" element={<MainLayout><CheckoutSuccess /></MainLayout>} />
-            
-            {/* RUTAS DE CLIENTE DESACTIVADAS - Funcionalidades pendientes de migración a Django */}
-            {/*
-            <Route path="/mi-cuenta" element={<MainLayout><CustomerDashboard /></MainLayout>} />
-            <Route path="/mi-cuenta/perfil" element={<MainLayout><CustomerDashboard /></MainLayout>} />
-            <Route path="/mi-cuenta/pedidos" element={<MainLayout><CustomerDashboard /></MainLayout>} />
-            <Route path="/mi-cuenta/direcciones" element={<MainLayout><CustomerDashboard /></MainLayout>} />
-            <Route path="/mi-cuenta/metodos-pago" element={<MainLayout><CustomerDashboard /></MainLayout>} />
-            */}
+    
+            {/* Rutas de Mi Cuenta - Protegidas */}
+            <Route path="/mi-cuenta" element={
+              <ProtectedRoute>
+                <MainLayout><CustomerDashboard /></MainLayout>
+              </ProtectedRoute>
+            } />
+            <Route path="/mi-cuenta/perfil" element={
+              <ProtectedRoute>
+                <MainLayout><CustomerDashboard /></MainLayout>
+              </ProtectedRoute>
+            } />
+            <Route path="/mi-cuenta/pedidos" element={
+              <ProtectedRoute>
+                <MainLayout><CustomerDashboard /></MainLayout>
+              </ProtectedRoute>
+            } />
+            <Route path="/mi-cuenta/direcciones" element={
+              <ProtectedRoute>
+                <MainLayout><CustomerDashboard /></MainLayout>
+              </ProtectedRoute>
+            } />
+            <Route path="/mi-cuenta/metodos-pago" element={
+              <ProtectedRoute>
+                <MainLayout><CustomerDashboard /></MainLayout>
+              </ProtectedRoute>
+            } />
+          
             
             {/* Rutas adicionales */}
             <Route path="/acerca" element={
@@ -163,8 +182,7 @@ function App() {
                 </AdminProtectedRoute>
               </MainLayout>
             } />
-            */}
-            
+       
             {/* Rutas protegidas (Dashboard) - Solo para administradores */}
             <Route path="/dashboard/*" element={
               <AdminProtectedRoute>

@@ -48,8 +48,10 @@ export interface CrearPedidoData {
 
 // Obtener todos los pedidos del usuario
 export const getPedidos = async (): Promise<Pedido[]> => {
-  const response = await api.get<Pedido[]>('/pedidos/pedidos/');
-  return response.data;
+  const response = await api.get('/pedidos/pedidos/');
+  // La API puede devolver { results: [...] } o directamente [...]
+  const data = response.data;
+  return Array.isArray(data) ? data : (data.results || []);
 };
 
 // Obtener un pedido por ID

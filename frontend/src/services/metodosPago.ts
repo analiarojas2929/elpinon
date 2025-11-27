@@ -6,6 +6,9 @@ export interface MetodoPago {
   apodo?: string;
   banco?: string;
   ultimos_digitos?: string;
+  titular?: string;
+  mes_expiracion?: string;
+  anio_expiracion?: string;
   email_wallet?: string;
   es_principal: boolean;
   verificado: boolean;
@@ -18,8 +21,12 @@ export interface MetodoPagoFormData {
   apodo?: string;
   banco?: string;
   ultimos_digitos?: string;
+  titular?: string;
+  mes_expiracion?: string;
+  anio_expiracion?: string;
   email_wallet?: string;
   es_principal?: boolean;
+  verificado?: boolean;
 }
 
 // Obtener todos los métodos de pago del usuario
