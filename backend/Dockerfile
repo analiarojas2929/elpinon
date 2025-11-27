@@ -47,5 +47,6 @@ EXPOSE 8000
 # Usar ENTRYPOINT para ejecutar el script de inicio
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
 
-# Comando por defecto (puede ser sobrescrito por Railway)
-CMD ["gunicorn", "abarrotes_api.wsgi:application", "--bind", "0.0.0.0:8001", "--workers", "3", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-"]
+# Comando por defecto usando shell form para expandir $PORT
+# Railway usará $PORT, localmente usará 8001
+CMD gunicorn abarrotes_api.wsgi:application --bind 0.0.0.0:${PORT:-8001} --workers 3 --timeout 120 --access-logfile - --error-logfile -
