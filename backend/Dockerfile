@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y \
     gcc \
     postgresql-client \
     libpq-dev \
+    sqlite3 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copiar requirements primero (para aprovechar cache de Docker)
@@ -24,13 +25,15 @@ COPY backend/requirements.txt .
 # Instalar dependencias Python
 RUN pip install --upgrade pip && \
     pip install -r requirements.txt && \
-    pip install gunicorn whitenoise
+    pip install gunicorn whitenoise dj-database-url
 
 # Copiar código de la aplicación desde la carpeta backend
 COPY backend/ .
 
-# Crear directorios necesarios
-RUN mkdir -p /app/staticfiles /app/media /app/media/productos
+# Crear directorios necesarios y dar permisos
+RUN mkdir -p /app/staticfiles /app/media /app/media/productos && \
+    chmod -R 755 /app/media && \
+    chmod -R 755 /app/staticfiles
 
 # Colectar archivos estáticos
 RUN python manage.py collectstatic --noinput || echo "⚠️ No static files to collect"
