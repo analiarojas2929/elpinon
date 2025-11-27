@@ -238,10 +238,10 @@ settings_local.py
 # ============================================
 # ARCHIVOS GRANDES / MEDIA
 # ============================================
-# Imágenes subidas por usuarios
-uploads/
-media/productos/
-media/uploads/
+# Imágenes subidas por usuarios (comentadas para Railway)
+# uploads/
+# media/productos/
+# media/uploads/
 
 # Backups
 *.sql
