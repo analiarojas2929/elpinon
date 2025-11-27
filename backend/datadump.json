@@ -1,0 +1,3341 @@
+[
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$600000$ApLd5wHFfRaJ0TXH3PAADC$o7Cq+VcoieoG9kmiu2fMOTSuJOecc7XPiCDpUOT4MQU=",
+    "last_login": "2025-11-26T14:42:55.221Z",
+    "is_superuser": true,
+    "username": "admin",
+    "first_name": "",
+    "last_name": "",
+    "email": "admin@abarrotes.com",
+    "is_staff": true,
+    "is_active": true,
+    "date_joined": "2025-10-24T15:04:57.438Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$600000$zqdnNp6svRr90cFoYMrjBj$dyDc7+hM11vvNZuprQXgAlY+10IFstrYjG+qqwfcZKI=",
+    "last_login": null,
+    "is_superuser": false,
+    "username": "repartidor1",
+    "first_name": "Juan",
+    "last_name": "Pérez",
+    "email": "repartidor1@delivery.com",
+    "is_staff": false,
+    "is_active": true,
+    "date_joined": "2025-10-24T15:27:18.894Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$600000$oAtJmHHlkJZFjp1Xol7gkS$5Xu/2nkDlty4YHB/Oy2haA+7fW2OWyYNljgXOaTEBt4=",
+    "last_login": null,
+    "is_superuser": false,
+    "username": "repartidor2",
+    "first_name": "María",
+    "last_name": "García",
+    "email": "repartidor2@delivery.com",
+    "is_staff": false,
+    "is_active": true,
+    "date_joined": "2025-10-24T15:27:19.172Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$600000$IEEjFl1BsnXuxnJrCn6v1N$7AI8CKISuEKj2heQccu6BXXVA7hFP5eUjlp5/ueKzf4=",
+    "last_login": null,
+    "is_superuser": false,
+    "username": "repartidor3",
+    "first_name": "Carlos",
+    "last_name": "López",
+    "email": "repartidor3@delivery.com",
+    "is_staff": false,
+    "is_active": true,
+    "date_joined": "2025-10-24T15:27:19.410Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$600000$w5kfBFNy4rnOsJTFsFQhv2$KQbWZE4nkgRMiVJHhkKKWS4p8RRQ48sSOiVYVnpsiuw=",
+    "last_login": null,
+    "is_superuser": true,
+    "username": "anali",
+    "first_name": "",
+    "last_name": "",
+    "email": "",
+    "is_staff": true,
+    "is_active": true,
+    "date_joined": "2025-10-24T17:08:45.022Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$600000$Q0ePTs6yjO8HPHmvexqqTX$vPovG4D61/Yui9RUIcr8SvVViixITXdTWLgsCG5a4Pc=",
+    "last_login": null,
+    "is_superuser": false,
+    "username": "analia",
+    "first_name": "analia",
+    "last_name": "rojas",
+    "email": "analiarojas818@gmail.com",
+    "is_staff": false,
+    "is_active": true,
+    "date_joined": "2025-10-27T18:57:17.751Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$600000$7rjfCSoWYRYUQheDZ1Q3vv$iKn35jtbLF0njbqxSJvt2RByQpo8xdezVeL5HJjhcao=",
+    "last_login": null,
+    "is_superuser": false,
+    "username": "analiarojasaraya",
+    "first_name": "analia",
+    "last_name": "rojas",
+    "email": "analia.rojas@duocuc.cl",
+    "is_staff": false,
+    "is_active": true,
+    "date_joined": "2025-10-27T19:53:33.311Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$600000$H2zUndrgY7xEMZyfmIsHT5$jx5JylKQrjTQVMA0Kbt7LpFdx1O6dxa/gcW/aRHsWuo=",
+    "last_login": null,
+    "is_superuser": true,
+    "username": "elpinon",
+    "first_name": "",
+    "last_name": "",
+    "email": "",
+    "is_staff": true,
+    "is_active": true,
+    "date_joined": "2025-11-26T14:37:20.659Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "!y4seBwHBCVByrzZwj291b7HZEMSHfsg5ajLERIMo",
+    "last_login": null,
+    "is_superuser": false,
+    "username": "analiarojas2900",
+    "first_name": "Analia",
+    "last_name": "rojas",
+    "email": "analiarojas2900@gmail.com",
+    "is_staff": false,
+    "is_active": true,
+    "date_joined": "2025-11-26T16:00:29.380Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "sessions.session",
+  "pk": "hmyyvnz3qdhgq0zda2a7c8jiv4o7l6n7",
+  "fields": {
+    "session_data": ".eJxVjMsOwiAQRf-FtSEMb1y69xvIAFOpGkhKuzL-uzbpQrf3nHNfLOK21rgNWuJc2JkBO_1uCfOD2g7KHdut89zbusyJ7wo_6ODXXuh5Ody_g4qjfmuVrEDQQC6BK4KUtACUs7beTkGZ4C2h98YYJYWlSZPG5FQRIgcZgmfvD8RCNu0:1vOGjP:ceR56ccOkOfb8y9yi-FnqciisR3doJTDWuLx3LjxirQ",
+    "expire_date": "2025-12-10T14:42:55.247Z"
+  }
+},
+{
+  "model": "sessions.session",
+  "pk": "j88ls9mv0lxkygqi2l5ze8oprrenq3ny",
+  "fields": {
+    "session_data": ".eJxVjMsOwiAQRf-FtSEMb1y69xvIAFOpGkhKuzL-uzbpQrf3nHNfLOK21rgNWuJc2JkBO_1uCfOD2g7KHdut89zbusyJ7wo_6ODXXuh5Ody_g4qjfmuVrEDQQC6BK4KUtACUs7beTkGZ4C2h98YYJYWlSZPG5FQRIgcZgmfvD8RCNu0:1vCLJO:xhK-0chjIUR5r-JjMo_z5CkBhyEBZ_Zxgoxhvg_FoTE",
+    "expire_date": "2025-11-07T17:10:46.433Z"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 1,
+  "fields": {
+    "nombre": "Región de Arica y Parinacota",
+    "codigo": "AP"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 2,
+  "fields": {
+    "nombre": "Región de Tarapacá",
+    "codigo": "TA"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 3,
+  "fields": {
+    "nombre": "Región de Antofagasta",
+    "codigo": "AN"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 4,
+  "fields": {
+    "nombre": "Región de Atacama",
+    "codigo": "AT"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 5,
+  "fields": {
+    "nombre": "Región de Coquimbo",
+    "codigo": "CO"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 6,
+  "fields": {
+    "nombre": "Región de Valparaíso",
+    "codigo": "VA"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 7,
+  "fields": {
+    "nombre": "Región Metropolitana",
+    "codigo": "RM"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 8,
+  "fields": {
+    "nombre": "Región del Libertador General Bernardo O'Higgins",
+    "codigo": "LI"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 9,
+  "fields": {
+    "nombre": "Región del Maule",
+    "codigo": "ML"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 10,
+  "fields": {
+    "nombre": "Región de Ñuble",
+    "codigo": "NB"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 11,
+  "fields": {
+    "nombre": "Región del Biobío",
+    "codigo": "BI"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 12,
+  "fields": {
+    "nombre": "Región de La Araucanía",
+    "codigo": "AR"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 13,
+  "fields": {
+    "nombre": "Región de Los Ríos",
+    "codigo": "LR"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 14,
+  "fields": {
+    "nombre": "Región de Los Lagos",
+    "codigo": "LL"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 15,
+  "fields": {
+    "nombre": "Región de Aysén del General Carlos Ibáñez del Campo",
+    "codigo": "AI"
+  }
+},
+{
+  "model": "auth_app.region",
+  "pk": 16,
+  "fields": {
+    "nombre": "Región de Magallanes y de la Antártica Chilena",
+    "codigo": "MA"
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 1,
+  "fields": {
+    "nombre": "Santiago",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 2,
+  "fields": {
+    "nombre": "Providencia",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 3,
+  "fields": {
+    "nombre": "Las Condes",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 4,
+  "fields": {
+    "nombre": "Ñuñoa",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 5,
+  "fields": {
+    "nombre": "Maipú",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 6,
+  "fields": {
+    "nombre": "La Florida",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 7,
+  "fields": {
+    "nombre": "Puente Alto",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 8,
+  "fields": {
+    "nombre": "San Bernardo",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 9,
+  "fields": {
+    "nombre": "Vitacura",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 10,
+  "fields": {
+    "nombre": "Lo Barnechea",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 11,
+  "fields": {
+    "nombre": "Peñalolén",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 12,
+  "fields": {
+    "nombre": "La Reina",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 13,
+  "fields": {
+    "nombre": "Macul",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 14,
+  "fields": {
+    "nombre": "San Miguel",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 15,
+  "fields": {
+    "nombre": "La Cisterna",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 16,
+  "fields": {
+    "nombre": "El Bosque",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 17,
+  "fields": {
+    "nombre": "Pedro Aguirre Cerda",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 18,
+  "fields": {
+    "nombre": "San Joaquín",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 19,
+  "fields": {
+    "nombre": "La Granja",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 20,
+  "fields": {
+    "nombre": "San Ramón",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 21,
+  "fields": {
+    "nombre": "Independencia",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 22,
+  "fields": {
+    "nombre": "Conchalí",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 23,
+  "fields": {
+    "nombre": "Huechuraba",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 24,
+  "fields": {
+    "nombre": "Recoleta",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 25,
+  "fields": {
+    "nombre": "Quilicura",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 26,
+  "fields": {
+    "nombre": "Renca",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 27,
+  "fields": {
+    "nombre": "Cerro Navia",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 28,
+  "fields": {
+    "nombre": "Lo Prado",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 29,
+  "fields": {
+    "nombre": "Quinta Normal",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 30,
+  "fields": {
+    "nombre": "Pudahuel",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 31,
+  "fields": {
+    "nombre": "Estación Central",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 32,
+  "fields": {
+    "nombre": "Cerrillos",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 33,
+  "fields": {
+    "nombre": "La Pintana",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 34,
+  "fields": {
+    "nombre": "Colina",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 35,
+  "fields": {
+    "nombre": "Lampa",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 36,
+  "fields": {
+    "nombre": "Til Til",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 37,
+  "fields": {
+    "nombre": "Pirque",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 38,
+  "fields": {
+    "nombre": "San José de Maipo",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 39,
+  "fields": {
+    "nombre": "Buin",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 40,
+  "fields": {
+    "nombre": "Paine",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 41,
+  "fields": {
+    "nombre": "Melipilla",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 42,
+  "fields": {
+    "nombre": "Alhué",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 43,
+  "fields": {
+    "nombre": "Curacaví",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 44,
+  "fields": {
+    "nombre": "María Pinto",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 45,
+  "fields": {
+    "nombre": "San Pedro",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 46,
+  "fields": {
+    "nombre": "Talagante",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 47,
+  "fields": {
+    "nombre": "El Monte",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 48,
+  "fields": {
+    "nombre": "Isla de Maipo",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 49,
+  "fields": {
+    "nombre": "Padre Hurtado",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 50,
+  "fields": {
+    "nombre": "Peñaflor",
+    "region": 7
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 51,
+  "fields": {
+    "nombre": "Valparaíso",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 52,
+  "fields": {
+    "nombre": "Viña del Mar",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 53,
+  "fields": {
+    "nombre": "Concón",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 54,
+  "fields": {
+    "nombre": "Quilpué",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 55,
+  "fields": {
+    "nombre": "Villa Alemana",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 56,
+  "fields": {
+    "nombre": "San Antonio",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 57,
+  "fields": {
+    "nombre": "Quillota",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 58,
+  "fields": {
+    "nombre": "La Calera",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 59,
+  "fields": {
+    "nombre": "Los Andes",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 60,
+  "fields": {
+    "nombre": "San Felipe",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 61,
+  "fields": {
+    "nombre": "Casablanca",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 62,
+  "fields": {
+    "nombre": "Cartagena",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 63,
+  "fields": {
+    "nombre": "El Quisco",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 64,
+  "fields": {
+    "nombre": "El Tabo",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 65,
+  "fields": {
+    "nombre": "Algarrobo",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 66,
+  "fields": {
+    "nombre": "Santo Domingo",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 67,
+  "fields": {
+    "nombre": "Quintero",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 68,
+  "fields": {
+    "nombre": "Puchuncaví",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 69,
+  "fields": {
+    "nombre": "Olmué",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 70,
+  "fields": {
+    "nombre": "Limache",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 71,
+  "fields": {
+    "nombre": "La Cruz",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 72,
+  "fields": {
+    "nombre": "Hijuelas",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 73,
+  "fields": {
+    "nombre": "Nogales",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 74,
+  "fields": {
+    "nombre": "Calera de Tango",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 75,
+  "fields": {
+    "nombre": "Cabildo",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 76,
+  "fields": {
+    "nombre": "La Ligua",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 77,
+  "fields": {
+    "nombre": "Papudo",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 78,
+  "fields": {
+    "nombre": "Zapallar",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 79,
+  "fields": {
+    "nombre": "Petorca",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 80,
+  "fields": {
+    "nombre": "Calle Larga",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 81,
+  "fields": {
+    "nombre": "Rinconada",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 82,
+  "fields": {
+    "nombre": "San Esteban",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 83,
+  "fields": {
+    "nombre": "Santa María",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 84,
+  "fields": {
+    "nombre": "Panquehue",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 85,
+  "fields": {
+    "nombre": "Putaendo",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 86,
+  "fields": {
+    "nombre": "Llay-Llay",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 87,
+  "fields": {
+    "nombre": "Catemu",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 88,
+  "fields": {
+    "nombre": "Llaillay",
+    "region": 6
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 89,
+  "fields": {
+    "nombre": "La Serena",
+    "region": 5
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 90,
+  "fields": {
+    "nombre": "Coquimbo",
+    "region": 5
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 91,
+  "fields": {
+    "nombre": "Ovalle",
+    "region": 5
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 92,
+  "fields": {
+    "nombre": "Monte Patria",
+    "region": 5
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 93,
+  "fields": {
+    "nombre": "Combarbalá",
+    "region": 5
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 94,
+  "fields": {
+    "nombre": "Punitaqui",
+    "region": 5
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 95,
+  "fields": {
+    "nombre": "Illapel",
+    "region": 5
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 96,
+  "fields": {
+    "nombre": "Salamanca",
+    "region": 5
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 97,
+  "fields": {
+    "nombre": "Andacollo",
+    "region": 5
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 98,
+  "fields": {
+    "nombre": "Vicuña",
+    "region": 5
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 99,
+  "fields": {
+    "nombre": "Paihuano",
+    "region": 5
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 100,
+  "fields": {
+    "nombre": "Los Vilos",
+    "region": 5
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 101,
+  "fields": {
+    "nombre": "Canela",
+    "region": 5
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 102,
+  "fields": {
+    "nombre": "Concepción",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 103,
+  "fields": {
+    "nombre": "Talcahuano",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 104,
+  "fields": {
+    "nombre": "Los Ángeles",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 105,
+  "fields": {
+    "nombre": "Chillán",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 106,
+  "fields": {
+    "nombre": "Coronel",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 107,
+  "fields": {
+    "nombre": "San Pedro de la Paz",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 108,
+  "fields": {
+    "nombre": "Chiguayante",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 109,
+  "fields": {
+    "nombre": "Tomé",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 110,
+  "fields": {
+    "nombre": "Penco",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 111,
+  "fields": {
+    "nombre": "Lota",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 112,
+  "fields": {
+    "nombre": "Hualpén",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 113,
+  "fields": {
+    "nombre": "Hualqui",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 114,
+  "fields": {
+    "nombre": "Cabrero",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 115,
+  "fields": {
+    "nombre": "Nacimiento",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 116,
+  "fields": {
+    "nombre": "Mulchén",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 117,
+  "fields": {
+    "nombre": "Arauco",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 118,
+  "fields": {
+    "nombre": "Lebu",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 119,
+  "fields": {
+    "nombre": "Cañete",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 120,
+  "fields": {
+    "nombre": "Curanilahue",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 121,
+  "fields": {
+    "nombre": "Los Alamos",
+    "region": 11
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 122,
+  "fields": {
+    "nombre": "Temuco",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 123,
+  "fields": {
+    "nombre": "Padre Las Casas",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 124,
+  "fields": {
+    "nombre": "Angol",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 125,
+  "fields": {
+    "nombre": "Victoria",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 126,
+  "fields": {
+    "nombre": "Villarrica",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 127,
+  "fields": {
+    "nombre": "Pucón",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 128,
+  "fields": {
+    "nombre": "Lautaro",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 129,
+  "fields": {
+    "nombre": "Traiguén",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 130,
+  "fields": {
+    "nombre": "Collipulli",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 131,
+  "fields": {
+    "nombre": "Carahue",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 132,
+  "fields": {
+    "nombre": "Nueva Imperial",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 133,
+  "fields": {
+    "nombre": "Freire",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 134,
+  "fields": {
+    "nombre": "Pitrufquén",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 135,
+  "fields": {
+    "nombre": "Loncoche",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 136,
+  "fields": {
+    "nombre": "Gorbea",
+    "region": 12
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 137,
+  "fields": {
+    "nombre": "Puerto Montt",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 138,
+  "fields": {
+    "nombre": "Osorno",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 139,
+  "fields": {
+    "nombre": "Castro",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 140,
+  "fields": {
+    "nombre": "Ancud",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 141,
+  "fields": {
+    "nombre": "Puerto Varas",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 142,
+  "fields": {
+    "nombre": "Quellón",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 143,
+  "fields": {
+    "nombre": "Dalcahue",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 144,
+  "fields": {
+    "nombre": "Chonchi",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 145,
+  "fields": {
+    "nombre": "Quemchi",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 146,
+  "fields": {
+    "nombre": "Río Negro",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 147,
+  "fields": {
+    "nombre": "Purranque",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 148,
+  "fields": {
+    "nombre": "Fresia",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 149,
+  "fields": {
+    "nombre": "Frutillar",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 150,
+  "fields": {
+    "nombre": "Llanquihue",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 151,
+  "fields": {
+    "nombre": "Puerto Octay",
+    "region": 14
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 152,
+  "fields": {
+    "nombre": "Talca",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 153,
+  "fields": {
+    "nombre": "Curicó",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 154,
+  "fields": {
+    "nombre": "Linares",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 155,
+  "fields": {
+    "nombre": "Constitución",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 156,
+  "fields": {
+    "nombre": "Cauquenes",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 157,
+  "fields": {
+    "nombre": "Parral",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 158,
+  "fields": {
+    "nombre": "Molina",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 159,
+  "fields": {
+    "nombre": "San Javier",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 160,
+  "fields": {
+    "nombre": "Villa Alegre",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 161,
+  "fields": {
+    "nombre": "Yerbas Buenas",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 162,
+  "fields": {
+    "nombre": "Romeral",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 163,
+  "fields": {
+    "nombre": "Teno",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 164,
+  "fields": {
+    "nombre": "Rauco",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 165,
+  "fields": {
+    "nombre": "Licantén",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 166,
+  "fields": {
+    "nombre": "Hualañé",
+    "region": 9
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 167,
+  "fields": {
+    "nombre": "Rancagua",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 168,
+  "fields": {
+    "nombre": "San Fernando",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 169,
+  "fields": {
+    "nombre": "Rengo",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 170,
+  "fields": {
+    "nombre": "Machalí",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 171,
+  "fields": {
+    "nombre": "Graneros",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 172,
+  "fields": {
+    "nombre": "Pichilemu",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 173,
+  "fields": {
+    "nombre": "Santa Cruz",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 174,
+  "fields": {
+    "nombre": "San Vicente",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 175,
+  "fields": {
+    "nombre": "Peumo",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 176,
+  "fields": {
+    "nombre": "Requínoa",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 177,
+  "fields": {
+    "nombre": "Chimbarongo",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 178,
+  "fields": {
+    "nombre": "Nancagua",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 179,
+  "fields": {
+    "nombre": "Placilla",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 180,
+  "fields": {
+    "nombre": "Lolol",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 181,
+  "fields": {
+    "nombre": "Chépica",
+    "region": 8
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 182,
+  "fields": {
+    "nombre": "Antofagasta",
+    "region": 3
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 183,
+  "fields": {
+    "nombre": "Calama",
+    "region": 3
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 184,
+  "fields": {
+    "nombre": "Tocopilla",
+    "region": 3
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 185,
+  "fields": {
+    "nombre": "Mejillones",
+    "region": 3
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 186,
+  "fields": {
+    "nombre": "Taltal",
+    "region": 3
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 187,
+  "fields": {
+    "nombre": "San Pedro de Atacama",
+    "region": 3
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 188,
+  "fields": {
+    "nombre": "María Elena",
+    "region": 3
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 189,
+  "fields": {
+    "nombre": "Ollagüe",
+    "region": 3
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 190,
+  "fields": {
+    "nombre": "Sierra Gorda",
+    "region": 3
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 191,
+  "fields": {
+    "nombre": "Copiapó",
+    "region": 4
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 192,
+  "fields": {
+    "nombre": "Vallenar",
+    "region": 4
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 193,
+  "fields": {
+    "nombre": "Chañaral",
+    "region": 4
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 194,
+  "fields": {
+    "nombre": "Caldera",
+    "region": 4
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 195,
+  "fields": {
+    "nombre": "Diego de Almagro",
+    "region": 4
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 196,
+  "fields": {
+    "nombre": "Tierra Amarilla",
+    "region": 4
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 197,
+  "fields": {
+    "nombre": "Huasco",
+    "region": 4
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 198,
+  "fields": {
+    "nombre": "Freirina",
+    "region": 4
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 199,
+  "fields": {
+    "nombre": "Alto del Carmen",
+    "region": 4
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 200,
+  "fields": {
+    "nombre": "Arica",
+    "region": 1
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 201,
+  "fields": {
+    "nombre": "Putre",
+    "region": 1
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 202,
+  "fields": {
+    "nombre": "Camarones",
+    "region": 1
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 203,
+  "fields": {
+    "nombre": "General Lagos",
+    "region": 1
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 204,
+  "fields": {
+    "nombre": "Iquique",
+    "region": 2
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 205,
+  "fields": {
+    "nombre": "Alto Hospicio",
+    "region": 2
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 206,
+  "fields": {
+    "nombre": "Pozo Almonte",
+    "region": 2
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 207,
+  "fields": {
+    "nombre": "Pica",
+    "region": 2
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 208,
+  "fields": {
+    "nombre": "Huara",
+    "region": 2
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 209,
+  "fields": {
+    "nombre": "Camiña",
+    "region": 2
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 210,
+  "fields": {
+    "nombre": "Colchane",
+    "region": 2
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 211,
+  "fields": {
+    "nombre": "Valdivia",
+    "region": 13
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 212,
+  "fields": {
+    "nombre": "La Unión",
+    "region": 13
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 213,
+  "fields": {
+    "nombre": "Río Bueno",
+    "region": 13
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 214,
+  "fields": {
+    "nombre": "Panguipulli",
+    "region": 13
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 215,
+  "fields": {
+    "nombre": "Paillaco",
+    "region": 13
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 216,
+  "fields": {
+    "nombre": "Lanco",
+    "region": 13
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 217,
+  "fields": {
+    "nombre": "Los Lagos",
+    "region": 13
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 218,
+  "fields": {
+    "nombre": "Futrono",
+    "region": 13
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 219,
+  "fields": {
+    "nombre": "Lago Ranco",
+    "region": 13
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 220,
+  "fields": {
+    "nombre": "Corral",
+    "region": 13
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 221,
+  "fields": {
+    "nombre": "Mariquina",
+    "region": 13
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 222,
+  "fields": {
+    "nombre": "Máfil",
+    "region": 13
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 223,
+  "fields": {
+    "nombre": "Chillán",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 224,
+  "fields": {
+    "nombre": "Chillán Viejo",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 225,
+  "fields": {
+    "nombre": "Bulnes",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 226,
+  "fields": {
+    "nombre": "San Carlos",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 227,
+  "fields": {
+    "nombre": "Quirihue",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 228,
+  "fields": {
+    "nombre": "Coelemu",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 229,
+  "fields": {
+    "nombre": "El Carmen",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 230,
+  "fields": {
+    "nombre": "Pemuco",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 231,
+  "fields": {
+    "nombre": "Yungay",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 232,
+  "fields": {
+    "nombre": "San Ignacio",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 233,
+  "fields": {
+    "nombre": "Ñiquén",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 234,
+  "fields": {
+    "nombre": "San Nicolás",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 235,
+  "fields": {
+    "nombre": "Quillón",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 236,
+  "fields": {
+    "nombre": "Portezuelo",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 237,
+  "fields": {
+    "nombre": "Ninhue",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 238,
+  "fields": {
+    "nombre": "Cobquecura",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 239,
+  "fields": {
+    "nombre": "Trehuaco",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 240,
+  "fields": {
+    "nombre": "Ránquil",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 241,
+  "fields": {
+    "nombre": "Coihueco",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 242,
+  "fields": {
+    "nombre": "Pinto",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 243,
+  "fields": {
+    "nombre": "San Fabián",
+    "region": 10
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 244,
+  "fields": {
+    "nombre": "Coyhaique",
+    "region": 15
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 245,
+  "fields": {
+    "nombre": "Puerto Aysén",
+    "region": 15
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 246,
+  "fields": {
+    "nombre": "Chile Chico",
+    "region": 15
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 247,
+  "fields": {
+    "nombre": "Cochrane",
+    "region": 15
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 248,
+  "fields": {
+    "nombre": "Puerto Cisnes",
+    "region": 15
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 249,
+  "fields": {
+    "nombre": "Río Ibáñez",
+    "region": 15
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 250,
+  "fields": {
+    "nombre": "Tortel",
+    "region": 15
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 251,
+  "fields": {
+    "nombre": "Lago Verde",
+    "region": 15
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 252,
+  "fields": {
+    "nombre": "Guaitecas",
+    "region": 15
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 253,
+  "fields": {
+    "nombre": "O'Higgins",
+    "region": 15
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 254,
+  "fields": {
+    "nombre": "Punta Arenas",
+    "region": 16
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 255,
+  "fields": {
+    "nombre": "Puerto Natales",
+    "region": 16
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 256,
+  "fields": {
+    "nombre": "Porvenir",
+    "region": 16
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 257,
+  "fields": {
+    "nombre": "Puerto Williams",
+    "region": 16
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 258,
+  "fields": {
+    "nombre": "Cabo de Hornos",
+    "region": 16
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 259,
+  "fields": {
+    "nombre": "Primavera",
+    "region": 16
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 260,
+  "fields": {
+    "nombre": "Timaukel",
+    "region": 16
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 261,
+  "fields": {
+    "nombre": "Laguna Blanca",
+    "region": 16
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 262,
+  "fields": {
+    "nombre": "Río Verde",
+    "region": 16
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 263,
+  "fields": {
+    "nombre": "San Gregorio",
+    "region": 16
+  }
+},
+{
+  "model": "auth_app.comuna",
+  "pk": 264,
+  "fields": {
+    "nombre": "Torres del Paine",
+    "region": 16
+  }
+},
+{
+  "model": "auth_app.userprofile",
+  "pk": 1,
+  "fields": {
+    "user": [
+      "anali"
+    ],
+    "rol": "cliente",
+    "telefono": null,
+    "direccion": null,
+    "fecha_nacimiento": null,
+    "dni": null,
+    "avatar": "",
+    "activo": true,
+    "vehiculo_tipo": null,
+    "placa_vehiculo": null,
+    "zona_asignada": null,
+    "en_servicio": false,
+    "latitud_actual": null,
+    "longitud_actual": null,
+    "fecha_creacion": "2025-10-24T17:08:45.265Z",
+    "fecha_actualizacion": "2025-10-24T17:08:45.277Z"
+  }
+},
+{
+  "model": "auth_app.userprofile",
+  "pk": 2,
+  "fields": {
+    "user": [
+      "analia"
+    ],
+    "rol": "admin",
+    "telefono": "+56 9 4927 5045",
+    "direccion": "el vergel",
+    "fecha_nacimiento": null,
+    "dni": null,
+    "avatar": "",
+    "activo": true,
+    "vehiculo_tipo": null,
+    "placa_vehiculo": null,
+    "zona_asignada": null,
+    "en_servicio": false,
+    "latitud_actual": null,
+    "longitud_actual": null,
+    "fecha_creacion": "2025-10-27T18:57:17.851Z",
+    "fecha_actualizacion": "2025-11-26T14:52:07.996Z"
+  }
+},
+{
+  "model": "auth_app.userprofile",
+  "pk": 3,
+  "fields": {
+    "user": [
+      "analiarojasaraya"
+    ],
+    "rol": "cliente",
+    "telefono": "+56 9 4927 5045",
+    "direccion": "el vergel",
+    "fecha_nacimiento": null,
+    "dni": null,
+    "avatar": "",
+    "activo": true,
+    "vehiculo_tipo": null,
+    "placa_vehiculo": null,
+    "zona_asignada": null,
+    "en_servicio": false,
+    "latitud_actual": null,
+    "longitud_actual": null,
+    "fecha_creacion": "2025-10-27T19:53:33.361Z",
+    "fecha_actualizacion": "2025-10-27T19:53:34.375Z"
+  }
+},
+{
+  "model": "auth_app.userprofile",
+  "pk": 4,
+  "fields": {
+    "user": [
+      "elpinon"
+    ],
+    "rol": "cliente",
+    "telefono": null,
+    "direccion": null,
+    "fecha_nacimiento": null,
+    "dni": null,
+    "avatar": "",
+    "activo": true,
+    "vehiculo_tipo": null,
+    "placa_vehiculo": null,
+    "zona_asignada": null,
+    "en_servicio": false,
+    "latitud_actual": null,
+    "longitud_actual": null,
+    "fecha_creacion": "2025-11-26T14:37:21.186Z",
+    "fecha_actualizacion": "2025-11-26T14:37:21.197Z"
+  }
+},
+{
+  "model": "auth_app.userprofile",
+  "pk": 5,
+  "fields": {
+    "user": [
+      "admin"
+    ],
+    "rol": "admin",
+    "telefono": null,
+    "direccion": "",
+    "fecha_nacimiento": null,
+    "dni": null,
+    "avatar": "",
+    "activo": true,
+    "vehiculo_tipo": null,
+    "placa_vehiculo": null,
+    "zona_asignada": null,
+    "en_servicio": false,
+    "latitud_actual": null,
+    "longitud_actual": null,
+    "fecha_creacion": "2025-11-26T14:42:55.233Z",
+    "fecha_actualizacion": "2025-11-26T14:43:41.914Z"
+  }
+},
+{
+  "model": "auth_app.userprofile",
+  "pk": 6,
+  "fields": {
+    "user": [
+      "analiarojas2900"
+    ],
+    "rol": "cliente",
+    "telefono": null,
+    "direccion": null,
+    "fecha_nacimiento": null,
+    "dni": null,
+    "avatar": "",
+    "activo": true,
+    "vehiculo_tipo": null,
+    "placa_vehiculo": null,
+    "zona_asignada": null,
+    "en_servicio": false,
+    "latitud_actual": null,
+    "longitud_actual": null,
+    "fecha_creacion": "2025-11-26T16:00:29.407Z",
+    "fecha_actualizacion": "2025-11-26T16:00:29.423Z"
+  }
+},
+{
+  "model": "auth_app.direccion",
+  "pk": 1,
+  "fields": {
+    "user": [
+      "analia"
+    ],
+    "apodo": "mi casa",
+    "calle": "el vergel",
+    "numero": "1234",
+    "comuna": "Calera de Tango",
+    "ciudad": "valparaiso",
+    "region": "Región de Valparaíso",
+    "codigo_postal": "2340000",
+    "referencia": "",
+    "telefono": "+56949275045",
+    "nombre_contacto": "analia rojas",
+    "es_principal": false,
+    "fecha_creacion": "2025-11-27T11:53:23.824Z",
+    "fecha_actualizacion": "2025-11-27T11:53:23.824Z"
+  }
+},
+{
+  "model": "productos.categoria",
+  "pk": 1,
+  "fields": {
+    "nombre": "Menestras",
+    "descripcion": "Frijoles, lentejas, garbanzos, etc.",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:44.750Z",
+    "fecha_actualizacion": "2025-10-24T15:04:44.750Z"
+  }
+},
+{
+  "model": "productos.categoria",
+  "pk": 2,
+  "fields": {
+    "nombre": "Cereales",
+    "descripcion": "Arroz, quinua, avena, etc.",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:44.759Z",
+    "fecha_actualizacion": "2025-10-24T15:04:44.759Z"
+  }
+},
+{
+  "model": "productos.categoria",
+  "pk": 3,
+  "fields": {
+    "nombre": "Enlatados",
+    "descripcion": "Conservas y productos enlatados",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:44.777Z",
+    "fecha_actualizacion": "2025-10-24T15:04:44.777Z"
+  }
+},
+{
+  "model": "productos.categoria",
+  "pk": 4,
+  "fields": {
+    "nombre": "Aceites y Vinagres",
+    "descripcion": "Aceites vegetales y vinagres",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:44.795Z",
+    "fecha_actualizacion": "2025-10-24T15:04:44.795Z"
+  }
+},
+{
+  "model": "productos.categoria",
+  "pk": 5,
+  "fields": {
+    "nombre": "Condimentos",
+    "descripcion": "Sal, pimienta, especias",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:44.820Z",
+    "fecha_actualizacion": "2025-10-24T15:04:44.820Z"
+  }
+},
+{
+  "model": "productos.categoria",
+  "pk": 6,
+  "fields": {
+    "nombre": "Lácteos",
+    "descripcion": "Leche, quesos, yogurt",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:44.843Z",
+    "fecha_actualizacion": "2025-10-24T15:04:44.843Z"
+  }
+},
+{
+  "model": "productos.categoria",
+  "pk": 7,
+  "fields": {
+    "nombre": "Bebidas",
+    "descripcion": "Gaseosas, jugos, agua",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:44.861Z",
+    "fecha_actualizacion": "2025-10-24T15:04:44.861Z"
+  }
+},
+{
+  "model": "productos.categoria",
+  "pk": 8,
+  "fields": {
+    "nombre": "Limpieza",
+    "descripcion": "Detergentes y productos de limpieza",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:44.893Z",
+    "fecha_actualizacion": "2025-10-24T15:04:44.893Z"
+  }
+},
+{
+  "model": "productos.categoria",
+  "pk": 9,
+  "fields": {
+    "nombre": "Abarrotes",
+    "descripcion": null,
+    "activo": true,
+    "fecha_creacion": "2025-10-24T17:15:04.396Z",
+    "fecha_actualizacion": "2025-10-24T17:15:04.396Z"
+  }
+},
+{
+  "model": "productos.categoria",
+  "pk": 10,
+  "fields": {
+    "nombre": "Panadería",
+    "descripcion": null,
+    "activo": true,
+    "fecha_creacion": "2025-10-24T17:15:04.407Z",
+    "fecha_actualizacion": "2025-10-24T17:15:04.407Z"
+  }
+},
+{
+  "model": "productos.categoria",
+  "pk": 11,
+  "fields": {
+    "nombre": "cereal",
+    "descripcion": "trigo",
+    "activo": true,
+    "fecha_creacion": "2025-11-26T15:54:31.536Z",
+    "fecha_actualizacion": "2025-11-26T15:54:31.537Z"
+  }
+},
+{
+  "model": "productos.proveedor",
+  "pk": 1,
+  "fields": {
+    "nombre": "Distribuidora San Martín",
+    "ruc": "20123456789",
+    "contacto": "Juan Pérez",
+    "telefono": "01-234-5678",
+    "email": "contacto@sanmartin.com",
+    "direccion": null,
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:44.930Z"
+  }
+},
+{
+  "model": "productos.proveedor",
+  "pk": 2,
+  "fields": {
+    "nombre": "Abarrotes del Norte SAC",
+    "ruc": "20987654321",
+    "contacto": "María García",
+    "telefono": "01-987-6543",
+    "email": "ventas@abarrotesdelnorte.com",
+    "direccion": null,
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:44.973Z"
+  }
+},
+{
+  "model": "productos.proveedor",
+  "pk": 3,
+  "fields": {
+    "nombre": "Alicorp S.A.",
+    "ruc": "20100055237",
+    "contacto": "Carlos Rodriguez",
+    "telefono": "01-315-0900",
+    "email": "ventas@alicorp.com.pe",
+    "direccion": null,
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:44.989Z"
+  }
+},
+{
+  "model": "productos.producto",
+  "pk": 1,
+  "fields": {
+    "codigo": "MEN001",
+    "nombre": "Frijol Canario",
+    "descripcion": "Frijol canario de calidad premium",
+    "categoria": 1,
+    "proveedor": 1,
+    "precio_compra": "1120.00",
+    "precio_venta": "1601.00",
+    "unidad_medida": "kg",
+    "stock_minimo": 10,
+    "imagen": "",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:45.002Z",
+    "fecha_actualizacion": "2025-10-24T17:53:48.039Z"
+  }
+},
+{
+  "model": "productos.producto",
+  "pk": 2,
+  "fields": {
+    "codigo": "MEN002",
+    "nombre": "Lentejas",
+    "descripcion": "Lentejas importadas",
+    "categoria": 1,
+    "proveedor": 1,
+    "precio_compra": "1661.00",
+    "precio_venta": "2374.00",
+    "unidad_medida": "kg",
+    "stock_minimo": 15,
+    "imagen": "",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:45.042Z",
+    "fecha_actualizacion": "2025-10-24T17:53:48.089Z"
+  }
+},
+{
+  "model": "productos.producto",
+  "pk": 3,
+  "fields": {
+    "codigo": "MEN003",
+    "nombre": "Garbanzo",
+    "descripcion": "Garbanzo extra grande",
+    "categoria": 1,
+    "proveedor": 2,
+    "precio_compra": "2699.00",
+    "precio_venta": "3857.00",
+    "unidad_medida": "kg",
+    "stock_minimo": 8,
+    "imagen": "",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:45.078Z",
+    "fecha_actualizacion": "2025-10-24T17:53:48.073Z"
+  }
+},
+{
+  "model": "productos.producto",
+  "pk": 4,
+  "fields": {
+    "codigo": "CER001",
+    "nombre": "Arroz Superior",
+    "descripcion": "Arroz grano largo superior",
+    "categoria": 2,
+    "proveedor": 3,
+    "precio_compra": "1690.00",
+    "precio_venta": "2415.00",
+    "unidad_medida": "kg",
+    "stock_minimo": 20,
+    "imagen": "",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:45.105Z",
+    "fecha_actualizacion": "2025-10-24T17:53:47.985Z"
+  }
+},
+{
+  "model": "productos.producto",
+  "pk": 5,
+  "fields": {
+    "codigo": "CER002",
+    "nombre": "Quinua Blanca",
+    "descripcion": "Quinua blanca orgánica",
+    "categoria": 2,
+    "proveedor": 1,
+    "precio_compra": "1871.00",
+    "precio_venta": "2673.00",
+    "unidad_medida": "kg",
+    "stock_minimo": 5,
+    "imagen": "",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:45.125Z",
+    "fecha_actualizacion": "2025-10-24T17:53:48.139Z"
+  }
+},
+{
+  "model": "productos.producto",
+  "pk": 6,
+  "fields": {
+    "codigo": "ACE001",
+    "nombre": "Aceite Vegetal Lider",
+    "descripcion": "Aceite vegetal 1 litro",
+    "categoria": 4,
+    "proveedor": 3,
+    "precio_compra": "3150.00",
+    "precio_venta": "4500.00",
+    "unidad_medida": "und",
+    "stock_minimo": 5,
+    "imagen": "productos/aceite_NSguqIJ.jpeg",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:45.162Z",
+    "fecha_actualizacion": "2025-11-26T20:32:36.119Z"
+  }
+},
+{
+  "model": "productos.producto",
+  "pk": 7,
+  "fields": {
+    "codigo": "CON001",
+    "nombre": "Sal Marina",
+    "descripcion": "Sal marina refinada 1kg",
+    "categoria": 5,
+    "proveedor": 2,
+    "precio_compra": "1567.00",
+    "precio_venta": "2239.00",
+    "unidad_medida": "kg",
+    "stock_minimo": 25,
+    "imagen": "",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:45.203Z",
+    "fecha_actualizacion": "2025-10-24T17:53:48.154Z"
+  }
+},
+{
+  "model": "productos.producto",
+  "pk": 8,
+  "fields": {
+    "codigo": "CON002",
+    "nombre": "Azúcar Blanca",
+    "descripcion": "Azúcar blanca refinada",
+    "categoria": 5,
+    "proveedor": 3,
+    "precio_compra": "1573.00",
+    "precio_venta": "2248.00",
+    "unidad_medida": "kg",
+    "stock_minimo": 30,
+    "imagen": "",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T15:04:45.222Z",
+    "fecha_actualizacion": "2025-10-24T17:53:48.015Z"
+  }
+},
+{
+  "model": "productos.producto",
+  "pk": 9,
+  "fields": {
+    "codigo": "ARR001",
+    "nombre": "Arroz Costeño 1kg",
+    "descripcion": "Arroz de primera calidad, ideal para toda la familia",
+    "categoria": 9,
+    "proveedor": null,
+    "precio_compra": "2450.00",
+    "precio_venta": "3500.00",
+    "unidad_medida": "kg",
+    "stock_minimo": 10,
+    "imagen": "",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T17:15:47.197Z",
+    "fecha_actualizacion": "2025-10-24T17:53:47.757Z"
+  }
+},
+{
+  "model": "productos.producto",
+  "pk": 10,
+  "fields": {
+    "codigo": "COC001",
+    "nombre": "Coca Cola 2L",
+    "descripcion": "Bebida gaseosa refrescante",
+    "categoria": 7,
+    "proveedor": null,
+    "precio_compra": "1750.00",
+    "precio_venta": "2500.00",
+    "unidad_medida": "l",
+    "stock_minimo": 10,
+    "imagen": "",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T17:15:47.207Z",
+    "fecha_actualizacion": "2025-10-24T17:53:47.841Z"
+  }
+},
+{
+  "model": "productos.producto",
+  "pk": 11,
+  "fields": {
+    "codigo": "LEC001",
+    "nombre": "Leche Gloria 1L",
+    "descripcion": "Leche evaporada entera",
+    "categoria": 6,
+    "proveedor": null,
+    "precio_compra": "1260.00",
+    "precio_venta": "1800.00",
+    "unidad_medida": "l",
+    "stock_minimo": 8,
+    "imagen": "",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T17:15:47.216Z",
+    "fecha_actualizacion": "2025-10-24T17:53:47.896Z"
+  }
+},
+{
+  "model": "productos.producto",
+  "pk": 12,
+  "fields": {
+    "codigo": "PAN001",
+    "nombre": "Pan Integral",
+    "descripcion": "Pan integral artesanal, recién horneado",
+    "categoria": 10,
+    "proveedor": null,
+    "precio_compra": "840.00",
+    "precio_venta": "1200.00",
+    "unidad_medida": "und",
+    "stock_minimo": 5,
+    "imagen": "",
+    "activo": true,
+    "fecha_creacion": "2025-10-24T17:15:47.217Z",
+    "fecha_actualizacion": "2025-10-24T17:53:47.928Z"
+  }
+},
+{
+  "model": "inventario.movimientoinventario",
+  "pk": 1,
+  "fields": {
+    "producto": 1,
+    "tipo_movimiento": "entrada",
+    "motivo": "inventario_inicial",
+    "cantidad": 50,
+    "precio_unitario": "3.50",
+    "fecha_movimiento": "2025-10-24T15:04:45.266Z",
+    "fecha_vencimiento": null,
+    "usuario": null,
+    "observaciones": "Inventario inicial del sistema",
+    "numero_factura": null,
+    "lote": null
+  }
+},
+{
+  "model": "inventario.movimientoinventario",
+  "pk": 2,
+  "fields": {
+    "producto": 2,
+    "tipo_movimiento": "entrada",
+    "motivo": "inventario_inicial",
+    "cantidad": 50,
+    "precio_unitario": "4.00",
+    "fecha_movimiento": "2025-10-24T15:04:45.298Z",
+    "fecha_vencimiento": null,
+    "usuario": null,
+    "observaciones": "Inventario inicial del sistema",
+    "numero_factura": null,
+    "lote": null
+  }
+},
+{
+  "model": "inventario.movimientoinventario",
+  "pk": 3,
+  "fields": {
+    "producto": 3,
+    "tipo_movimiento": "entrada",
+    "motivo": "inventario_inicial",
+    "cantidad": 50,
+    "precio_unitario": "5.50",
+    "fecha_movimiento": "2025-10-24T15:04:45.327Z",
+    "fecha_vencimiento": null,
+    "usuario": null,
+    "observaciones": "Inventario inicial del sistema",
+    "numero_factura": null,
+    "lote": null
+  }
+},
+{
+  "model": "inventario.movimientoinventario",
+  "pk": 4,
+  "fields": {
+    "producto": 4,
+    "tipo_movimiento": "entrada",
+    "motivo": "inventario_inicial",
+    "cantidad": 50,
+    "precio_unitario": "2.80",
+    "fecha_movimiento": "2025-10-24T15:04:45.371Z",
+    "fecha_vencimiento": null,
+    "usuario": null,
+    "observaciones": "Inventario inicial del sistema",
+    "numero_factura": null,
+    "lote": null
+  }
+},
+{
+  "model": "inventario.movimientoinventario",
+  "pk": 5,
+  "fields": {
+    "producto": 5,
+    "tipo_movimiento": "entrada",
+    "motivo": "inventario_inicial",
+    "cantidad": 50,
+    "precio_unitario": "8.00",
+    "fecha_movimiento": "2025-10-24T15:04:45.395Z",
+    "fecha_vencimiento": null,
+    "usuario": null,
+    "observaciones": "Inventario inicial del sistema",
+    "numero_factura": null,
+    "lote": null
+  }
+},
+{
+  "model": "inventario.movimientoinventario",
+  "pk": 6,
+  "fields": {
+    "producto": 6,
+    "tipo_movimiento": "entrada",
+    "motivo": "inventario_inicial",
+    "cantidad": 50,
+    "precio_unitario": "4.50",
+    "fecha_movimiento": "2025-10-24T15:04:45.427Z",
+    "fecha_vencimiento": null,
+    "usuario": null,
+    "observaciones": "Inventario inicial del sistema",
+    "numero_factura": null,
+    "lote": null
+  }
+},
+{
+  "model": "inventario.movimientoinventario",
+  "pk": 7,
+  "fields": {
+    "producto": 7,
+    "tipo_movimiento": "entrada",
+    "motivo": "inventario_inicial",
+    "cantidad": 50,
+    "precio_unitario": "1.20",
+    "fecha_movimiento": "2025-10-24T15:04:45.456Z",
+    "fecha_vencimiento": null,
+    "usuario": null,
+    "observaciones": "Inventario inicial del sistema",
+    "numero_factura": null,
+    "lote": null
+  }
+},
+{
+  "model": "inventario.movimientoinventario",
+  "pk": 8,
+  "fields": {
+    "producto": 8,
+    "tipo_movimiento": "entrada",
+    "motivo": "inventario_inicial",
+    "cantidad": 50,
+    "precio_unitario": "2.20",
+    "fecha_movimiento": "2025-10-24T15:04:45.500Z",
+    "fecha_vencimiento": null,
+    "usuario": null,
+    "observaciones": "Inventario inicial del sistema",
+    "numero_factura": null,
+    "lote": null
+  }
+},
+{
+  "model": "inventario.movimientoinventario",
+  "pk": 9,
+  "fields": {
+    "producto": 9,
+    "tipo_movimiento": "entrada",
+    "motivo": "inventario_inicial",
+    "cantidad": 50,
+    "precio_unitario": "3.50",
+    "fecha_movimiento": "2025-10-24T17:17:31.996Z",
+    "fecha_vencimiento": null,
+    "usuario": null,
+    "observaciones": "Stock inicial para Arroz Costeño 1kg",
+    "numero_factura": null,
+    "lote": null
+  }
+},
+{
+  "model": "inventario.movimientoinventario",
+  "pk": 10,
+  "fields": {
+    "producto": 10,
+    "tipo_movimiento": "entrada",
+    "motivo": "inventario_inicial",
+    "cantidad": 50,
+    "precio_unitario": "6.50",
+    "fecha_movimiento": "2025-10-24T17:17:32.008Z",
+    "fecha_vencimiento": null,
+    "usuario": null,
+    "observaciones": "Stock inicial para Coca Cola 2L",
+    "numero_factura": null,
+    "lote": null
+  }
+},
+{
+  "model": "inventario.movimientoinventario",
+  "pk": 11,
+  "fields": {
+    "producto": 11,
+    "tipo_movimiento": "entrada",
+    "motivo": "inventario_inicial",
+    "cantidad": 30,
+    "precio_unitario": "3.20",
+    "fecha_movimiento": "2025-10-24T17:17:32.013Z",
+    "fecha_vencimiento": null,
+    "usuario": null,
+    "observaciones": "Stock inicial para Leche Gloria 1L",
+    "numero_factura": null,
+    "lote": null
+  }
+},
+{
+  "model": "inventario.movimientoinventario",
+  "pk": 12,
+  "fields": {
+    "producto": 12,
+    "tipo_movimiento": "entrada",
+    "motivo": "inventario_inicial",
+    "cantidad": 30,
+    "precio_unitario": "2.50",
+    "fecha_movimiento": "2025-10-24T17:17:32.025Z",
+    "fecha_vencimiento": null,
+    "usuario": null,
+    "observaciones": "Stock inicial para Pan Integral",
+    "numero_factura": null,
+    "lote": null
+  }
+},
+{
+  "model": "pedidos.repartidor",
+  "pk": 1,
+  "fields": {
+    "usuario": [
+      "repartidor1"
+    ],
+    "nombre": "Juan",
+    "apellido": "Pérez",
+    "telefono": "987654321",
+    "dni": "12345678",
+    "vehiculo_tipo": "moto",
+    "placa_vehiculo": "ABC-123",
+    "zona_asignada": "Lima Centro",
+    "activo": true,
+    "en_servicio": false,
+    "latitud_actual": null,
+    "longitud_actual": null,
+    "fecha_ingreso": "2025-10-24T15:27:19.684Z"
+  }
+},
+{
+  "model": "pedidos.repartidor",
+  "pk": 2,
+  "fields": {
+    "usuario": [
+      "repartidor2"
+    ],
+    "nombre": "María",
+    "apellido": "García",
+    "telefono": "987654322",
+    "dni": "87654321",
+    "vehiculo_tipo": "bicicleta",
+    "placa_vehiculo": "",
+    "zona_asignada": "Miraflores",
+    "activo": true,
+    "en_servicio": false,
+    "latitud_actual": null,
+    "longitud_actual": null,
+    "fecha_ingreso": "2025-10-24T15:27:19.691Z"
+  }
+},
+{
+  "model": "pedidos.repartidor",
+  "pk": 3,
+  "fields": {
+    "usuario": [
+      "repartidor3"
+    ],
+    "nombre": "Carlos",
+    "apellido": "López",
+    "telefono": "987654323",
+    "dni": "11223344",
+    "vehiculo_tipo": "auto",
+    "placa_vehiculo": "XYZ-789",
+    "zona_asignada": "San Isidro",
+    "activo": true,
+    "en_servicio": false,
+    "latitud_actual": null,
+    "longitud_actual": null,
+    "fecha_ingreso": "2025-10-24T15:27:19.692Z"
+  }
+},
+{
+  "model": "pedidos.configuraciondelivery",
+  "pk": 1,
+  "fields": {
+    "radio_cobertura_km": "15.00",
+    "costo_delivery_base": "8.00",
+    "costo_por_km_adicional": "2.00",
+    "tiempo_preparacion_promedio": 25,
+    "tiempo_delivery_por_km": 6,
+    "pedido_minimo": "25.00",
+    "delivery_gratis_desde": "60.00",
+    "horario_inicio": "08:00:00",
+    "horario_fin": "23:00:00",
+    "activo": true
+  }
+},
+{
+  "model": "admin.logentry",
+  "pk": 1,
+  "fields": {
+    "action_time": "2025-11-26T14:43:41.916Z",
+    "user": [
+      "admin"
+    ],
+    "content_type": [
+      "auth_app",
+      "userprofile"
+    ],
+    "object_id": "5",
+    "object_repr": "admin (Administrador)",
+    "action_flag": 2,
+    "change_message": "[{\"changed\": {\"fields\": [\"Rol\"]}}]"
+  }
+},
+{
+  "model": "admin.logentry",
+  "pk": 2,
+  "fields": {
+    "action_time": "2025-11-26T14:52:08.000Z",
+    "user": [
+      "admin"
+    ],
+    "content_type": [
+      "auth_app",
+      "userprofile"
+    ],
+    "object_id": "2",
+    "object_repr": "analia (Administrador)",
+    "action_flag": 2,
+    "change_message": "[{\"changed\": {\"fields\": [\"Rol\"]}}]"
+  }
+},
+{
+  "model": "admin.logentry",
+  "pk": 3,
+  "fields": {
+    "action_time": "2025-11-26T19:01:12.975Z",
+    "user": [
+      "admin"
+    ],
+    "content_type": [
+      "productos",
+      "producto"
+    ],
+    "object_id": "6",
+    "object_repr": "ACE001 - Aceite Vegetal Lider",
+    "action_flag": 2,
+    "change_message": "[{\"changed\": {\"fields\": [\"Nombre\", \"Imagen\"]}}]"
+  }
+},
+{
+  "model": "admin.logentry",
+  "pk": 4,
+  "fields": {
+    "action_time": "2025-11-26T19:17:47.943Z",
+    "user": [
+      "admin"
+    ],
+    "content_type": [
+      "productos",
+      "producto"
+    ],
+    "object_id": "6",
+    "object_repr": "ACE001 - Aceite Vegetal Lider",
+    "action_flag": 2,
+    "change_message": "[{\"changed\": {\"fields\": [\"Unidad medida\", \"Stock minimo\", \"Imagen\"]}}]"
+  }
+},
+{
+  "model": "admin.logentry",
+  "pk": 5,
+  "fields": {
+    "action_time": "2025-11-26T20:01:54.572Z",
+    "user": [
+      "admin"
+    ],
+    "content_type": [
+      "productos",
+      "producto"
+    ],
+    "object_id": "6",
+    "object_repr": "ACE001 - Aceite Vegetal Lider",
+    "action_flag": 2,
+    "change_message": "[{\"changed\": {\"fields\": [\"Imagen\"]}}]"
+  }
+}
+]
