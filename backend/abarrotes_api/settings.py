@@ -222,14 +222,21 @@ SIMPLE_JWT = {
 }
 
 # CORS Settings
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:3001",
-    "http://127.0.0.1:3001",
-    "https://almacenlocal.com",
-    "https://www.almacenlocal.com",
-]
+# Lee orígenes desde variable de entorno o usa defaults
+cors_origins_env = os.getenv('CORS_ALLOWED_ORIGINS', '')
+if cors_origins_env:
+    CORS_ALLOWED_ORIGINS = [origin.strip() for origin in cors_origins_env.split(',') if origin.strip()]
+else:
+    # Defaults para desarrollo
+    CORS_ALLOWED_ORIGINS = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3001",
+        "https://almacenlocal.com",
+        "https://www.almacenlocal.com",
+        "https://elpinon.almacenlocal.com",
+    ]
 
 # Permitir todos los orígenes en desarrollo (quitar en producción)
 if DEBUG:
