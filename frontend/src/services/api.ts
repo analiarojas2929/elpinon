@@ -7,7 +7,7 @@ import {
   EstadoPedido, ProductoFormData, MovimientoFormData, VentaFormData
 } from '../types';
 
-const API_BASE_URL = 'http://localhost:8001/api';
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001/api';
 
 // Configurar axios con base URL
 const api = axios.create({
