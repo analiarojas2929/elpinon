@@ -2,8 +2,7 @@
 # Railway ejecuta desde el directorio 'backend' como root
 
 [build]
-builder = "DOCKERFILE"
-dockerfilePath = "./Dockerfile"
+builder = "NIXPACKS"
 
 [deploy]
 startCommand = "python manage.py migrate && gunicorn abarrotes_api.wsgi --bind 0.0.0.0:$PORT --workers 3 --timeout 120"
