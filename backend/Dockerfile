@@ -44,6 +44,8 @@ RUN chmod +x docker-entrypoint.sh || echo "⚠️ docker-entrypoint.sh not found
 # Exponer puerto
 EXPOSE 8000
 
-# Comando de inicio para Railway
-# Railway ejecutará las migraciones automáticamente con el startCommand
-CMD ["gunicorn", "abarrotes_api.wsgi:application", "--bind", "0.0.0.0:$PORT", "--workers", "3", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-"]
+# Usar ENTRYPOINT para ejecutar el script de inicio
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
+
+# Comando por defecto (puede ser sobrescrito por Railway)
+CMD ["gunicorn", "abarrotes_api.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-"]
