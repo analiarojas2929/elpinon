@@ -267,34 +267,51 @@ def usuario_update(request, user_id):
         usuario.username = request.data['username']
     if 'email' in request.data:
         usuario.email = request.data['email']
-    
-    # Actualizar perfil
-    if 'profile' in request.data:
-        profile_data = request.data['profile']
-        
-        # Actualizar rol
-        if 'rol' in profile_data:
-            rol = profile_data['rol'].lower()
-            
-            # Resetear todos los roles
-            usuario.profile.es_admin = False
-            usuario.profile.es_cliente = False
-            usuario.profile.es_repartidor = False
-            
-            # Asignar el nuevo rol
-            if rol == 'admin' or rol == 'administrador':
-                usuario.profile.es_admin = True
-                usuario.profile.rol = 'admin'
-            elif rol == 'cliente':
-                usuario.profile.es_cliente = True
-                usuario.profile.rol = 'cliente'
-            elif rol == 'repartidor':
-                usuario.profile.es_repartidor = True
-                usuario.profile.rol = 'repartidor'
-            
-            usuario.profile.save()
+    if 'first_name' in request.data:
+        usuario.first_name = request.data['first_name']
+    if 'last_name' in request.data:
+        usuario.last_name = request.data['last_name']
+    if 'is_active' in request.data:
+        usuario.is_active = request.data['is_active']
     
     usuario.save()
+    
+    # Actualizar perfil
+    profile = usuario.profile
+    
+    # Actualizar rol directamente (es un campo CharField, no @property)
+    if 'rol' in request.data:
+        rol = request.data['rol'].lower()
+        if rol in ['admin', 'administrador']:
+            profile.rol = 'admin'
+        elif rol == 'cliente':
+            profile.rol = 'cliente'
+        elif rol == 'repartidor':
+            profile.rol = 'repartidor'
+    
+    # También soportar el formato anidado profile.rol
+    if 'profile' in request.data:
+        profile_data = request.data['profile']
+        if 'rol' in profile_data:
+            rol = profile_data['rol'].lower()
+            if rol in ['admin', 'administrador']:
+                profile.rol = 'admin'
+            elif rol == 'cliente':
+                profile.rol = 'cliente'
+            elif rol == 'repartidor':
+                profile.rol = 'repartidor'
+        
+        # Actualizar otros campos del perfil
+        if 'activo' in profile_data:
+            profile.activo = profile_data['activo']
+        if 'telefono' in profile_data:
+            profile.telefono = profile_data['telefono']
+    
+    # Actualizar activo directamente si viene en el request
+    if 'activo' in request.data:
+        profile.activo = request.data['activo']
+    
+    profile.save()
     
     # Retornar el usuario actualizado
     serializer = UserSerializer(usuario)
