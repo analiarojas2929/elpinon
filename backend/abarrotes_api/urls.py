@@ -44,7 +44,10 @@ urlpatterns = [
     path('api-auth/', include('rest_framework.urls')),
 ]
 
-# Servir archivos media en desarrollo
+# Servir archivos media y static en desarrollo Y producción
+# En producción, whitenoise servirá los static files automáticamente
+# pero necesitamos servir media files explícitamente
+urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
