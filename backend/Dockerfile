@@ -19,15 +19,15 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Copiar requirements primero (para aprovechar cache de Docker)
-COPY requirements.txt .
+COPY backend/requirements.txt .
 
 # Instalar dependencias Python
 RUN pip install --upgrade pip && \
     pip install -r requirements.txt && \
     pip install gunicorn whitenoise
 
-# Copiar código de la aplicación
-COPY . .
+# Copiar código de la aplicación desde la carpeta backend
+COPY backend/ .
 
 # Crear directorios necesarios
 RUN mkdir -p /app/staticfiles /app/media /app/media/productos

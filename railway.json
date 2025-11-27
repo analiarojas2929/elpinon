@@ -5,7 +5,7 @@
     "dockerfilePath": "backend/Dockerfile"
   },
   "deploy": {
-    "startCommand": "cd backend && python manage.py migrate && gunicorn abarrotes_api.wsgi --bind 0.0.0.0:$PORT --workers 3 --timeout 120",
+    "startCommand": "python manage.py migrate && gunicorn abarrotes_api.wsgi --bind 0.0.0.0:$PORT --workers 3 --timeout 120",
     "healthcheckPath": "/api/health/",
     "healthcheckTimeout": 100,
     "restartPolicyType": "ON_FAILURE",
