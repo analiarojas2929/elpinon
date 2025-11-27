@@ -27,7 +27,7 @@ echo "📁 Collecting static files..."
 python manage.py collectstatic --noinput || echo "⚠️ Static files collection failed"
 
 echo "✅ Django setup completed!"
-echo "🌐 Starting server on port ${PORT:-8000}..."
+echo "🌐 Starting server on port ${PORT:-8001}..."
 
 # Ejecutar comando proporcionado
 exec "$@"
