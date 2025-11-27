@@ -151,19 +151,9 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 # Media files (imágenes subidas por usuarios)
+# Preferir la ruta montada por Railway si está disponible; si no, usar BASE_DIR/media local
 MEDIA_URL = '/media/'
-MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
-
-# En producción, servir media files con whitenoise también
-# Railway Volumes: El volumen debe montarse en /app/media
-if not DEBUG:
-    # Verificar si estamos en Railway y el volumen está montado
-    RAILWAY_VOLUME_MOUNT = os.getenv('RAILWAY_VOLUME_MOUNT_PATH', '')
-    if RAILWAY_VOLUME_MOUNT:
-        MEDIA_ROOT = RAILWAY_VOLUME_MOUNT
-    else:
-        # Si no hay volumen, usar directorio local (no recomendado en producción)
-        MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+MEDIA_ROOT = os.getenv('RAILWAY_VOLUME_MOUNT_PATH', str(BASE_DIR / 'media'))
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
