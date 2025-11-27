@@ -27,17 +27,19 @@ export const GOOGLE_PAY_ENCRYPTION_KEYS = {
 
 export const GOOGLE_PAY_CONFIG = {
   // Ambiente: 'TEST' para pruebas, 'PRODUCTION' para producción
-  environment: 'TEST' as 'TEST' | 'PRODUCTION', // Forzar TEST
+  environment: (process.env.REACT_APP_GPAY_ENV === 'PRODUCTION' ? 'PRODUCTION' : 'TEST') as 'TEST' | 'PRODUCTION',
   
-  // ID del comercio de Google Pay - En TEST mode, dejar vacío o usar el de prueba
-  merchantId: '', // Vacío para modo TEST
+  // ID del comercio de Google Pay
+  merchantId: process.env.REACT_APP_GPAY_MERCHANT_ID || '',
   
   // Nombre del comercio
-  merchantName: process.env.REACT_APP_GPAY_MERCHANT_NAME || 'almacenlocal',
+  merchantName: process.env.REACT_APP_GPAY_MERCHANT_NAME || 'El Piñón Minimarket',
   
   // Gateway de pago (MercadoPago en este caso)
-  gateway: 'example' as const, // Cambiar a 'example' para TEST
-  gatewayMerchantId: 'exampleGatewayMerchantId', // ID genérico para TEST
+  gateway: process.env.REACT_APP_GPAY_ENV === 'PRODUCTION' ? 'mercadopago' : 'example',
+  gatewayMerchantId: process.env.REACT_APP_GPAY_ENV === 'PRODUCTION' 
+    ? (process.env.REACT_APP_MP_CLIENT_ID || 'exampleGatewayMerchantId')
+    : 'exampleGatewayMerchantId',
   
   // Métodos de pago permitidos
   allowedCardNetworks: ['MASTERCARD', 'VISA', 'AMEX'],
