@@ -79,18 +79,28 @@ export const validateRUT = (rut: string): boolean => {
 };
 
 export const formatRUT = (rut: string): string => {
-  const clean = rut.replace(/[^0-9kK]/g, '');
+  // Limpiar todo excepto números y K
+  const clean = rut.replace(/[^0-9kK]/g, '').toUpperCase();
   
-  if (clean.length <= 1) {
+  if (clean.length === 0) {
+    return '';
+  }
+  
+  // Si tiene menos de 2 caracteres, no formatear aún
+  if (clean.length < 2) {
     return clean;
   }
   
-  const body = clean.slice(0, -1);
-  const dv = clean.slice(-1);
+  // Para RUTs completos (8-9 dígitos), separar cuerpo y DV
+  if (clean.length >= 8) {
+    const body = clean.slice(0, -1);
+    const dv = clean.slice(-1);
+    const formattedBody = body.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `${formattedBody}-${dv}`;
+  }
   
-  const formattedBody = body.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  
-  return `${formattedBody}-${dv}`;
+  // Para RUTs incompletos, solo agregar puntos sin guion
+  return clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 };
 
 export const validateRequired = (value: string): boolean => {
