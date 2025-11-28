@@ -233,7 +233,7 @@ const DashboardProductosBasic: React.FC = () => {
         descripcion: producto.descripcion || '',
         categoria: producto.categoria.toString(),
         precio_venta: producto.precio_venta.toString(),
-        stock_actual: '0', // 0 porque es "agregar stock", no reemplazar
+        stock_actual: producto.stock_actual.toString(), // Mostrar stock actual para editar
         codigo: producto.codigo || '',
         imagen: producto.imagen || '',
         activo: producto.activo,
@@ -334,12 +334,19 @@ const DashboardProductosBasic: React.FC = () => {
       };
       
       // Manejar stock según si es nuevo o existente
-      if (formData.stock_actual && parseInt(formData.stock_actual) > 0) {
-        if (editingProduct && editingProduct.id) {
-          // Producto existente: agregar stock adicional
-          productoData.agregar_stock = parseInt(formData.stock_actual);
-        } else {
-          // Producto nuevo: stock inicial
+      if (editingProduct && editingProduct.id) {
+        // Producto existente: calcular diferencia de stock
+        const nuevoStock = parseInt(formData.stock_actual) || 0;
+        const stockActual = editingProduct.stock_actual || 0;
+        const diferencia = nuevoStock - stockActual;
+        
+        if (diferencia !== 0) {
+          // Solo enviar si hay cambio en el stock
+          productoData.ajustar_stock = diferencia; // Puede ser positivo o negativo
+        }
+      } else {
+        // Producto nuevo: stock inicial
+        if (formData.stock_actual && parseInt(formData.stock_actual) > 0) {
           productoData.stock_inicial = parseInt(formData.stock_actual);
         }
       }
@@ -731,13 +738,13 @@ const DashboardProductosBasic: React.FC = () => {
               <TextField
                 fullWidth
                 type="number"
-                label={editingProduct ? `➕ Agregar unidades al stock` : "Stock Inicial *"}
+                label={editingProduct ? "Stock Actual" : "Stock Inicial *"}
                 value={formData.stock_actual}
                 onChange={(e) => handleFormChange('stock_actual', e.target.value)}
                 placeholder="0"
                 inputProps={{ min: 0 }}
                 helperText={editingProduct 
-                  ? `Stock actual: ${editingProduct.stock_actual}. Escribe 0 para no cambiar, o la cantidad a SUMAR.` 
+                  ? "Modifica el valor para ajustar el stock" 
                   : "Stock inicial del producto"}
               />
             </Box>

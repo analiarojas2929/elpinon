@@ -61,13 +61,14 @@ class ProductoSerializer(serializers.ModelSerializer):
 class ProductoCreateSerializer(serializers.ModelSerializer):
     stock_inicial = serializers.IntegerField(write_only=True, required=False, default=0)
     agregar_stock = serializers.IntegerField(write_only=True, required=False, default=0)
+    ajustar_stock = serializers.IntegerField(write_only=True, required=False, default=0)  # Diferencia de stock
     
     class Meta:
         model = Producto
         fields = [
             'codigo', 'nombre', 'descripcion', 'categoria', 'proveedor',
             'precio_compra', 'precio_venta', 'unidad_medida', 'stock_minimo',
-            'imagen', 'activo', 'stock_inicial', 'agregar_stock'
+            'imagen', 'activo', 'stock_inicial', 'agregar_stock', 'ajustar_stock'
         ]
 
     def validate_codigo(self, value):
@@ -120,8 +121,9 @@ class ProductoCreateSerializer(serializers.ModelSerializer):
         return producto
 
     def update(self, instance, validated_data):
-        # Extraer agregar_stock antes de actualizar
+        # Extraer campos de stock antes de actualizar
         agregar_stock = validated_data.pop('agregar_stock', 0)
+        ajustar_stock = validated_data.pop('ajustar_stock', 0)  # Diferencia de stock
         validated_data.pop('stock_inicial', 0)  # Remover si viene
         
         # Actualizar el producto
@@ -129,9 +131,19 @@ class ProductoCreateSerializer(serializers.ModelSerializer):
             setattr(instance, attr, value)
         instance.save()
         
-        # Si hay stock a agregar, crear movimiento de inventario
-        if agregar_stock > 0:
-            from inventario.models import MovimientoInventario
+        from inventario.models import MovimientoInventario
+        
+        # Si hay ajuste de stock (diferencia), crear movimiento
+        if ajustar_stock != 0:
+            tipo = 'entrada' if ajustar_stock > 0 else 'salida'
+            MovimientoInventario.objects.create(
+                producto=instance,
+                tipo_movimiento=tipo,
+                cantidad=abs(ajustar_stock),
+                motivo='ajuste_inventario'
+            )
+        # Si hay stock a agregar (método antiguo), crear movimiento de entrada
+        elif agregar_stock > 0:
             MovimientoInventario.objects.create(
                 producto=instance,
                 tipo_movimiento='entrada',
