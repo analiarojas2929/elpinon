@@ -59,12 +59,14 @@ class ProductoSerializer(serializers.ModelSerializer):
         return data
 
 class ProductoCreateSerializer(serializers.ModelSerializer):
+    stock_inicial = serializers.IntegerField(write_only=True, required=False, default=0)
+    
     class Meta:
         model = Producto
         fields = [
             'codigo', 'nombre', 'descripcion', 'categoria', 'proveedor',
             'precio_compra', 'precio_venta', 'unidad_medida', 'stock_minimo',
-            'imagen', 'activo'
+            'imagen', 'activo', 'stock_inicial'
         ]
 
     def validate_codigo(self, value):
@@ -95,3 +97,22 @@ class ProductoCreateSerializer(serializers.ModelSerializer):
         if precio_compra and precio_venta and precio_venta <= precio_compra:
             raise serializers.ValidationError("El precio de venta debe ser mayor al precio de compra.")
         return data
+
+    def create(self, validated_data):
+        # Extraer stock_inicial antes de crear el producto
+        stock_inicial = validated_data.pop('stock_inicial', 0)
+        
+        # Crear el producto
+        producto = Producto.objects.create(**validated_data)
+        
+        # Si hay stock inicial, crear movimiento de inventario
+        if stock_inicial > 0:
+            from inventario.models import MovimientoInventario
+            MovimientoInventario.objects.create(
+                producto=producto,
+                tipo_movimiento='entrada',
+                cantidad=stock_inicial,
+                motivo='Stock inicial al crear producto'
+            )
+        
+        return producto

@@ -325,9 +325,11 @@ const DashboardProductosBasic: React.FC = () => {
         unidad_medida: 'und', // Minúsculas como espera el backend
         stock_minimo: 5,
         activo: formData.activo,
+        // Enviar stock_inicial solo para productos nuevos
+        ...((!editingProduct || !editingProduct.id) && formData.stock_actual ? { stock_inicial: parseInt(formData.stock_actual) } : {}),
       };
       
-      // NO enviar stock_actual - es una propiedad calculada en el backend
+      // El stock_actual es calculado en el backend desde MovimientoInventario
 
       // Si hay una nueva imagen seleccionada, agregarla
       if (selectedImage) {
