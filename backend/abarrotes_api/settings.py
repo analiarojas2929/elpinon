@@ -48,6 +48,8 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework_simplejwt',
     'corsheaders',
+    'cloudinary_storage',  # Cloudinary para imágenes
+    'cloudinary',
     'auth_app',
     'productos',
     'inventario',
@@ -151,9 +153,21 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 # Media files (imágenes subidas por usuarios)
-# Preferir la ruta montada por Railway si está disponible; si no, usar BASE_DIR/media local
-MEDIA_URL = '/media/'
-MEDIA_ROOT = os.getenv('RAILWAY_VOLUME_MOUNT_PATH', str(BASE_DIR / 'media'))
+# Usar Cloudinary en producción si está configurado
+CLOUDINARY_STORAGE = {
+    'CLOUD_NAME': os.getenv('CLOUDINARY_CLOUD_NAME', ''),
+    'API_KEY': os.getenv('CLOUDINARY_API_KEY', ''),
+    'API_SECRET': os.getenv('CLOUDINARY_API_SECRET', ''),
+}
+
+# Si Cloudinary está configurado, usarlo para media files
+if os.getenv('CLOUDINARY_CLOUD_NAME'):
+    DEFAULT_FILE_STORAGE = 'cloudinary_storage.storage.MediaCloudinaryStorage'
+    MEDIA_URL = '/media/'
+else:
+    # Desarrollo local: usar sistema de archivos
+    MEDIA_URL = '/media/'
+    MEDIA_ROOT = os.getenv('RAILWAY_VOLUME_MOUNT_PATH', str(BASE_DIR / 'media'))
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field

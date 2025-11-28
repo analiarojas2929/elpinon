@@ -14,3 +14,6 @@ requests==2.31.0
 google-auth==2.25.2
 google-auth-oauthlib==1.2.0
 google-auth-httplib2==0.2.0
+# Cloudinary para almacenamiento de imágenes
+cloudinary==1.44.1
+django-cloudinary-storage==0.3.0
