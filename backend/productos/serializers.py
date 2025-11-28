@@ -60,13 +60,14 @@ class ProductoSerializer(serializers.ModelSerializer):
 
 class ProductoCreateSerializer(serializers.ModelSerializer):
     stock_inicial = serializers.IntegerField(write_only=True, required=False, default=0)
+    agregar_stock = serializers.IntegerField(write_only=True, required=False, default=0)
     
     class Meta:
         model = Producto
         fields = [
             'codigo', 'nombre', 'descripcion', 'categoria', 'proveedor',
             'precio_compra', 'precio_venta', 'unidad_medida', 'stock_minimo',
-            'imagen', 'activo', 'stock_inicial'
+            'imagen', 'activo', 'stock_inicial', 'agregar_stock'
         ]
 
     def validate_codigo(self, value):
@@ -101,6 +102,7 @@ class ProductoCreateSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         # Extraer stock_inicial antes de crear el producto
         stock_inicial = validated_data.pop('stock_inicial', 0)
+        validated_data.pop('agregar_stock', 0)  # Remover si viene
         
         # Crear el producto
         producto = Producto.objects.create(**validated_data)
@@ -112,7 +114,29 @@ class ProductoCreateSerializer(serializers.ModelSerializer):
                 producto=producto,
                 tipo_movimiento='entrada',
                 cantidad=stock_inicial,
-                motivo='inventario_inicial'  # Usar valor válido del MOTIVO_CHOICES
+                motivo='inventario_inicial'
             )
         
         return producto
+
+    def update(self, instance, validated_data):
+        # Extraer agregar_stock antes de actualizar
+        agregar_stock = validated_data.pop('agregar_stock', 0)
+        validated_data.pop('stock_inicial', 0)  # Remover si viene
+        
+        # Actualizar el producto
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        
+        # Si hay stock a agregar, crear movimiento de inventario
+        if agregar_stock > 0:
+            from inventario.models import MovimientoInventario
+            MovimientoInventario.objects.create(
+                producto=instance,
+                tipo_movimiento='entrada',
+                cantidad=agregar_stock,
+                motivo='ajuste_inventario'
+            )
+        
+        return instance

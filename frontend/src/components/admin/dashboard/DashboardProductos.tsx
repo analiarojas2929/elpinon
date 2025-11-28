@@ -233,7 +233,7 @@ const DashboardProductosBasic: React.FC = () => {
         descripcion: producto.descripcion || '',
         categoria: producto.categoria.toString(),
         precio_venta: producto.precio_venta.toString(),
-        stock_actual: producto.stock_actual.toString(),
+        stock_actual: '', // Vacío porque es "agregar stock", no stock total
         codigo: producto.codigo || '',
         imagen: producto.imagen || '',
         activo: producto.activo,
@@ -310,8 +310,14 @@ const DashboardProductosBasic: React.FC = () => {
         setSnackbar({ open: true, message: 'El precio debe ser mayor a 0', severity: 'error' });
         return;
       }
-      if (!formData.stock_actual || parseInt(formData.stock_actual) < 0) {
-        setSnackbar({ open: true, message: 'El stock no puede ser negativo', severity: 'error' });
+      // Solo validar stock requerido para productos nuevos
+      if (!editingProduct && (!formData.stock_actual || parseInt(formData.stock_actual) < 0)) {
+        setSnackbar({ open: true, message: 'El stock inicial es requerido para nuevos productos', severity: 'error' });
+        return;
+      }
+      // Para productos existentes, validar que no sea negativo si se ingresó algo
+      if (editingProduct && formData.stock_actual && parseInt(formData.stock_actual) < 0) {
+        setSnackbar({ open: true, message: 'El stock a agregar no puede ser negativo', severity: 'error' });
         return;
       }
 
@@ -325,11 +331,18 @@ const DashboardProductosBasic: React.FC = () => {
         unidad_medida: 'und', // Minúsculas como espera el backend
         stock_minimo: 5,
         activo: formData.activo,
-        // Enviar stock_inicial solo para productos nuevos
-        ...((!editingProduct || !editingProduct.id) && formData.stock_actual ? { stock_inicial: parseInt(formData.stock_actual) } : {}),
       };
       
-      // El stock_actual es calculado en el backend desde MovimientoInventario
+      // Manejar stock según si es nuevo o existente
+      if (formData.stock_actual && parseInt(formData.stock_actual) > 0) {
+        if (editingProduct && editingProduct.id) {
+          // Producto existente: agregar stock adicional
+          productoData.agregar_stock = parseInt(formData.stock_actual);
+        } else {
+          // Producto nuevo: stock inicial
+          productoData.stock_inicial = parseInt(formData.stock_actual);
+        }
+      }
 
       // Si hay una nueva imagen seleccionada, agregarla
       if (selectedImage) {
@@ -718,11 +731,12 @@ const DashboardProductosBasic: React.FC = () => {
               <TextField
                 fullWidth
                 type="number"
-                label="Stock Actual *"
+                label={editingProduct ? `Agregar Stock (actual: ${editingProduct.stock_actual})` : "Stock Inicial *"}
                 value={formData.stock_actual}
                 onChange={(e) => handleFormChange('stock_actual', e.target.value)}
                 placeholder="0"
                 inputProps={{ min: 0 }}
+                helperText={editingProduct ? "Ingrese cantidad a AGREGAR al stock actual" : "Stock inicial del producto"}
               />
             </Box>
             
