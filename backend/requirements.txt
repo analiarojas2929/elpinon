@@ -17,3 +17,5 @@ google-auth-httplib2==0.2.0
 # Cloudinary para almacenamiento de imágenes
 cloudinary==1.44.1
 django-cloudinary-storage==0.3.0
+# MercadoPago
+mercadopago==2.3.0
