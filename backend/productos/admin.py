@@ -18,11 +18,12 @@ class ProveedorAdmin(admin.ModelAdmin):
 
 
 class ProductoAdminForm(forms.ModelForm):
-    stock_inicial = forms.IntegerField(
+    agregar_stock = forms.IntegerField(
         required=False, 
         min_value=0,
-        label='Stock Inicial (solo para nuevos productos)',
-        help_text='Este campo solo funciona al crear un nuevo producto. Para modificar stock de productos existentes, use el módulo de Inventario.'
+        initial=0,
+        label='Agregar Stock',
+        help_text='Ingrese la cantidad de stock a AGREGAR. Esto creará un movimiento de entrada en inventario.'
     )
     
     class Meta:
@@ -47,8 +48,8 @@ class ProductoAdmin(admin.ModelAdmin):
             'fields': ('precio_compra', 'precio_venta', 'margen_ganancia_display')
         }),
         ('Inventario', {
-            'fields': ('unidad_medida', 'stock_minimo', 'stock_actual_display', 'necesita_reposicion_display', 'stock_inicial'),
-            'description': 'El stock actual se calcula desde los movimientos de inventario.'
+            'fields': ('unidad_medida', 'stock_minimo', 'stock_actual_display', 'necesita_reposicion_display', 'agregar_stock'),
+            'description': 'El stock actual se calcula desde los movimientos de inventario. Use "Agregar Stock" para incrementar el inventario.'
         }),
         ('Imagen', {
             'fields': ('imagen',),
@@ -90,16 +91,15 @@ class ProductoAdmin(admin.ModelAdmin):
         # Primero guardar el producto
         super().save_model(request, obj, form, change)
         
-        # Si es un producto nuevo y tiene stock_inicial, crear movimiento
-        if not change:  # Solo para productos nuevos
-            stock_inicial = form.cleaned_data.get('stock_inicial')
-            if stock_inicial and stock_inicial > 0:
-                from inventario.models import MovimientoInventario
-                MovimientoInventario.objects.create(
-                    producto=obj,
-                    tipo_movimiento='entrada',
-                    cantidad=stock_inicial,
-                    motivo='inventario_inicial',
-                    usuario=request.user,
-                    observaciones='Stock inicial creado desde admin'
-                )
+        # Si tiene agregar_stock, crear movimiento de entrada
+        agregar_stock = form.cleaned_data.get('agregar_stock')
+        if agregar_stock and agregar_stock > 0:
+            from inventario.models import MovimientoInventario
+            MovimientoInventario.objects.create(
+                producto=obj,
+                tipo_movimiento='entrada',
+                cantidad=agregar_stock,
+                motivo='inventario_inicial' if not change else 'ajuste_inventario',
+                usuario=request.user,
+                observaciones=f'Stock agregado desde admin: +{agregar_stock} unidades'
+            )
