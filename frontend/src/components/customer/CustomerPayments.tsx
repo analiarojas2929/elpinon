@@ -473,47 +473,56 @@ const CustomerPayments: React.FC = () => {
       return;
     }
 
-    // TODO: Implementar servicio de MercadoPago
-    setSnackbar({
-      open: true,
-      message: '⚠️ Mercado Pago no está disponible aún. Próximamente...',
-      severity: 'warning'
-    });
-    
-    /* try {
+    try {
       console.log('🔍 [MERCADO PAGO] Iniciando vinculación...');
       console.log('👤 [MERCADO PAGO] Usuario:', user.id, user.email);
       
       setLoading(true);
       
-      // Crear transacción de verificación (monto mínimo 1 peso)
-      console.log('📝 [MERCADO PAGO] Creando transacción de verificación...');
-      const transaccionId = await createMercadoPagoTransaction({
-        orden_id: `verificacion_mp_${Date.now()}`,
-        monto: 1,
-        productos: [
-          {
-            nombre: 'Verificación de cuenta Mercado Pago',
-            cantidad: 1,
-            precio: 1,
-            total: 1,
-            imagen_url: ''
-          }
-        ],
-        usuario_id: user.id.toString(),
-        usuario_email: user.email || ''
+      // Guardar datos para verificación después del retorno
+      const verificationData = {
+        userId: user.id,
+        email: user.email,
+        timestamp: Date.now()
+      };
+      localStorage.setItem('mp_verification_pending', JSON.stringify(verificationData));
+      
+      // Importar api dinámicamente
+      const api = (await import('../../services/api')).default;
+      
+      // Crear preferencia de pago para verificación (monto mínimo que funcione)
+      const response = await api.post('/pagos/mercadopago/create_preference/', {
+        items: [{
+          title: 'Verificación de cuenta Mercado Pago',
+          quantity: 1,
+          unit_price: 1, 
+        }],
+        order_id: `verificacion_mp_${Date.now()}`,
+        payer: {
+          email: user.email,
+          name: user.first_name || user.username,
+        }
       });
       
-      // ... resto del código de MercadoPago comentado
+      console.log('✅ [MERCADO PAGO] Preferencia creada:', response.data);
+      
+      if (response.data.init_point) {
+        // Redirigir al checkout de MercadoPago
+        window.location.href = response.data.init_point;
+      } else {
+        throw new Error('No se recibió URL de pago');
+      }
+      
     } catch (error: any) {
       console.error('❌ [MERCADO PAGO] Error al vincular:', error);
       setLoading(false);
+      localStorage.removeItem('mp_verification_pending');
       setSnackbar({
         open: true,
-        message: `❌ Error al vincular Mercado Pago automáticamente.`,
-        severity: 'warning'
+        message: `❌ Error al vincular Mercado Pago: ${error.response?.data?.error || error.message || 'Error desconocido'}`,
+        severity: 'error'
       });
-    } */
+    }
   };
 
   const handleEdit = (method: MetodoPago) => {

@@ -4,7 +4,7 @@
 
 export const MERCADOPAGO_CONFIG = {
   // Public Key para el frontend - PRODUCCIÓN ⚠️
-  publicKey: process.env.REACT_APP_MP_PUBLIC_KEY || 'APP_USR-da549772-8f14-4174-b10f-96bcfd4f7f69',
+  publicKey: process.env.REACT_APP_MP_PUBLIC_KEY || 'APP_USR-9b2df0cb-6ee2-498e-80b4-a27db98a9526',
   
   // Client ID - PRODUCCIÓN ⚠️
   clientId: process.env.REACT_APP_MP_CLIENT_ID || '3344321254971100',

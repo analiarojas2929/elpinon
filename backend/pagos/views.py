@@ -54,6 +54,7 @@ def create_preference(request):
         
         # Obtener URLs base del frontend
         frontend_url = os.getenv('FRONTEND_URL', 'https://elpinon.almacenlocal.com')
+        is_localhost = 'localhost' in frontend_url or '127.0.0.1' in frontend_url
         
         # Construir items para MercadoPago
         mp_items = []
@@ -77,11 +78,14 @@ def create_preference(request):
                 'failure': f'{frontend_url}/checkout/failure',
                 'pending': f'{frontend_url}/checkout/pending',
             },
-            'auto_return': 'approved',
             'external_reference': str(order_id) if order_id else f'order-{request.user.id}-{os.urandom(4).hex()}',
             'statement_descriptor': 'El Piñón',
-            'notification_url': f'{os.getenv("BACKEND_URL", "https://elpinon-production-f267.up.railway.app")}/api/pagos/webhook/',
         }
+        
+        # Solo agregar auto_return si no es localhost (requiere HTTPS)
+        if not is_localhost:
+            preference_data['auto_return'] = 'approved'
+            preference_data['notification_url'] = f'{os.getenv("BACKEND_URL", "https://elpinon-production-f267.up.railway.app")}/api/pagos/webhook/'
         
         logger.info(f"Creando preferencia MercadoPago: {preference_data}")
         
