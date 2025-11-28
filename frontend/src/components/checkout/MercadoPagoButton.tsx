@@ -3,6 +3,7 @@ import { Button, CircularProgress, Alert, Box } from '@mui/material';
 import PaymentIcon from '@mui/icons-material/Payment';
 import { CartItem } from '../../context/CartContext';
 import { useAuth } from '../../hooks/useAuth';
+import api from '../../services/api';
 
 interface MercadoPagoButtonProps {
   orderId: string;
@@ -10,6 +11,13 @@ interface MercadoPagoButtonProps {
   items: CartItem[];
   disabled?: boolean;
   onError?: (error: string) => void;
+  onSuccess?: (preferenceId: string) => void;
+}
+
+interface PreferenceResponse {
+  preference_id: string;
+  init_point: string;
+  sandbox_init_point: string;
 }
 
 const MercadoPagoButton: React.FC<MercadoPagoButtonProps> = ({
@@ -17,7 +25,8 @@ const MercadoPagoButton: React.FC<MercadoPagoButtonProps> = ({
   amount,
   items,
   disabled = false,
-  onError
+  onError,
+  onSuccess
 }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,17 +43,38 @@ const MercadoPagoButton: React.FC<MercadoPagoButtonProps> = ({
     setError(null);
     
     try {
-      // TODO: Implementar integración con MercadoPago usando Django backend
-      console.log('📋 Procesando pago con MercadoPago para pedido:', orderId);
-      console.log('💰 Monto:', amount);
-      console.log('🛒 Items:', items);
+      console.log('📋 Creando preferencia de pago MercadoPago para pedido:', orderId);
       
-      setError('La integración con MercadoPago está en desarrollo');
-      if (onError) onError('La integración con MercadoPago está en desarrollo');
+      // Preparar items para MercadoPago
+      const mpItems = items.map(item => ({
+        title: item.product.nombre,
+        quantity: item.quantity,
+        unit_price: Math.round(item.product.precio_venta), // MercadoPago CLP usa enteros
+      }));
+
+      // Llamar al backend para crear la preferencia
+      const response = await api.post<PreferenceResponse>('/pagos/mercadopago/create_preference/', {
+        items: mpItems,
+        order_id: orderId,
+        payer: {
+          email: user.email,
+          name: user.first_name || user.username,
+        }
+      });
+
+      console.log('✅ Preferencia creada:', response.data);
+
+      if (response.data.init_point) {
+        // Redirigir al checkout de MercadoPago
+        if (onSuccess) onSuccess(response.data.preference_id);
+        window.location.href = response.data.init_point;
+      } else {
+        throw new Error('No se recibió URL de pago');
+      }
       
     } catch (error: any) {
       console.error('Error processing MercadoPago payment:', error);
-      const errorMsg = error.message || 'Error al procesar el pago con MercadoPago';
+      const errorMsg = error.response?.data?.error || error.message || 'Error al procesar el pago con MercadoPago';
       setError(errorMsg);
       if (onError) {
         onError(errorMsg);
