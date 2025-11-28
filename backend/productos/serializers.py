@@ -112,7 +112,7 @@ class ProductoCreateSerializer(serializers.ModelSerializer):
                 producto=producto,
                 tipo_movimiento='entrada',
                 cantidad=stock_inicial,
-                motivo='Stock inicial al crear producto'
+                motivo='inventario_inicial'  # Usar valor válido del MOTIVO_CHOICES
             )
         
         return producto
