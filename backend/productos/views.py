@@ -3,8 +3,11 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.db.models import Q
+import logging
 from .models import Categoria, Proveedor, Producto
 from .serializers import CategoriaSerializer, ProveedorSerializer, ProductoSerializer, ProductoCreateSerializer
+
+logger = logging.getLogger(__name__)
 
 # Permiso personalizado: solo admin puede crear/editar/eliminar
 class IsAdminOrReadOnly(permissions.BasePermission):
@@ -64,15 +67,28 @@ class ProductoViewSet(viewsets.ModelViewSet):
     
     def update(self, request, *args, **kwargs):
         """Sobrescribir update para devolver ProductoSerializer en la respuesta"""
-        partial = kwargs.pop('partial', False)
-        instance = self.get_object()
-        serializer = self.get_serializer(instance, data=request.data, partial=partial)
-        serializer.is_valid(raise_exception=True)
-        self.perform_update(serializer)
-        
-        # Usar ProductoSerializer para la respuesta
-        response_serializer = ProductoSerializer(instance, context={'request': request})
-        return Response(response_serializer.data)
+        try:
+            partial = kwargs.pop('partial', False)
+            instance = self.get_object()
+            
+            # Si no se envía imagen, mantener la actual
+            data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
+            if 'imagen' not in data or data.get('imagen') in [None, '', 'null', 'undefined']:
+                data.pop('imagen', None)
+            
+            serializer = self.get_serializer(instance, data=data, partial=partial)
+            serializer.is_valid(raise_exception=True)
+            self.perform_update(serializer)
+            
+            # Usar ProductoSerializer para la respuesta
+            response_serializer = ProductoSerializer(instance, context={'request': request})
+            return Response(response_serializer.data)
+        except Exception as e:
+            logger.error(f"Error al actualizar producto: {str(e)}")
+            return Response(
+                {'error': f'Error al actualizar producto: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
     
     def partial_update(self, request, *args, **kwargs):
         """Sobrescribir partial_update para devolver ProductoSerializer en la respuesta"""

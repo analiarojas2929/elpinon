@@ -23,11 +23,10 @@ class ProveedorSerializer(serializers.ModelSerializer):
 
 class ProductoSerializer(serializers.ModelSerializer):
     categoria_nombre = serializers.CharField(source='categoria.nombre', read_only=True)
-    proveedor_nombre = serializers.CharField(source='proveedor.nombre', read_only=True)
+    proveedor_nombre = serializers.CharField(source='proveedor.nombre', read_only=True, allow_null=True)
     stock_actual = serializers.ReadOnlyField()
     necesita_reposicion = serializers.ReadOnlyField()
     margen_ganancia = serializers.ReadOnlyField()
-    imagen = serializers.SerializerMethodField()
 
     class Meta:
         model = Producto
@@ -39,14 +38,25 @@ class ProductoSerializer(serializers.ModelSerializer):
             'necesita_reposicion', 'margen_ganancia'
         ]
 
-    def get_imagen(self, obj):
-        """Retorna la URL completa de la imagen"""
-        if obj.imagen:
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(obj.imagen.url)
-            return obj.imagen.url
-        return None
+    def to_representation(self, instance):
+        """Personalizar la representación para manejar imágenes de Cloudinary"""
+        data = super().to_representation(instance)
+        # Si la imagen existe y es de Cloudinary, ya tiene URL completa
+        if instance.imagen:
+            imagen_url = str(instance.imagen.url) if hasattr(instance.imagen, 'url') else str(instance.imagen)
+            # Si ya es una URL completa (Cloudinary), usarla directamente
+            if imagen_url.startswith('http'):
+                data['imagen'] = imagen_url
+            else:
+                # URL local, construir URL completa
+                request = self.context.get('request')
+                if request:
+                    data['imagen'] = request.build_absolute_uri(imagen_url)
+                else:
+                    data['imagen'] = imagen_url
+        else:
+            data['imagen'] = None
+        return data
 
 class ProductoCreateSerializer(serializers.ModelSerializer):
     class Meta:
