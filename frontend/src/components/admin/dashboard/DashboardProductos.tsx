@@ -233,7 +233,7 @@ const DashboardProductosBasic: React.FC = () => {
         descripcion: producto.descripcion || '',
         categoria: producto.categoria.toString(),
         precio_venta: producto.precio_venta.toString(),
-        stock_actual: '', // Vacío porque es "agregar stock", no stock total
+        stock_actual: '0', // 0 porque es "agregar stock", no reemplazar
         codigo: producto.codigo || '',
         imagen: producto.imagen || '',
         activo: producto.activo,
@@ -731,12 +731,14 @@ const DashboardProductosBasic: React.FC = () => {
               <TextField
                 fullWidth
                 type="number"
-                label={editingProduct ? `Agregar Stock (actual: ${editingProduct.stock_actual})` : "Stock Inicial *"}
+                label={editingProduct ? `➕ Agregar unidades al stock` : "Stock Inicial *"}
                 value={formData.stock_actual}
                 onChange={(e) => handleFormChange('stock_actual', e.target.value)}
                 placeholder="0"
                 inputProps={{ min: 0 }}
-                helperText={editingProduct ? "Ingrese cantidad a AGREGAR al stock actual" : "Stock inicial del producto"}
+                helperText={editingProduct 
+                  ? `Stock actual: ${editingProduct.stock_actual}. Escribe 0 para no cambiar, o la cantidad a SUMAR.` 
+                  : "Stock inicial del producto"}
               />
             </Box>
             
