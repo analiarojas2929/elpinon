@@ -69,7 +69,7 @@ class UserSerializer(serializers.ModelSerializer):
 class UserRegistrationSerializer(serializers.ModelSerializer):
     """Serializer para registro de nuevos usuarios"""
     password = serializers.CharField(write_only=True, min_length=6, style={'input_type': 'password'})
-    password_confirm = serializers.CharField(write_only=True, style={'input_type': 'password'})
+    password2 = serializers.CharField(write_only=True, style={'input_type': 'password'})
     telefono = serializers.CharField(required=False, allow_blank=True)
     direccion = serializers.CharField(required=False, allow_blank=True)
     rol = serializers.ChoiceField(choices=UserProfile.ROLE_CHOICES, default='cliente')
@@ -78,11 +78,11 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'username', 'email', 'first_name', 'last_name', 
-            'password', 'password_confirm', 'telefono', 'direccion', 'rol'
+            'password', 'password2', 'telefono', 'direccion', 'rol'
         ]
     
     def validate(self, attrs):
-        if attrs['password'] != attrs['password_confirm']:
+        if attrs['password'] != attrs['password2']:
             raise serializers.ValidationError({"password": "Las contraseñas no coinciden"})
         return attrs
     
@@ -113,7 +113,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         telefono = validated_data.pop('telefono', '')
         direccion = validated_data.pop('direccion', '')
         rol = validated_data.pop('rol', 'cliente')
-        validated_data.pop('password_confirm')
+        validated_data.pop('password2')
         
         # Crear usuario
         password = validated_data.pop('password')
