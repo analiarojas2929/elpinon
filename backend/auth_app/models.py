@@ -57,7 +57,7 @@ class UserProfile(models.Model):
     )
     direccion = models.TextField(blank=True, null=True)
     fecha_nacimiento = models.DateField(blank=True, null=True)
-    dni = models.CharField(max_length=8, blank=True, null=True, unique=True)
+    rut = models.CharField(max_length=15, blank=True, null=True, unique=True, help_text="RUT chileno formato: 12.345.678-9")
     
     # Información adicional
     avatar = models.ImageField(upload_to='avatars/', blank=True, null=True)

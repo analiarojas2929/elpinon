@@ -141,21 +141,21 @@ const CheckoutSuccess: React.FC = () => {
                 Estado: <strong>{getEstadoLabel(pedido.estado)}</strong>
               </Typography>
               <Typography variant="body2" color="textSecondary" gutterBottom>
-                Estado de Pago: <strong>{getEstadoPagoLabel(pedido.estado_pago)}</strong>
+                Estado de Pago: <strong>{getEstadoPagoLabel(pedido.pagado)}</strong>
               </Typography>
               <Typography variant="body2" color="textSecondary" gutterBottom>
                 Total: <strong>${parseFloat(pedido.total).toLocaleString('es-CL')}</strong>
               </Typography>
             </Box>
 
-            {pedido.productos && pedido.productos.length > 0 && (
+            {pedido.items && pedido.items.length > 0 && (
               <>
                 <Divider sx={{ my: 2 }} />
                 <Typography variant="body2" color="textSecondary" gutterBottom sx={{ fontWeight: 'bold' }}>
                   Productos:
                 </Typography>
                 <List dense>
-                  {pedido.productos.map((item, index) => (
+                  {pedido.items.map((item, index) => (
                     <ListItem key={index} sx={{ px: 0 }}>
                       <ListItemText
                         primary={item.producto_nombre || `Producto #${item.producto}`}

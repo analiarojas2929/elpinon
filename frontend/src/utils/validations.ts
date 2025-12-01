@@ -1,4 +1,5 @@
 // utils/validations.ts - Funciones de utilidad y validación
+
 export const formatCurrency = (amount: number): string => {
   return new Intl.NumberFormat('es-CL', {
     style: 'currency',
@@ -19,14 +20,21 @@ export const validateEmail = (email: string): string => {
 };
 
 export const validateTelefonoChileno = (telefono: string, required = true): string => {
-  if (required && !telefono) return 'El teléfono es obligatorio';
-  if (telefono) {
-    // Formatos válidos: +56912345678, 56912345678, 912345678
-    const phoneRegex = /^(\+56|56)?([98][0-9]{8}|[2][0-9]{7,8})$/;
-    if (!phoneRegex.test(telefono.replace(/\s/g, ''))) {
-      return 'Ingresa un número de teléfono chileno válido';
-    }
+  // Limpiar espacios y obtener solo números
+  const cleanPhone = telefono.replace(/\s/g, '').replace(/^\+/, '');
+  
+  // Si solo tiene el prefijo +56 o está vacío, considerarlo como vacío
+  if (!cleanPhone || cleanPhone === '56') {
+    if (required) return 'El teléfono es obligatorio';
+    return '';
   }
+  
+  // Formatos válidos después de limpiar: 56912345678, 912345678, 5621234567
+  const phoneRegex = /^(56)?([98][0-9]{8}|[2][0-9]{7,8})$/;
+  if (!phoneRegex.test(cleanPhone)) {
+    return 'Ingresa un número de teléfono chileno válido (ej: 9 1234 5678)';
+  }
+  
   return '';
 };
 
@@ -55,15 +63,26 @@ export const formatTelefonoChileno = (telefono: string): string => {
 };
 
 export const validateRUT = (rut: string): boolean => {
+  // Si está vacío, es válido (el campo no es obligatorio en algunas situaciones)
+  if (!rut || rut.trim() === '') {
+    return true;
+  }
+  
+  // Limpiar: quitar puntos, guiones y espacios, dejar solo números y K
   const cleanRUT = rut.replace(/[^0-9kK]/g, '');
   
-  if (cleanRUT.length < 8 || cleanRUT.length > 9) {
+  // RUT chileno tiene entre 7 y 9 caracteres (sin puntos ni guión)
+  // 7 dígitos: RUTs antiguos (ej: 1.234.567-8)
+  // 8 dígitos: RUTs comunes (ej: 12.345.678-9)
+  // 9 dígitos: RUTs modernos (ej: 123.456.789-0)
+  if (cleanRUT.length < 7 || cleanRUT.length > 9) {
     return false;
   }
   
   const body = cleanRUT.slice(0, -1);
   const dv = cleanRUT.slice(-1).toUpperCase();
   
+  // Calcular dígito verificador usando Módulo 11
   let sum = 0;
   let multiplier = 2;
   
@@ -91,8 +110,8 @@ export const formatRUT = (rut: string): string => {
     return clean;
   }
   
-  // Para RUTs completos (8-9 dígitos), separar cuerpo y DV
-  if (clean.length >= 8) {
+  // Para RUTs completos (7-9 dígitos), separar cuerpo y DV
+  if (clean.length >= 7) {
     const body = clean.slice(0, -1);
     const dv = clean.slice(-1);
     const formattedBody = body.replace(/\B(?=(\d{3})+(?!\d))/g, '.');

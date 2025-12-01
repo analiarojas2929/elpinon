@@ -12,7 +12,7 @@ class UserProfileInline(admin.StackedInline):
     fk_name = 'user'
     fields = [
         'rol', 'activo',
-        'telefono', 'direccion', 'fecha_nacimiento', 'dni', 'avatar',
+        'telefono', 'direccion', 'fecha_nacimiento', 'rut', 'avatar',
         'vehiculo_tipo', 'placa_vehiculo', 'zona_asignada', 'en_servicio',
         'latitud_actual', 'longitud_actual'
     ]
@@ -69,7 +69,7 @@ class UserProfileAdmin(admin.ModelAdmin):
             'fields': ('user', 'rol', 'activo')
         }),
         ('Información Personal', {
-            'fields': ('telefono', 'direccion', 'fecha_nacimiento', 'dni', 'avatar')
+            'fields': ('telefono', 'direccion', 'fecha_nacimiento', 'rut', 'avatar')
         }),
         ('Información de Repartidor', {
             'fields': ('vehiculo_tipo', 'placa_vehiculo', 'zona_asignada', 'en_servicio', 'latitud_actual', 'longitud_actual'),

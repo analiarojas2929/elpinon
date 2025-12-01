@@ -6,12 +6,14 @@ import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api';
 
 interface MercadoPagoButtonProps {
-  orderId: string;
+  orderId?: string | number;
   amount: number;
   items: CartItem[];
   disabled?: boolean;
   onError?: (error: string) => void;
   onSuccess?: (preferenceId: string) => void;
+  // Nueva prop: función que se ejecuta antes de pagar para crear el pedido
+  onBeforePayment?: () => Promise<string | number>;
 }
 
 interface PreferenceResponse {
@@ -26,7 +28,8 @@ const MercadoPagoButton: React.FC<MercadoPagoButtonProps> = ({
   items,
   disabled = false,
   onError,
-  onSuccess
+  onSuccess,
+  onBeforePayment
 }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +46,19 @@ const MercadoPagoButton: React.FC<MercadoPagoButtonProps> = ({
     setError(null);
     
     try {
-      console.log('📋 Creando preferencia de pago MercadoPago para pedido:', orderId);
+      // Si hay una función onBeforePayment, ejecutarla primero para obtener el ID del pedido
+      let finalOrderId = orderId;
+      if (onBeforePayment) {
+        console.log('📝 Creando pedido antes del pago...');
+        finalOrderId = await onBeforePayment();
+        console.log('✅ Pedido creado con ID:', finalOrderId);
+      }
+
+      if (!finalOrderId) {
+        throw new Error('No se pudo crear el pedido. Por favor, intenta nuevamente.');
+      }
+
+      console.log('📋 Creando preferencia de pago MercadoPago para pedido:', finalOrderId);
       
       // Preparar items para MercadoPago
       const mpItems = items.map(item => ({
@@ -55,7 +70,7 @@ const MercadoPagoButton: React.FC<MercadoPagoButtonProps> = ({
       // Llamar al backend para crear la preferencia
       const response = await api.post<PreferenceResponse>('/pagos/mercadopago/create_preference/', {
         items: mpItems,
-        order_id: orderId,
+        order_id: finalOrderId,
         payer: {
           email: user.email,
           name: user.first_name || user.username,
@@ -113,7 +128,7 @@ const MercadoPagoButton: React.FC<MercadoPagoButtonProps> = ({
           transition: 'all 0.3s ease'
         }}
       >
-        {loading ? 'Procesando pago...' : 'Pagar con MercadoPago'}
+        {loading ? 'Procesando...' : 'Pagar con MercadoPago'}
       </Button>
       
       {error && (

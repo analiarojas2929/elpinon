@@ -60,11 +60,12 @@ import {
 } from '../../services/direcciones';
 import {
   getMetodosPago,
-  MetodoPago,
+  MetodoPago as MetodoPagoType,
 } from '../../services/metodosPago';
 import {
   createPedido,
   CrearPedidoData,
+  MetodoPago,
 } from '../../services/pedidos';
 import { Region, Comuna, getRegiones, getComunas, getComunasByRegion as getComunasByRegionAPI } from '../../services/regiones';
 
@@ -209,7 +210,7 @@ const Checkout: React.FC = () => {
   const [processing, setProcessing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [direcciones, setDirecciones] = useState<Direccion[]>([]);
-  const [metodosPago, setMetodosPago] = useState<MetodoPago[]>([]);
+  const [metodosPago, setMetodosPago] = useState<MetodoPagoType[]>([]);
   const [dialogDireccionOpen, setDialogDireccionOpen] = useState(false);
   const [formDireccion, setFormDireccion] = useState<DireccionFormData>(emptyDireccion);
   const [regiones, setRegiones] = useState<Region[]>([]);
@@ -503,6 +504,39 @@ const Checkout: React.FC = () => {
     setActiveStep((prevStep) => prevStep - 1);
   };
 
+  // Función para crear pedido antes de pagar con MercadoPago
+  const createPedidoForMercadoPago = async (): Promise<string | number> => {
+    // Validar que se haya seleccionado dirección
+    if (!selectedAddress) {
+      throw new Error('Por favor selecciona una dirección de envío');
+    }
+
+    // Preparar items para el pedido
+    const itemsData = items.map(item => ({
+      producto: item.product.id,
+      cantidad: item.quantity,
+      precio_unitario: parseFloat(item.product.precio_venta.toString())
+    }));
+
+    // Crear datos del pedido con método de pago MercadoPago
+    const pedidoData: CrearPedidoData = {
+      direccion_id: selectedAddress,
+      metodo_pago: 'mercadopago',
+      notas_cliente: '',
+      items: itemsData,
+    };
+
+    console.log('📝 Creando pedido para MercadoPago:', pedidoData);
+
+    // Crear el pedido en Django (se crea con estado 'pendiente' y pagado=false)
+    const pedido = await createPedido(pedidoData);
+    
+    console.log('✅ Pedido creado:', pedido);
+
+    // Retornar el ID del pedido para usar como external_reference en MercadoPago
+    return pedido.id;
+  };
+
   const handleCompletePurchase = async () => {
     if (paymentMethod === 'whatsapp') {
       handleWhatsAppOrder();
@@ -531,8 +565,8 @@ const Checkout: React.FC = () => {
     setProcessing(true);
 
     try {
-      // Preparar productos para el pedido
-      const productosData = items.map(item => ({
+      // Preparar items para el pedido
+      const itemsData = items.map(item => ({
         producto: item.product.id,
         cantidad: item.quantity,
         precio_unitario: parseFloat(item.product.precio_venta.toString())
@@ -540,10 +574,10 @@ const Checkout: React.FC = () => {
 
       // Crear datos del pedido
       const pedidoData: CrearPedidoData = {
-        productos: productosData,
-        direccion_envio: selectedAddress,
-        metodo_pago: selectedPaymentMethod,
-        notas: '', // Puedes agregar un campo de notas si lo necesitas
+        items: itemsData,
+        direccion_id: selectedAddress,
+        metodo_pago: 'efectivo', // Por defecto si no es MercadoPago
+        notas_cliente: '',
       };
 
       // Crear el pedido en Django
@@ -1011,10 +1045,10 @@ const Checkout: React.FC = () => {
                 {/* Botón de MercadoPago */}
                 <Box sx={{ mb: 2 }}>
                   <MercadoPagoButton
-                    orderId={`ORD-${Date.now()}`}
                     amount={getTotalPrice()}
                     items={items}
-                    disabled={false}
+                    disabled={!selectedAddress}
+                    onBeforePayment={createPedidoForMercadoPago}
                     onError={(error) => {
                       setSnackbar({
                         open: true,
@@ -1023,6 +1057,11 @@ const Checkout: React.FC = () => {
                       });
                     }}
                   />
+                  {!selectedAddress && (
+                    <Alert severity="info" sx={{ mt: 1 }}>
+                      Selecciona una dirección de envío para continuar con el pago
+                    </Alert>
+                  )}
                 </Box>
 
                 {/* Separador */}
@@ -1439,16 +1478,6 @@ const Checkout: React.FC = () => {
                 value={formDireccion.ciudad}
                 onChange={(e) => setFormDireccion({ ...formDireccion, ciudad: e.target.value })}
                 placeholder="Ej: Santiago"
-                sx={textFieldStyles}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                fullWidth
-                label="Código Postal"
-                value={formDireccion.codigo_postal}
-                onChange={(e) => setFormDireccion({ ...formDireccion, codigo_postal: e.target.value })}
-                placeholder="Ej: 7500000"
                 sx={textFieldStyles}
               />
             </Grid>

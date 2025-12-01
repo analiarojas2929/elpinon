@@ -283,6 +283,7 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
         first_name: formData.nombre,
         last_name: formData.apellido,
         telefono: formData.telefono,
+        rut: formData.rut, // Agregar RUT
         rol: 'cliente',
       });
       onClose();

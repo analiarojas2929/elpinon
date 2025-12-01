@@ -277,3 +277,25 @@ if not DEBUG:
     SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = 'DENY'
+
+# ========================
+# EMAIL CONFIGURATION
+# ========================
+# En desarrollo: muestra correos en consola
+# En producción: usa Hostinger SMTP
+if DEBUG:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.hostinger.com')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', 587))
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True') == 'True'
+EMAIL_USE_SSL = False
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', 'admin@elpinon.almacenlocal.com')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'El Piñón <admin@elpinon.almacenlocal.com>')
+
+# Nombre de la tienda para los correos
+STORE_NAME = 'El Piñón - Hacienda Las Araucarias'
+STORE_URL = os.getenv('STORE_URL', 'https://elpinon.almacenlocal.com')

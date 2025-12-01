@@ -88,9 +88,11 @@ class PedidoOnline(models.Model):
         ('efectivo', 'Efectivo'),
         ('tarjeta', 'Tarjeta de Crédito/Débito'),
         ('transferencia', 'Transferencia Bancaria'),
+        ('mercadopago', 'MercadoPago'),
         ('yape', 'Yape'),
         ('plin', 'Plin'),
         ('digital', 'Billetera Digital'),
+        ('whatsapp', 'WhatsApp'),
     ]
 
     # Identificadores
@@ -146,8 +148,13 @@ class PedidoOnline(models.Model):
     def save(self, *args, **kwargs):
         if not self.numero_pedido:
             # Generar número de pedido automático
+            # Usar fecha actual si fecha_pedido no está establecida (auto_now_add)
+            from django.utils import timezone
+            fecha_actual = self.fecha_pedido or timezone.now()
+            fecha_str = fecha_actual.strftime('%y%m%d')
+            
             ultimo_pedido = PedidoOnline.objects.filter(
-                numero_pedido__startswith=f"PED{self.fecha_pedido.strftime('%y%m%d')}"
+                numero_pedido__startswith=f"PED{fecha_str}"
             ).order_by('-numero_pedido').first()
             
             if ultimo_pedido:
@@ -156,7 +163,7 @@ class PedidoOnline(models.Model):
             else:
                 nuevo_numero = 1
             
-            self.numero_pedido = f"PED{self.fecha_pedido.strftime('%y%m%d')}{nuevo_numero:03d}"
+            self.numero_pedido = f"PED{fecha_str}{nuevo_numero:03d}"
         
         # Calcular total automáticamente
         self.total = self.subtotal + self.costo_delivery - self.descuento

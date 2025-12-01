@@ -116,9 +116,9 @@ const CustomerDashboard: React.FC = () => {
         let pending = pedidos.filter(p => p.estado === 'pendiente' || p.estado === 'confirmado').length;
         let totalSpent = 0;
 
-        // Calcular total gastado (solo pedidos entregados/completados)
+        // Calcular total gastado (solo pedidos entregados y pagados)
         pedidos.forEach((pedido) => {
-          if (pedido.estado === 'entregado' && pedido.estado_pago === 'completado') {
+          if (pedido.estado === 'entregado' && pedido.pagado) {
             totalSpent += parseFloat(pedido.total) || 0;
           }
         });

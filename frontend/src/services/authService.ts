@@ -52,6 +52,7 @@ export interface RegisterData {
   last_name: string;
   telefono?: string;
   direccion?: string;
+  rut?: string;
   rol?: 'cliente' | 'admin' | 'repartidor';
   displayName?: string; // Para compatibilidad con formularios antiguos
 }

@@ -3,6 +3,10 @@ from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
 from rest_framework_simplejwt.tokens import RefreshToken
 from .models import UserProfile, Direccion, MetodoPago, Region, Comuna
+from .emails import send_welcome_email
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class RegionSerializer(serializers.ModelSerializer):
@@ -26,7 +30,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserProfile
         fields = [
-            'rol', 'telefono', 'direccion', 'fecha_nacimiento', 'dni',
+            'rol', 'telefono', 'direccion', 'fecha_nacimiento', 'rut',
             'avatar', 'activo', 'vehiculo_tipo', 'placa_vehiculo', 
             'zona_asignada', 'en_servicio', 'latitud_actual', 'longitud_actual',
             'nombre_completo', 'es_cliente', 'es_admin', 'es_repartidor',
@@ -72,13 +76,14 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     password2 = serializers.CharField(write_only=True, style={'input_type': 'password'})
     telefono = serializers.CharField(required=False, allow_blank=True)
     direccion = serializers.CharField(required=False, allow_blank=True)
+    rut = serializers.CharField(required=False, allow_blank=True)
     rol = serializers.ChoiceField(choices=UserProfile.ROLE_CHOICES, default='cliente')
     
     class Meta:
         model = User
         fields = [
             'username', 'email', 'first_name', 'last_name', 
-            'password', 'password2', 'telefono', 'direccion', 'rol'
+            'password', 'password2', 'telefono', 'direccion', 'rut', 'rol'
         ]
     
     def validate(self, attrs):
@@ -112,6 +117,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         # Extraer datos del perfil
         telefono = validated_data.pop('telefono', '')
         direccion = validated_data.pop('direccion', '')
+        rut = validated_data.pop('rut', '')
         rol = validated_data.pop('rol', 'cliente')
         validated_data.pop('password2')
         
@@ -125,8 +131,17 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         if hasattr(user, 'profile'):
             user.profile.telefono = telefono
             user.profile.direccion = direccion
+            user.profile.rut = rut
             user.profile.rol = rol
             user.profile.save()
+        
+        # Enviar correo de bienvenida (en segundo plano para no bloquear)
+        try:
+            send_welcome_email(user)
+            logger.info(f"📧 Correo de bienvenida enviado a {user.email}")
+        except Exception as e:
+            # No fallar el registro si el correo no se envía
+            logger.error(f"❌ Error al enviar correo de bienvenida: {str(e)}")
         
         return user
 
@@ -136,7 +151,7 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, style={'input_type': 'password'})
     access = serializers.CharField(read_only=True)
     refresh = serializers.CharField(read_only=True)
-    user = UserSerializer(read_only=True)
+    user = serializers.DictField(read_only=True)
     
     def validate(self, attrs):
         username = attrs.get('username')
@@ -169,7 +184,9 @@ class LoginSerializer(serializers.Serializer):
             # Generar tokens JWT
             refresh = RefreshToken.for_user(user)
             
-            attrs['user'] = user
+            # Serializar el usuario antes de agregarlo a attrs
+            user_serializer = UserSerializer(user)
+            attrs['user'] = user_serializer.data
             attrs['access'] = str(refresh.access_token)
             attrs['refresh'] = str(refresh)
             return attrs
@@ -198,11 +215,11 @@ class UserUpdateSerializer(serializers.ModelSerializer):
     telefono = serializers.CharField(source='profile.telefono', required=False, allow_blank=True)
     direccion = serializers.CharField(source='profile.direccion', required=False, allow_blank=True)
     fecha_nacimiento = serializers.DateField(source='profile.fecha_nacimiento', required=False, allow_null=True)
-    dni = serializers.CharField(source='profile.dni', required=False, allow_blank=True)
+    rut = serializers.CharField(source='profile.rut', required=False, allow_blank=True)
     
     class Meta:
         model = User
-        fields = ['first_name', 'last_name', 'email', 'telefono', 'direccion', 'fecha_nacimiento', 'dni']
+        fields = ['first_name', 'last_name', 'email', 'telefono', 'direccion', 'fecha_nacimiento', 'rut']
     
     def update(self, instance, validated_data):
         # Actualizar datos del usuario

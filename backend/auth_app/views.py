@@ -61,7 +61,7 @@ class UserProfileView(APIView):
     def put(self, request):
         # Actualizar perfil del usuario
         profile_data = {k: v for k, v in request.data.items() 
-                       if k in ['telefono', 'direccion', 'fecha_nacimiento', 'dni', 
+                       if k in ['telefono', 'direccion', 'fecha_nacimiento', 'rut', 
                                'avatar', 'vehiculo_tipo', 'placa_vehiculo', 
                                'zona_asignada', 'en_servicio', 'latitud_actual', 
                                'longitud_actual']}

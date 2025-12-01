@@ -171,20 +171,20 @@ const CustomerOrders: React.FC = () => {
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 2 }}>
                   <Box sx={{ flex: '1 1 300px' }}>
                     <Typography variant="body2" color="textSecondary" gutterBottom>
-                      Productos ({order.productos.length})
+                      Productos ({order.items?.length || 0})
                     </Typography>
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                      {order.productos.slice(0, 3).map((producto, idx) => (
+                      {order.items?.slice(0, 3).map((item, idx) => (
                         <Avatar
                           key={idx}
-                          src={producto.producto_imagen || '/placeholder.png'}
-                          alt={producto.producto_nombre}
+                          src={item.producto_detalle?.imagen || '/placeholder.png'}
+                          alt={item.producto_nombre}
                           sx={{ width: 40, height: 40 }}
                         />
                       ))}
-                      {order.productos.length > 3 && (
+                      {(order.items?.length || 0) > 3 && (
                         <Avatar sx={{ width: 40, height: 40, bgcolor: '#e0e0e0', color: '#666' }}>
-                          +{order.productos.length - 3}
+                          +{(order.items?.length || 0) - 3}
                         </Avatar>
                       )}
                     </Box>
@@ -204,7 +204,7 @@ const CustomerOrders: React.FC = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                       <PaymentIcon fontSize="small" color="action" />
                       <Typography variant="body2">
-                        {order.estado_pago}
+                        {order.pagado ? 'Pagado' : 'Pendiente'}
                       </Typography>
                     </Box>
                   </Box>
@@ -254,21 +254,21 @@ const CustomerOrders: React.FC = () => {
                     Productos Pedidos
                   </Typography>
                   <List>
-                    {selectedOrder.productos.map((producto, index) => (
+                    {selectedOrder.items?.map((item, index) => (
                       <React.Fragment key={index}>
                         <ListItem>
                           <ListItemAvatar>
-                            <Avatar src={producto.producto_imagen || '/placeholder.png'} alt={producto.producto_nombre} />
+                            <Avatar src={item.producto_detalle?.imagen || '/placeholder.png'} alt={item.producto_nombre} />
                           </ListItemAvatar>
                           <ListItemText
-                            primary={producto.producto_nombre}
-                            secondary={`Cantidad: ${producto.cantidad} - ${formatPrice(producto.precio_unitario)} c/u`}
+                            primary={item.producto_nombre}
+                            secondary={`Cantidad: ${item.cantidad} - ${formatPrice(item.precio_unitario)} c/u`}
                           />
                           <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>
-                            {formatPrice(producto.subtotal)}
+                            {formatPrice(item.precio_total)}
                           </Typography>
                         </ListItem>
-                        {index < selectedOrder.productos.length - 1 && <Divider />}
+                        {index < (selectedOrder.items?.length || 0) - 1 && <Divider />}
                       </React.Fragment>
                     ))}
                   </List>
@@ -279,11 +279,11 @@ const CustomerOrders: React.FC = () => {
                     </Box>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
                       <Typography>Envío:</Typography>
-                      <Typography>{formatPrice(selectedOrder.costo_envio)}</Typography>
+                      <Typography>{formatPrice(selectedOrder.costo_delivery)}</Typography>
                     </Box>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                      <Typography>Impuestos:</Typography>
-                      <Typography>{formatPrice(selectedOrder.impuestos)}</Typography>
+                      <Typography>Descuento:</Typography>
+                      <Typography>-{formatPrice(selectedOrder.descuento)}</Typography>
                     </Box>
                     <Divider sx={{ my: 1 }} />
                     <Typography variant="h6" sx={{ fontWeight: 'bold', textAlign: 'right' }}>
@@ -310,9 +310,9 @@ const CustomerOrders: React.FC = () => {
                         Entrega estimada: {formatDate(selectedOrder.fecha_entrega_estimada)}
                       </Typography>
                     )}
-                    {selectedOrder.fecha_entregado && (
+                    {selectedOrder.fecha_entrega_real && (
                       <Typography variant="body2" color="textSecondary" gutterBottom>
-                        Entregado: {formatDate(selectedOrder.fecha_entregado)}
+                        Entregado: {formatDate(selectedOrder.fecha_entrega_real)}
                       </Typography>
                     )}
                     {selectedOrder.estado === 'entregado' && (
@@ -322,15 +322,15 @@ const CustomerOrders: React.FC = () => {
                     )}
                     {selectedOrder.estado === 'cancelado' && (
                       <Alert severity="error" sx={{ mt: 2 }}>
-                        {selectedOrder.razon_cancelacion || 'El pedido fue cancelado.'}
+                        El pedido fue cancelado.
                       </Alert>
                     )}
-                    {selectedOrder.notas && (
+                    {selectedOrder.notas_cliente && (
                       <>
                         <Typography variant="subtitle2" sx={{ fontWeight: 'bold', mt: 2, mb: 1 }}>
                           Notas:
                         </Typography>
-                        <Typography variant="body2">{selectedOrder.notas}</Typography>
+                        <Typography variant="body2">{selectedOrder.notas_cliente}</Typography>
                       </>
                     )}
                   </Box>

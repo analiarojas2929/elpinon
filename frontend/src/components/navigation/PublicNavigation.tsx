@@ -439,10 +439,10 @@ const PublicNavigation: React.FC = () => {
     <Box>
       {/* Header del Drawer */}
       <DrawerHeader>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <LogoImage
-              src="https://elpinon2.wpcomstaging.com/wp-content/uploads/2025/11/WhatsApp-Image-2025-11-03-at-16.33.01_e87d08f2.jpg"
+              src="/assets/logos/logo-el-pinon-nuevo.png"
               alt="El Piñón Logo"
             />
             <Typography variant="h6" sx={{ fontFamily: "'Playfair Display', serif", fontSize: '1.1rem' }}>
@@ -613,7 +613,7 @@ const PublicNavigation: React.FC = () => {
 
           <LogoContainer onClick={() => navigate('/')}>
             <LogoImage
-              src="https://elpinon2.wpcomstaging.com/wp-content/uploads/2025/11/WhatsApp-Image-2025-11-03-at-16.33.01_e87d08f2.jpg"
+              src="/assets/logos/logo-el-pinon-nuevo.png"
               alt="El Piñón Logo"
             />
             <LogoText>

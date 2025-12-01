@@ -41,6 +41,21 @@ class DetallePedidoOnlineSerializer(serializers.ModelSerializer):
             'cantidad', 'precio_unitario', 'precio_total', 'notas'
         ]
 
+
+class DetallePedidoOnlineCreateSerializer(serializers.ModelSerializer):
+    """Serializer simplificado para crear items del pedido - precio_total se calcula automáticamente"""
+    class Meta:
+        model = DetallePedidoOnline
+        fields = ['producto', 'cantidad', 'precio_unitario', 'notas']
+        extra_kwargs = {
+            'notas': {'required': False, 'allow_blank': True}
+        }
+    
+    def create(self, validated_data):
+        # Calcular precio_total automáticamente
+        validated_data['precio_total'] = validated_data['cantidad'] * validated_data['precio_unitario']
+        return super().create(validated_data)
+
 class SeguimientoPedidoSerializer(serializers.ModelSerializer):
     usuario_username = serializers.CharField(source='usuario.username', read_only=True)
     estado_anterior_display = serializers.SerializerMethodField()
@@ -90,26 +105,86 @@ class PedidoOnlineSerializer(serializers.ModelSerializer):
         ]
 
 class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
-    items = DetallePedidoOnlineSerializer(many=True)
+    items = DetallePedidoOnlineCreateSerializer(many=True)
+    # Permitir que se pase la dirección del modelo auth_app.Direccion
+    direccion_id = serializers.IntegerField(write_only=True, required=False)
+    # Campos de solo lectura para la respuesta
+    id = serializers.IntegerField(read_only=True)
+    numero_pedido = serializers.CharField(read_only=True)
+    codigo_seguimiento = serializers.UUIDField(read_only=True)
+    estado = serializers.CharField(read_only=True)
+    subtotal = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    total = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     
     class Meta:
         model = PedidoOnline
         fields = [
-            'cliente', 'direccion_entrega', 'metodo_pago',
-            'notas_cliente', 'items'
+            'id', 'numero_pedido', 'codigo_seguimiento', 'estado',
+            'direccion_entrega', 'direccion_id', 'metodo_pago',
+            'notas_cliente', 'items', 'subtotal', 'total'
         ]
+        extra_kwargs = {
+            'direccion_entrega': {'required': False}
+        }
     
     def create(self, validated_data):
         items_data = validated_data.pop('items')
+        direccion_id = validated_data.pop('direccion_id', None)
+        
+        # Obtener el cliente del usuario autenticado
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            # Buscar o crear el cliente asociado al usuario por email
+            from ventas.models import Cliente
+            cliente, created = Cliente.objects.get_or_create(
+                email=request.user.email,
+                defaults={
+                    'nombre': request.user.get_full_name() or request.user.username,
+                }
+            )
+            validated_data['cliente'] = cliente
+            
+            # Si se pasó direccion_id (del modelo auth_app.Direccion), crear/obtener DireccionEntrega
+            if direccion_id:
+                from auth_app.models import Direccion as AuthDireccion
+                try:
+                    auth_direccion = AuthDireccion.objects.get(id=direccion_id, user=request.user)
+                    # Buscar o crear DireccionEntrega equivalente
+                    direccion_entrega, _ = DireccionEntrega.objects.get_or_create(
+                        cliente=cliente,
+                        nombre=auth_direccion.apodo or 'Dirección',
+                        direccion_linea1=f"{auth_direccion.calle} {auth_direccion.numero}",
+                        defaults={
+                            'direccion_linea2': auth_direccion.referencia,
+                            'ciudad': auth_direccion.ciudad,
+                            'distrito': auth_direccion.comuna,
+                            'codigo_postal': auth_direccion.codigo_postal,
+                            'telefono_contacto': auth_direccion.telefono,
+                            'referencia': auth_direccion.referencia,
+                            'es_predeterminada': auth_direccion.es_principal,
+                        }
+                    )
+                    validated_data['direccion_entrega'] = direccion_entrega
+                except AuthDireccion.DoesNotExist:
+                    raise serializers.ValidationError({'direccion_id': 'Dirección no encontrada'})
+        
         pedido = PedidoOnline.objects.create(**validated_data)
         
         for item_data in items_data:
+            # Calcular precio_total si no viene en los datos
+            if 'precio_total' not in item_data:
+                item_data['precio_total'] = item_data['cantidad'] * item_data['precio_unitario']
             DetallePedidoOnline.objects.create(pedido=pedido, **item_data)
+        
+        # Recalcular totales
+        pedido.calcular_totales()
+        pedido.save()
         
         # Crear seguimiento inicial
         SeguimientoPedido.objects.create(
             pedido=pedido,
             estado_nuevo=pedido.estado,
+            usuario=request.user if request else None,
             notas="Pedido creado vía API"
         )
         
