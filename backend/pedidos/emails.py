@@ -14,11 +14,19 @@ def enviar_email_cambio_estado(pedido):
     Envía un correo al cliente cuando cambia el estado de su pedido
     """
     try:
+        # Log para debugging
+        print(f"=== INICIANDO ENVÍO DE EMAIL ===")
+        print(f"Pedido: {pedido.numero_pedido}")
+        print(f"Estado actual: {pedido.estado}")
+        
         # Obtener el email del cliente
         email_cliente = pedido.cliente.email if pedido.cliente else None
         
+        print(f"Email del cliente: {email_cliente}")
+        
         if not email_cliente:
             logger.warning(f"Pedido {pedido.numero_pedido} no tiene email de cliente")
+            print(f"❌ ERROR: Pedido {pedido.numero_pedido} no tiene email de cliente")
             return False
 
         # Mapear estados a mensajes amigables
@@ -358,6 +366,11 @@ def enviar_email_cambio_estado(pedido):
         """
 
         # Crear el correo
+        print(f"Creando email...")
+        print(f"Subject: {subject}")
+        print(f"From: {settings.DEFAULT_FROM_EMAIL}")
+        print(f"To: {email_cliente}")
+        
         email = EmailMultiAlternatives(
             subject=subject,
             body=f"Estado del pedido #{pedido.numero_pedido}: {info_estado['titulo']}",
@@ -367,12 +380,18 @@ def enviar_email_cambio_estado(pedido):
         email.attach_alternative(html_content, "text/html")
         
         # Enviar el correo
+        print(f"Enviando email...")
         email.send(fail_silently=False)
         
+        print(f"✅ Email enviado exitosamente a {email_cliente}")
         logger.info(f"Email de cambio de estado enviado para pedido {pedido.numero_pedido} a {email_cliente}")
         return True
 
     except Exception as e:
+        print(f"❌ ERROR al enviar email: {str(e)}")
+        print(f"Tipo de error: {type(e).__name__}")
+        import traceback
+        traceback.print_exc()
         logger.error(f"Error al enviar email de cambio de estado para pedido {pedido.numero_pedido}: {str(e)}")
         return False
 

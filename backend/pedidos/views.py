@@ -185,6 +185,14 @@ class PedidoOnlineViewSet(viewsets.ModelViewSet):
         pedido = self.get_object()
         estado_anterior = pedido.estado
         
+        print(f"\n{'='*60}")
+        print(f"🔄 CAMBIANDO ESTADO DE PEDIDO")
+        print(f"{'='*60}")
+        print(f"Pedido: {pedido.numero_pedido}")
+        print(f"Estado anterior: {estado_anterior}")
+        print(f"Estado nuevo: {request.data.get('estado', 'No especificado')}")
+        print(f"{'='*60}\n")
+        
         serializer = PedidoEstadoUpdateSerializer(
             pedido, data=request.data, context={'request': request}
         )
@@ -192,15 +200,26 @@ class PedidoOnlineViewSet(viewsets.ModelViewSet):
         if serializer.is_valid():
             serializer.save()
             
+            print(f"✅ Estado guardado en base de datos")
+            print(f"📧 Intentando enviar email...")
+            
             # Enviar email de notificación al cliente
             try:
-                enviar_email_cambio_estado(pedido)
+                resultado = enviar_email_cambio_estado(pedido)
+                if resultado:
+                    print(f"✅ Email procesado correctamente")
+                else:
+                    print(f"⚠️ Email no pudo ser enviado (ver logs arriba)")
             except Exception as e:
                 # Log el error pero no falla el request
-                print(f"Error enviando email de cambio de estado: {str(e)}")
+                print(f"❌ EXCEPCIÓN al enviar email: {str(e)}")
+                print(f"Tipo de excepción: {type(e).__name__}")
+                import traceback
+                traceback.print_exc()
             
             return Response(PedidoOnlineSerializer(pedido).data)
         
+        print(f"❌ Error en validación: {serializer.errors}")
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     @action(detail=True, methods=['post'])
