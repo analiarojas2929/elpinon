@@ -16,7 +16,14 @@ class IsAdminOrReadOnly(permissions.BasePermission):
         if request.method in permissions.SAFE_METHODS:
             return True
         # Solo admins pueden crear/editar/eliminar
-        return request.user and request.user.is_authenticated and hasattr(request.user, 'profile') and request.user.profile.es_admin
+        if not request.user or not request.user.is_authenticated:
+            return False
+        # Verificar si tiene perfil y es admin
+        try:
+            return hasattr(request.user, 'profile') and request.user.profile.es_admin
+        except Exception:
+            # Si no tiene perfil o hay error, denegar acceso
+            return False
 
 class CategoriaViewSet(viewsets.ModelViewSet):
     queryset = Categoria.objects.all()
@@ -64,6 +71,25 @@ class ProductoViewSet(viewsets.ModelViewSet):
         if self.action in ['create', 'update', 'partial_update']:
             return ProductoCreateSerializer
         return ProductoSerializer
+    
+    def create(self, request, *args, **kwargs):
+        """Crear producto con mejor manejo de errores"""
+        try:
+            serializer = self.get_serializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            self.perform_create(serializer)
+            
+            # Usar ProductoSerializer para la respuesta
+            instance = serializer.instance
+            response_serializer = ProductoSerializer(instance, context={'request': request})
+            headers = self.get_success_headers(response_serializer.data)
+            return Response(response_serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+        except Exception as e:
+            logger.error(f"Error al crear producto: {str(e)}", exc_info=True)
+            return Response(
+                {'error': f'Error al crear producto: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
     
     def update(self, request, *args, **kwargs):
         """Sobrescribir update para devolver ProductoSerializer en la respuesta"""
