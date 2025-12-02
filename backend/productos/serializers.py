@@ -101,9 +101,10 @@ class ProductoCreateSerializer(serializers.ModelSerializer):
         return data
 
     def create(self, validated_data):
-        # Extraer stock_inicial antes de crear el producto
+        # Extraer campos de stock antes de crear el producto (no pertenecen al modelo)
         stock_inicial = validated_data.pop('stock_inicial', 0)
         validated_data.pop('agregar_stock', 0)  # Remover si viene
+        validated_data.pop('ajustar_stock', 0)  # Remover si viene
         
         # Crear el producto
         producto = Producto.objects.create(**validated_data)
