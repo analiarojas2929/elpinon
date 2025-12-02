@@ -14,6 +14,11 @@ def enviar_email_cambio_estado(pedido):
     Envía un correo al cliente cuando cambia el estado de su pedido
     """
     try:
+        # Protección: si se llama con None, salir limpiamente
+        if pedido is None:
+            logger.warning("enviar_email_cambio_estado llamado con pedido=None")
+            print("⚠️ enviar_email_cambio_estado: pedido es None, abortando.")
+            return False
         # Log para debugging
         print(f"=== INICIANDO ENVÍO DE EMAIL ===")
         print(f"Pedido: {pedido.numero_pedido}")
@@ -82,10 +87,29 @@ def enviar_email_cambio_estado(pedido):
         direccion = pedido.direccion_entrega
         direccion_completa = f"{direccion.direccion_linea1}, {direccion.ciudad}" if direccion else "No especificada"
 
+        # Construir nombre del cliente de forma segura
+        cliente_nombre = None
+        try:
+            if pedido.cliente:
+                # El modelo Cliente tiene campos `nombre` y `apellido`
+                nombre = getattr(pedido.cliente, 'nombre', None)
+                apellido = getattr(pedido.cliente, 'apellido', None)
+                if nombre and apellido:
+                    cliente_nombre = f"{nombre} {apellido}"
+                elif nombre:
+                    cliente_nombre = nombre
+                else:
+                    # Fallback al email
+                    cliente_nombre = getattr(pedido.cliente, 'email', None) or 'Cliente'
+            else:
+                cliente_nombre = 'Cliente'
+        except Exception:
+            cliente_nombre = getattr(pedido.cliente, 'email', 'Cliente') if pedido.cliente else 'Cliente'
+
         # Contexto para el template
         context = {
             'pedido': pedido,
-            'cliente_nombre': pedido.cliente.get_full_name() or pedido.cliente.username,
+            'cliente_nombre': cliente_nombre,
             'numero_pedido': pedido.numero_pedido,
             'estado_titulo': info_estado['titulo'],
             'estado_mensaje': info_estado['mensaje'],
