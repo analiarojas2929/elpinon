@@ -141,7 +141,8 @@ class PedidoOnlineViewSet(viewsets.ModelViewSet):
         # Cliente solo ve sus pedidos, admin y repartidor ven todos
         if hasattr(self.request.user, 'profile'):
             if self.request.user.profile.es_cliente:
-                queryset = queryset.filter(cliente=self.request.user)
+                # Filtrar por el email del usuario autenticado
+                queryset = queryset.filter(cliente__email=self.request.user.email)
             elif self.request.user.profile.es_repartidor:
                 # Repartidor ve pedidos asignados a él
                 queryset = queryset.filter(repartidor=self.request.user)
