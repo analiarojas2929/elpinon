@@ -114,6 +114,8 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
     codigo_seguimiento = serializers.UUIDField(read_only=True)
     estado = serializers.CharField(read_only=True)
     subtotal = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    costo_delivery = serializers.DecimalField(max_digits=8, decimal_places=2, read_only=True)
+    descuento = serializers.DecimalField(max_digits=8, decimal_places=2, read_only=True)
     total = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     
     class Meta:
@@ -121,7 +123,8 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'numero_pedido', 'codigo_seguimiento', 'estado',
             'direccion_entrega', 'direccion_id', 'metodo_pago',
-            'notas_cliente', 'items', 'subtotal', 'total'
+            'notas_cliente', 'items', 'subtotal', 'costo_delivery', 
+            'descuento', 'total'
         ]
         extra_kwargs = {
             'direccion_entrega': {'required': False}
@@ -168,6 +171,21 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
                 except AuthDireccion.DoesNotExist:
                     raise serializers.ValidationError({'direccion_id': 'Dirección no encontrada'})
         
+        # Establecer valores por defecto si no vienen en validated_data
+        if 'costo_delivery' not in validated_data or validated_data.get('costo_delivery') is None:
+            # Intentar obtener el costo de delivery de la configuración
+            try:
+                config = ConfiguracionDelivery.objects.first()
+                if config:
+                    validated_data['costo_delivery'] = config.costo_base
+                else:
+                    validated_data['costo_delivery'] = 0
+            except:
+                validated_data['costo_delivery'] = 0
+        
+        if 'descuento' not in validated_data or validated_data.get('descuento') is None:
+            validated_data['descuento'] = 0
+        
         pedido = PedidoOnline.objects.create(**validated_data)
         
         for item_data in items_data:
@@ -189,6 +207,13 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
         )
         
         return pedido
+    
+    def to_representation(self, instance):
+        """
+        Usar PedidoOnlineSerializer para la representación completa,
+        incluyendo items con detalles de productos
+        """
+        return PedidoOnlineSerializer(instance, context=self.context).data
 
 class PedidoOnlineListSerializer(serializers.ModelSerializer):
     """Serializer simplificado para listados"""
