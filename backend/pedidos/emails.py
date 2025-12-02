@@ -395,6 +395,16 @@ def enviar_email_cambio_estado(pedido):
         print(f"From: {settings.DEFAULT_FROM_EMAIL}")
         print(f"To: {email_cliente}")
         
+        # Mostrar configuración SMTP para diagnóstico
+        print(f"\n📧 Configuración SMTP:")
+        print(f"  EMAIL_BACKEND: {settings.EMAIL_BACKEND}")
+        print(f"  EMAIL_HOST: {settings.EMAIL_HOST}")
+        print(f"  EMAIL_PORT: {settings.EMAIL_PORT}")
+        print(f"  EMAIL_USE_TLS: {settings.EMAIL_USE_TLS}")
+        print(f"  EMAIL_HOST_USER: {settings.EMAIL_HOST_USER}")
+        print(f"  EMAIL_HOST_PASSWORD: {'***configurado***' if settings.EMAIL_HOST_PASSWORD else '❌ NO CONFIGURADO ❌'}")
+        print(f"")
+        
         email = EmailMultiAlternatives(
             subject=subject,
             body=f"Estado del pedido #{pedido.numero_pedido}: {info_estado['titulo']}",
@@ -403,16 +413,40 @@ def enviar_email_cambio_estado(pedido):
         )
         email.attach_alternative(html_content, "text/html")
         
-        # Enviar el correo
+        # Enviar el correo con captura de errores SMTP específicos
         print(f"Enviando email...")
-        email.send(fail_silently=False)
-        
-        print(f"✅ Email enviado exitosamente a {email_cliente}")
-        logger.info(f"Email de cambio de estado enviado para pedido {pedido.numero_pedido} a {email_cliente}")
-        return True
+        try:
+            email.send(fail_silently=False)
+            print(f"✅ Email enviado exitosamente a {email_cliente}")
+            logger.info(f"Email de cambio de estado enviado para pedido {pedido.numero_pedido} a {email_cliente}")
+            return True
+        except Exception as smtp_error:
+            print(f"\n❌ ERROR SMTP al intentar enviar:")
+            print(f"  Tipo: {type(smtp_error).__name__}")
+            print(f"  Mensaje: {str(smtp_error)}")
+            
+            # Errores comunes y sus soluciones
+            error_str = str(smtp_error).lower()
+            if 'authentication' in error_str or '535' in error_str:
+                print(f"\n🔍 DIAGNÓSTICO: Error de autenticación SMTP")
+                print(f"  ⚠️  El servidor rechazó las credenciales")
+                print(f"  ✅ Verifica que EMAIL_HOST_PASSWORD esté correcto en Railway")
+                print(f"  ✅ Verifica que EMAIL_HOST_USER sea: {settings.EMAIL_HOST_USER}")
+            elif 'connection' in error_str or 'timeout' in error_str:
+                print(f"\n🔍 DIAGNÓSTICO: Error de conexión")
+                print(f"  ⚠️  No se puede conectar a {settings.EMAIL_HOST}:{settings.EMAIL_PORT}")
+                print(f"  ✅ Verifica EMAIL_HOST y EMAIL_PORT en Railway")
+            elif 'password' in error_str:
+                print(f"\n🔍 DIAGNÓSTICO: Problema con la contraseña")
+                print(f"  ⚠️  EMAIL_HOST_PASSWORD puede estar vacío o incorrecto")
+                print(f"  ✅ Configura EMAIL_HOST_PASSWORD en Railway")
+            
+            import traceback
+            traceback.print_exc()
+            raise  # Re-lanzar para que el except exterior lo capture
 
     except Exception as e:
-        print(f"❌ ERROR al enviar email: {str(e)}")
+        print(f"\n❌ ERROR GENERAL al enviar email: {str(e)}")
         print(f"Tipo de error: {type(e).__name__}")
         import traceback
         traceback.print_exc()
