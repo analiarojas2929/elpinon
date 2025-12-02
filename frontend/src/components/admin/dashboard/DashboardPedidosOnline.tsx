@@ -27,6 +27,10 @@ import {
   ListItemText,
   ListItemAvatar,
   CircularProgress,
+  Select,
+  MenuItem,
+  FormControl,
+  InputLabel,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import {
@@ -60,6 +64,9 @@ const DashboardContainer = styled(Box)({
   background: 'linear-gradient(135deg, #f8fffe 0%, #e8f5e8 100%)',
   minHeight: '100vh',
   padding: '24px',
+  '@media (max-width: 768px)': {
+    padding: '16px',
+  },
 });
 
 const HeaderSection = styled(Box)({
@@ -72,6 +79,12 @@ const HeaderSection = styled(Box)({
   borderRadius: '20px',
   color: 'white',
   boxShadow: '0 8px 32px rgba(46, 90, 51, 0.3)',
+  flexWrap: 'wrap',
+  gap: '16px',
+  '@media (max-width: 768px)': {
+    padding: '16px',
+    marginBottom: '24px',
+  },
 });
 
 const StatsCard = styled(Card)({
@@ -132,6 +145,8 @@ const DashboardPedidosOnline: React.FC = () => {
   const [pedidoSeleccionado, setPedidoSeleccionado] = useState<Pedido | null>(null);
   const [dialogDetalles, setDialogDetalles] = useState(false);
   const [loadingDetalle, setLoadingDetalle] = useState(false);
+  const [nuevoEstado, setNuevoEstado] = useState<EstadoPedido>('pendiente');
+  const [actualizandoEstado, setActualizandoEstado] = useState(false);
 
   // Cargar pedidos desde la API
   const cargarPedidos = async () => {
@@ -154,12 +169,42 @@ const DashboardPedidosOnline: React.FC = () => {
       setLoadingDetalle(true);
       const pedidoCompleto = await getPedidoById(pedidoId);
       setPedidoSeleccionado(pedidoCompleto);
+      setNuevoEstado(pedidoCompleto.estado);
       setDialogDetalles(true);
     } catch (err: any) {
       console.error('Error al cargar detalle del pedido:', err);
       setError(err.message || 'Error al cargar los detalles del pedido');
     } finally {
       setLoadingDetalle(false);
+    }
+  };
+
+  // Actualizar estado del pedido
+  const actualizarEstadoPedido = async () => {
+    if (!pedidoSeleccionado) return;
+
+    try {
+      setActualizandoEstado(true);
+      await cambiarEstadoPedido(pedidoSeleccionado.id, nuevoEstado);
+      
+      // Actualizar el pedido seleccionado
+      setPedidoSeleccionado({
+        ...pedidoSeleccionado,
+        estado: nuevoEstado,
+        estado_display: nuevoEstado.charAt(0).toUpperCase() + nuevoEstado.slice(1).replace('_', ' ')
+      });
+
+      // Recargar la lista de pedidos
+      await cargarPedidos();
+      
+      setError(null);
+      alert('Estado del pedido actualizado correctamente');
+    } catch (err: any) {
+      console.error('Error al actualizar estado:', err);
+      setError(err.message || 'Error al actualizar el estado del pedido');
+      alert('Error al actualizar el estado del pedido');
+    } finally {
+      setActualizandoEstado(false);
     }
   };
 
@@ -736,6 +781,26 @@ const DashboardPedidosOnline: React.FC = () => {
                     </Step>
                   ))}
                 </Stepper>
+                
+                {/* Selector de Estado */}
+                <Box marginTop={3}>
+                  <FormControl fullWidth>
+                    <InputLabel>Cambiar Estado</InputLabel>
+                    <Select
+                      value={nuevoEstado}
+                      label="Cambiar Estado"
+                      onChange={(e) => setNuevoEstado(e.target.value as EstadoPedido)}
+                      disabled={actualizandoEstado}
+                    >
+                      <MenuItem value="pendiente">Pendiente</MenuItem>
+                      <MenuItem value="confirmado">Confirmado</MenuItem>
+                      <MenuItem value="preparando">Preparando</MenuItem>
+                      <MenuItem value="en_camino">En Camino</MenuItem>
+                      <MenuItem value="entregado">Entregado</MenuItem>
+                      <MenuItem value="cancelado">Cancelado</MenuItem>
+                    </Select>
+                  </FormControl>
+                </Box>
               </Box>
 
               <Divider sx={{ marginBottom: 3 }} />
@@ -811,8 +876,12 @@ const DashboardPedidosOnline: React.FC = () => {
               <Button onClick={() => setDialogDetalles(false)}>
                 Cerrar
               </Button>
-              <ActionButton>
-                Actualizar Estado
+              <ActionButton 
+                onClick={actualizarEstadoPedido}
+                disabled={actualizandoEstado || nuevoEstado === pedidoSeleccionado.estado}
+              >
+                {actualizandoEstado ? <CircularProgress size={20} sx={{ color: 'white', mr: 1 }} /> : null}
+                {actualizandoEstado ? 'Actualizando...' : 'Actualizar Estado'}
               </ActionButton>
             </DialogActions>
           </>

@@ -39,6 +39,9 @@ const DashboardContainer = styled(Box)({
   background: 'linear-gradient(135deg, #f8fffe 0%, #e8f5e8 100%)',
   minHeight: '100vh',
   padding: '24px',
+  '@media (max-width: 768px)': {
+    padding: '16px',
+  },
 });
 
 const HeaderSection = styled(Box)({
@@ -51,6 +54,12 @@ const HeaderSection = styled(Box)({
   borderRadius: '20px',
   color: 'white',
   boxShadow: '0 8px 32px rgba(46, 90, 51, 0.3)',
+  flexWrap: 'wrap',
+  gap: '16px',
+  '@media (max-width: 768px)': {
+    padding: '16px',
+    marginBottom: '24px',
+  },
 });
 
 const StatsCard = styled(Card)({

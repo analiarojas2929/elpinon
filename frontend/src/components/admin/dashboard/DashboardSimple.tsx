@@ -31,6 +31,9 @@ const DashboardContainer = styled(Box)({
   background: 'linear-gradient(135deg, #f8fdf8 0%, #e8f5e8 100%)',
   minHeight: 'calc(100vh - 64px)',
   padding: '24px',
+  '@media (max-width: 768px)': {
+    padding: '16px',
+  },
 });
 
 const WelcomeCard = styled(Card)({
