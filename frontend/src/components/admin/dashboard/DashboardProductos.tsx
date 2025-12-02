@@ -57,7 +57,6 @@ import {
 } from '@mui/icons-material';
 import { productoService, Producto } from '../../../services/productos';
 import { categoriasService, CategoriaResponse } from '../../../services/categorias';
-// import InitDataButton from '../InitDataButton'; // DESACTIVADO - Era para Firebase
 
 // Styled Components con diseño El Piñón
 const DashboardContainer = styled(Box)({
@@ -507,7 +506,6 @@ const DashboardProductosBasic: React.FC = () => {
               Puedes crear productos manualmente con el botón "Agregar Producto".
             </Typography>
           </Alert>
-          {/* <InitDataButton /> */} {/* DESACTIVADO - Era para Firebase */}
         </Box>
       )}
 

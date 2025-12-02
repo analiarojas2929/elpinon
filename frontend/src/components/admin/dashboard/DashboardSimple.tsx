@@ -22,7 +22,6 @@ import {
   Store,
   Timeline,
   Notifications,
-  Sync as SyncIcon,
 } from '@mui/icons-material';
 import { dashboardService } from '../../../services';
 import { useNavigate } from 'react-router-dom';
@@ -248,25 +247,6 @@ const Dashboard: React.FC = () => {
           </Box>
         </CardContent>
       </WelcomeCard>
-      
-      {/* Botón para sincronizar usuarios */}
-      <Box sx={{ mb: 3 }}>
-        <Button
-          variant="contained"
-          color="secondary"
-          startIcon={<SyncIcon />}
-          onClick={() => navigate('/dashboard/sync-users')}
-          sx={{ mb: 2 }}
-        >
-          Sincronizar Usuarios de Firebase Auth
-        </Button>
-        <Alert severity="info">
-          <Typography variant="body2">
-            Si ya tienes usuarios registrados pero no aparecen en el Dashboard de Usuarios,
-            usa este botón para sincronizarlos y asignarles el rol de "Cliente" automáticamente.
-          </Typography>
-        </Alert>
-      </Box>
 
       {/* Stats Cards */}
       <Box 

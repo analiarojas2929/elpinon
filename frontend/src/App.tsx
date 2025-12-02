@@ -151,42 +151,6 @@ function App() {
                 <DebugUserRole />
               </MainLayout>
             } />
-            {/* RUTAS DE FIREBASE DESACTIVADAS - Ya no se usan */}
-            {/*
-            <Route path="/admin/verificar-rol" element={
-              <MainLayout>
-                <VerificarRolAdmin />
-              </MainLayout>
-            } />
-            <Route path="/admin/firebase-init" element={
-              <MainLayout>
-                <AdminProtectedRoute>
-                  <FirebaseInitializer />
-                </AdminProtectedRoute>
-              </MainLayout>
-            } />
-            <Route path="/admin/init-db" element={
-              <MainLayout>
-                <AdminProtectedRoute>
-                  <FirebaseInit />
-                </AdminProtectedRoute>
-              </MainLayout>
-            } />
-            <Route path="/admin/database" element={
-              <MainLayout>
-                <AdminProtectedRoute>
-                  <DatabaseManager />
-                </AdminProtectedRoute>
-              </MainLayout>
-            } />
-            <Route path="/admin/database-migration" element={
-              <MainLayout>
-                <AdminProtectedRoute>
-                  <DatabaseMigrationPage />
-                </AdminProtectedRoute>
-              </MainLayout>
-            } />
-       
             {/* Rutas protegidas (Dashboard) - Solo para administradores */}
             <Route path="/dashboard/*" element={
               <AdminProtectedRoute>
@@ -217,7 +181,6 @@ function App() {
           </Router>
           </CartProvider>
         </AuthProvider>
-  {/* FirebaseAuthProvider eliminado, usar solo AuthProvider */}
     </ThemeProvider>
   );
 }

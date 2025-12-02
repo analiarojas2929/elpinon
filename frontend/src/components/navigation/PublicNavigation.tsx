@@ -635,11 +635,11 @@ const PublicNavigation: React.FC = () => {
             {user ? (
               <UserProfile onClick={handleUserMenuClick}>
                 <Avatar sx={{ width: 36, height: 36, bgcolor: '#2e5a33' }}>
-                  {(user.displayName || user.nombre_completo || user.email || 'U').charAt(0).toUpperCase()}
+                  {(user.nombre_completo || user.email || 'U').charAt(0).toUpperCase()}
                 </Avatar>
                 <UserInfo>
                   <UserName>
-                    {user.displayName || user.nombre_completo || 'Usuario'}
+                    {user.nombre_completo || 'Usuario'}
                   </UserName>
                   <UserEmail>
                     {user.email}

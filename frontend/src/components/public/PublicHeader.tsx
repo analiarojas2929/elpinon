@@ -90,7 +90,7 @@ const PublicHeader: React.FC<PublicHeaderProps> = ({ onCartClick }) => {
                   onClick={handleUserMenuOpen}
                 >
                   <Avatar sx={{ width: 32, height: 32, bgcolor: 'primary.dark' }}>
-                     {user?.nombre ? user.nombre[0].toUpperCase() : user?.email ? user.email[0].toUpperCase() : 'U'}
+                     {user?.first_name ? user.first_name[0].toUpperCase() : user?.email ? user.email[0].toUpperCase() : 'U'}
                   </Avatar>
                 </IconButton>
               </Tooltip>
@@ -110,7 +110,7 @@ const PublicHeader: React.FC<PublicHeaderProps> = ({ onCartClick }) => {
               >
                 <MenuItem disabled>
                   <Typography variant="body2">
-                     {user?.nombre || user?.email}
+                     {user?.nombre_completo || user?.email}
                   </Typography>
                 </MenuItem>
                 

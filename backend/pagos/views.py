@@ -52,9 +52,26 @@ def create_preference(request):
         if not items:
             return Response({'error': 'Se requieren items para crear la preferencia'}, status=400)
         
-        # Obtener URLs base del frontend
-        frontend_url = os.getenv('FRONTEND_URL', 'https://elpinon.almacenlocal.com')
+        # Obtener URLs base del frontend - verificar múltiples fuentes
+        frontend_url = os.getenv('FRONTEND_URL')
+        if not frontend_url:
+            # Intentar obtener del header Origin o Referer
+            origin = request.META.get('HTTP_ORIGIN', '')
+            referer = request.META.get('HTTP_REFERER', '')
+            if origin:
+                frontend_url = origin
+            elif referer:
+                # Extraer el dominio base del referer
+                from urllib.parse import urlparse
+                parsed = urlparse(referer)
+                frontend_url = f"{parsed.scheme}://{parsed.netloc}"
+            else:
+                # Fallback a producción
+                frontend_url = 'https://elpinon.almacenlocal.com'
+        
         is_localhost = 'localhost' in frontend_url or '127.0.0.1' in frontend_url
+        
+        logger.info(f"URLs de retorno configuradas para: {frontend_url}")
         
         # Construir items para MercadoPago
         mp_items = []
@@ -87,7 +104,8 @@ def create_preference(request):
             preference_data['auto_return'] = 'approved'
             preference_data['notification_url'] = f'{os.getenv("BACKEND_URL", "https://elpinon-production-f267.up.railway.app")}/api/pagos/webhook/'
         
-        logger.info(f"Creando preferencia MercadoPago: {preference_data}")
+        logger.info(f"Creando preferencia MercadoPago con back_urls: success={preference_data['back_urls']['success']}, failure={preference_data['back_urls']['failure']}, pending={preference_data['back_urls']['pending']}")
+        logger.info(f"Auto return: {'enabled' if not is_localhost else 'disabled'} (is_localhost={is_localhost})")
         
         # Crear preferencia usando el SDK
         preference_response = sdk.preference().create(preference_data)

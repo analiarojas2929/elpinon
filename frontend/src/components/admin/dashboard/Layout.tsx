@@ -147,11 +147,11 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           <ListItem divider sx={{ mt: 2, pt: 2 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%' }}>
                <Avatar sx={{ width: 32, height: 32 }}>
-                 {(user.nombre || user.email || 'U').charAt(0).toUpperCase()}
+                 {(user.first_name || user.email || 'U').charAt(0).toUpperCase()}
                </Avatar>
                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                  <Typography variant="body2" noWrap>
-                   {user.nombre || 'Usuario'}
+                   {user.nombre_completo || 'Usuario'}
                  </Typography>
                  <Typography variant="caption" noWrap color="text.secondary">
                    {user.email}
@@ -192,7 +192,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           {user && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                <Typography variant="body2" sx={{ display: { xs: 'none', sm: 'block' } }}>
-                 {user.nombre || user.email}
+                 {user.nombre_completo || user.email}
                </Typography>
               <IconButton
                 size="large"

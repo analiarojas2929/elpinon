@@ -30,12 +30,6 @@ export interface User {
   es_cliente: boolean;       // Viene del backend en nivel superior
   es_admin: boolean;         // Viene del backend en nivel superior
   es_repartidor: boolean;    // Viene del backend en nivel superior
-  // Propiedades adicionales para compatibilidad con Firebase
-  uid?: string; // Alias de id.toString() para compatibilidad con Firebase
-  displayName?: string; // Alias de nombre_completo para compatibilidad con Firebase
-  nombre?: string; // Alias de first_name
-  telefono?: string; // Alias de profile.telefono
-  foto?: string; // Alias para avatar/foto de Google
 }
 
 export interface LoginCredentials {
@@ -54,7 +48,6 @@ export interface RegisterData {
   direccion?: string;
   rut?: string;
   rol?: 'cliente' | 'admin' | 'repartidor';
-  displayName?: string; // Para compatibilidad con formularios antiguos
 }
 
 export interface AuthResponse {
@@ -72,27 +65,14 @@ export interface ChangePasswordData {
   new_password2: string;
 }
 
-// Helper para enriquecer el User con propiedades de compatibilidad Firebase
-function enrichUserWithFirebaseCompat(user: User): User {
-  return {
-    ...user,
-    uid: user.id.toString(), // Convertir id numérico a string para compatibilidad
-    displayName: user.nombre_completo || `${user.first_name} ${user.last_name}`.trim(),
-    nombre: user.first_name,
-    telefono: user.profile?.telefono,
-    foto: user.profile?.avatar || undefined,
-  };
-}
-
 class AuthService {
   async loginWithGoogle(googleToken: string): Promise<AuthResponse> {
     try {
       const response = await apiClient.post<AuthResponse>('/auth/google/login/', { token: googleToken });
-      const enrichedUser = enrichUserWithFirebaseCompat(response.data.user);
       localStorage.setItem('access_token', response.data.access);
       localStorage.setItem('refresh_token', response.data.refresh);
-      localStorage.setItem('user', JSON.stringify(enrichedUser));
-      return { ...response.data, user: enrichedUser };
+      localStorage.setItem('user', JSON.stringify(response.data.user));
+      return response.data;
     } catch (error) {
       throw new Error(handleApiError(error));
     }
@@ -101,11 +81,10 @@ class AuthService {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
     try {
       const response = await apiClient.post<AuthResponse>('/auth/login/', credentials);
-      const enrichedUser = enrichUserWithFirebaseCompat(response.data.user);
       localStorage.setItem('access_token', response.data.access);
       localStorage.setItem('refresh_token', response.data.refresh);
-      localStorage.setItem('user', JSON.stringify(enrichedUser));
-      return { ...response.data, user: enrichedUser };
+      localStorage.setItem('user', JSON.stringify(response.data.user));
+      return response.data;
     } catch (error) {
       throw new Error(handleApiError(error));
     }
@@ -114,11 +93,10 @@ class AuthService {
   async register(data: RegisterData): Promise<AuthResponse> {
     try {
       const response = await apiClient.post<AuthResponse>('/auth/register/', data);
-      const enrichedUser = enrichUserWithFirebaseCompat(response.data.user);
       localStorage.setItem('access_token', response.data.access);
       localStorage.setItem('refresh_token', response.data.refresh);
-      localStorage.setItem('user', JSON.stringify(enrichedUser));
-      return { ...response.data, user: enrichedUser };
+      localStorage.setItem('user', JSON.stringify(response.data.user));
+      return response.data;
     } catch (error) {
       throw new Error(handleApiError(error));
     }
@@ -156,9 +134,8 @@ class AuthService {
   async getProfile(): Promise<User> {
     try {
       const response = await apiClient.get<User>('/auth/profile/');
-      const enrichedUser = enrichUserWithFirebaseCompat(response.data);
-      localStorage.setItem('user', JSON.stringify(enrichedUser));
-      return enrichedUser;
+      localStorage.setItem('user', JSON.stringify(response.data));
+      return response.data;
     } catch (error) {
       throw new Error(handleApiError(error));
     }
@@ -167,9 +144,8 @@ class AuthService {
   async updateProfile(data: Partial<User['profile']>): Promise<{ user: User; message: string }> {
     try {
       const response = await apiClient.put<{ user: User; message: string }>('/auth/profile/', data);
-      const enrichedUser = enrichUserWithFirebaseCompat(response.data.user);
-      localStorage.setItem('user', JSON.stringify(enrichedUser));
-      return { ...response.data, user: enrichedUser };
+      localStorage.setItem('user', JSON.stringify(response.data.user));
+      return response.data;
     } catch (error) {
       throw new Error(handleApiError(error));
     }
@@ -210,9 +186,7 @@ class AuthService {
     try {
       const response = await apiClient.get<{ authenticated: boolean; user: User }>('/auth/check-auth/');
       if (response.data.user) {
-        const enrichedUser = enrichUserWithFirebaseCompat(response.data.user);
-        localStorage.setItem('user', JSON.stringify(enrichedUser));
-        return { ...response.data, user: enrichedUser };
+        localStorage.setItem('user', JSON.stringify(response.data.user));
       }
       return response.data;
     } catch (error) {
