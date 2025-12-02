@@ -5,6 +5,7 @@ from django.core.mail import EmailMultiAlternatives
 from django.conf import settings
 from django.template.loader import render_to_string
 import logging
+import socket
 
 logger = logging.getLogger(__name__)
 
@@ -416,10 +417,84 @@ def enviar_email_cambio_estado(pedido):
         # Enviar el correo con captura de errores SMTP específicos
         print(f"Enviando email...")
         try:
-            email.send(fail_silently=False)
+            # Intentar envío con logging detallado
+            print(f"  → Conectando a {settings.EMAIL_HOST}:{settings.EMAIL_PORT}...")
+            
+            # Usar conexión SMTP manual para mejor diagnóstico
+            import smtplib
+            from email.mime.multipart import MIMEMultipart
+            from email.mime.text import MIMEText
+            
+            print(f"  → Creando conexión SMTP...")
+            
+            # Crear mensaje MIME
+            msg = MIMEMultipart('alternative')
+            msg['Subject'] = subject
+            msg['From'] = settings.DEFAULT_FROM_EMAIL
+            msg['To'] = email_cliente
+            
+            # Adjuntar versión texto y HTML
+            part1 = MIMEText(f"Estado del pedido #{pedido.numero_pedido}: {info_estado['titulo']}", 'plain')
+            part2 = MIMEText(html_content, 'html')
+            msg.attach(part1)
+            msg.attach(part2)
+            
+            # Conectar con timeout
+            print(f"  → Estableciendo conexión (timeout 30s)...")
+            if settings.EMAIL_USE_TLS:
+                server = smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT, timeout=30)
+                print(f"  → Iniciando TLS...")
+                server.starttls()
+            else:
+                server = smtplib.SMTP_SSL(settings.EMAIL_HOST, settings.EMAIL_PORT, timeout=30)
+            
+            print(f"  → Autenticando con {settings.EMAIL_HOST_USER}...")
+            server.login(settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)
+            
+            print(f"  → Enviando mensaje...")
+            server.send_message(msg)
+            
+            print(f"  → Cerrando conexión...")
+            server.quit()
+            
             print(f"✅ Email enviado exitosamente a {email_cliente}")
             logger.info(f"Email de cambio de estado enviado para pedido {pedido.numero_pedido} a {email_cliente}")
             return True
+            
+        except smtplib.SMTPAuthenticationError as auth_error:
+            print(f"\n❌ ERROR DE AUTENTICACIÓN SMTP:")
+            print(f"  Código: {auth_error.smtp_code}")
+            print(f"  Mensaje: {auth_error.smtp_error}")
+            print(f"\n🔍 SOLUCIÓN:")
+            print(f"  1. Verifica la contraseña de email en Hostinger")
+            print(f"  2. Regenera la contraseña y actualiza EMAIL_HOST_PASSWORD en Railway")
+            print(f"  3. Asegúrate de que la cuenta de email existe")
+            raise
+            
+        except smtplib.SMTPConnectError as conn_error:
+            print(f"\n❌ ERROR DE CONEXIÓN SMTP:")
+            print(f"  No se puede conectar a {settings.EMAIL_HOST}:{settings.EMAIL_PORT}")
+            print(f"\n🔍 SOLUCIÓN:")
+            print(f"  1. Verifica que el servidor SMTP de Hostinger esté activo")
+            print(f"  2. Prueba cambiar EMAIL_PORT a 465 con SSL")
+            print(f"  3. Verifica que Railway no bloquee el puerto")
+            raise
+            
+        except smtplib.SMTPException as smtp_error:
+            print(f"\n❌ ERROR SMTP:")
+            print(f"  Tipo: {type(smtp_error).__name__}")
+            print(f"  Mensaje: {str(smtp_error)}")
+            raise
+            
+        except socket.timeout:
+            print(f"\n❌ TIMEOUT:")
+            print(f"  La conexión tardó más de 30 segundos")
+            print(f"\n🔍 POSIBLES CAUSAS:")
+            print(f"  1. El servidor SMTP está muy lento")
+            print(f"  2. Railway o Hostinger están bloqueando la conexión")
+            print(f"  3. Problema de red temporal")
+            raise
+            
         except Exception as smtp_error:
             print(f"\n❌ ERROR SMTP al intentar enviar:")
             print(f"  Tipo: {type(smtp_error).__name__}")
