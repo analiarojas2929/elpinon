@@ -19,3 +19,5 @@ cloudinary==1.44.1
 django-cloudinary-storage==0.3.0
 # MercadoPago
 mercadopago==2.3.0
+# SendGrid para emails
+sendgrid==6.11.0

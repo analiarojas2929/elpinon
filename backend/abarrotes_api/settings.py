@@ -281,19 +281,37 @@ if not DEBUG:
 # ========================
 # EMAIL CONFIGURATION
 # ========================
-# En desarrollo: muestra correos en consola
-# En producción: usa Hostinger SMTP
+# Prioridad:
+# 1. SendGrid (si SENDGRID_API_KEY está configurado) - MÁS CONFIABLE
+# 2. SMTP (Hostinger o Gmail)
+# 3. Console (desarrollo)
+
+SENDGRID_API_KEY = os.getenv('SENDGRID_API_KEY', '')
+
 if DEBUG:
+    # Desarrollo: mostrar en consola
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-else:
+    print("📧 Email Backend: CONSOLE (desarrollo)")
+elif SENDGRID_API_KEY:
+    # Producción con SendGrid (preferido)
     EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-    
-EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.hostinger.com')
-EMAIL_PORT = int(os.getenv('EMAIL_PORT', 587))
-EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True') == 'True'
+    EMAIL_HOST = 'smtp.sendgrid.net'
+    EMAIL_PORT = 587
+    EMAIL_USE_TLS = True
+    EMAIL_HOST_USER = 'apikey'  # SendGrid siempre usa 'apikey' como usuario
+    EMAIL_HOST_PASSWORD = SENDGRID_API_KEY
+    print("📧 Email Backend: SENDGRID")
+else:
+    # Fallback a SMTP tradicional (Hostinger/Gmail)
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.hostinger.com')
+    EMAIL_PORT = int(os.getenv('EMAIL_PORT', 587))
+    EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True') == 'True'
+    EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', 'admin@elpinon.almacenlocal.com')
+    EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+    print(f"📧 Email Backend: SMTP ({EMAIL_HOST})")
+
 EMAIL_USE_SSL = False
-EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', 'admin@elpinon.almacenlocal.com')
-EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'El Piñón <admin@elpinon.almacenlocal.com>')
 
 # Nombre de la tienda para los correos
