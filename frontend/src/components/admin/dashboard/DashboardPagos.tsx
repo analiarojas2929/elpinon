@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Box,
   Typography,
@@ -13,6 +13,7 @@ import {
   IconButton,
   Switch,
   FormControlLabel,
+  CircularProgress,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import {
@@ -29,7 +30,9 @@ import {
   Cancel,
   Receipt,
   Security,
+  Refresh,
 } from '@mui/icons-material';
+import { Pedido, getPedidos } from '../../../services/pedidos';
 
 // Styled Components con diseño El Piñón
 const DashboardContainer = styled(Box)({
@@ -90,27 +93,69 @@ const ActionButton = styled(Button)({
   },
 });
 
-// Interfaces
-interface PaymentTransaction {
-  id: string;
-  cliente: string;
-  monto: number;
-  metodo: 'tarjeta' | 'transferencia' | 'qr' | 'efectivo';
-  estado: 'completado' | 'pendiente' | 'cancelado';
-  fecha: Date;
-  concepto: string;
-}
-
 const DashboardPagos: React.FC = () => {
+  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [activePaymentMethod, setActivePaymentMethod] = useState<string>('todas');
   const [showNewPaymentForm, setShowNewPaymentForm] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
 
-  // Datos de ejemplo
+  // Cargar pedidos desde la API
+  const cargarPedidos = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getPedidos();
+      setPedidos(data);
+    } catch (err: any) {
+      console.error('Error al cargar pedidos:', err);
+      setError(err.message || 'Error al cargar los pagos');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    cargarPedidos();
+  }, []);
+
+  // Auto-refresh cada 30 segundos
+  useEffect(() => {
+    if (autoRefresh) {
+      const interval = setInterval(cargarPedidos, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [autoRefresh]);
+
+  // Formatear precio
+  const formatPrice = (price: number | string) => {
+    const numPrice = typeof price === 'string' ? parseFloat(price) : price;
+    return new Intl.NumberFormat('es-CL', {
+      style: 'currency',
+      currency: 'CLP',
+      minimumFractionDigits: 0
+    }).format(numPrice);
+  };
+
+  // Calcular estadísticas desde pedidos reales
+  const hoy = new Date().toDateString();
+  const pedidosHoy = pedidos.filter(p => new Date(p.fecha_pedido).toDateString() === hoy);
+  const pedidosPagados = pedidos.filter(p => p.pagado);
+  const pedidosPendientes = pedidos.filter(p => !p.pagado && p.estado !== 'cancelado');
+  
+  const ventasHoy = pedidosHoy.reduce((sum, p) => sum + parseFloat(p.total), 0);
+  const totalTransacciones = pedidosPagados.length;
+  const pagosPendientes = pedidosPendientes.reduce((sum, p) => sum + parseFloat(p.total), 0);
+  
+  // Calcular comisiones (ejemplo: 3.5% de MercadoPago)
+  const pedidosMercadoPago = pedidosPagados.filter(p => p.metodo_pago === 'mercadopago');
+  const comisiones = pedidosMercadoPago.reduce((sum, p) => sum + (parseFloat(p.total) * 0.035), 0);
+
   const statsData = [
     {
       title: 'Ventas Hoy',
-      value: '$2,580',
+      value: formatPrice(ventasHoy),
       change: '+12.5%',
       trend: 'up',
       icon: <TrendingUp />,
@@ -118,7 +163,7 @@ const DashboardPagos: React.FC = () => {
     },
     {
       title: 'Transacciones',
-      value: '47',
+      value: totalTransacciones.toString(),
       change: '+8.2%',
       trend: 'up',
       icon: <Payment />,
@@ -126,15 +171,15 @@ const DashboardPagos: React.FC = () => {
     },
     {
       title: 'Pagos Pendientes',
-      value: '$340',
-      change: '-3.1%',
-      trend: 'down',
+      value: formatPrice(pagosPendientes),
+      change: pedidosPendientes.length > 0 ? '-3.1%' : '0%',
+      trend: pedidosPendientes.length > 0 ? 'down' : 'up',
       icon: <Pending />,
       color: '#ff8f00',
     },
     {
       title: 'Comisiones',
-      value: '$89',
+      value: formatPrice(comisiones),
       change: '+15.3%',
       trend: 'up',
       icon: <AccountBalanceWallet />,
@@ -142,82 +187,46 @@ const DashboardPagos: React.FC = () => {
     },
   ];
 
-  const transacciones: PaymentTransaction[] = [
-    {
-      id: '001',
-      cliente: 'María González',
-      monto: 45000,
-      metodo: 'tarjeta',
-      estado: 'completado',
-      fecha: new Date(),
-      concepto: 'Compra de productos agrícolas',
-    },
-    {
-      id: '002',
-      cliente: 'Carlos Ruiz',
-      monto: 28500,
-      metodo: 'qr',
-      estado: 'completado',
-      fecha: new Date(Date.now() - 1000 * 60 * 30),
-      concepto: 'Araucarias y semillas',
-    },
-    {
-      id: '003',
-      cliente: 'Ana Morales',
-      monto: 67200,
-      metodo: 'transferencia',
-      estado: 'pendiente',
-      fecha: new Date(Date.now() - 1000 * 60 * 60),
-      concepto: 'Pedido mayorista piñones',
-    },
-    {
-      id: '004',
-      cliente: 'Luis Herrera',
-      monto: 15800,
-      metodo: 'efectivo',
-      estado: 'completado',
-      fecha: new Date(Date.now() - 1000 * 60 * 60 * 2),
-      concepto: 'Productos orgánicos variados',
-    },
-  ];
+  // Filtrar pedidos por método de pago
+  const pedidosFiltrados = activePaymentMethod === 'todas' 
+    ? pedidos 
+    : pedidos.filter(p => p.metodo_pago === activePaymentMethod);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'completado': return '#2e7d32';
-      case 'pendiente': return '#ff8f00';
-      case 'cancelado': return '#d32f2f';
-      default: return '#757575';
-    }
+  const getStatusColor = (pagado: boolean, estado: string) => {
+    if (estado === 'cancelado') return '#d32f2f';
+    return pagado ? '#2e7d32' : '#ff8f00';
   };
 
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case 'completado': return <CheckCircle />;
-      case 'pendiente': return <Pending />;
-      case 'cancelado': return <Cancel />;
-      default: return <Payment />;
-    }
+  const getStatusIcon = (pagado: boolean, estado: string) => {
+    if (estado === 'cancelado') return <Cancel />;
+    return pagado ? <CheckCircle /> : <Pending />;
   };
 
   const getMethodIcon = (method: string) => {
     switch (method) {
       case 'tarjeta': return <CreditCard />;
-      case 'qr': return <QrCode2 />;
+      case 'mercadopago': return <QrCode2 />;
       case 'transferencia': return <AccountBalanceWallet />;
       case 'efectivo': return <Payment />;
+      case 'yape': 
+      case 'plin':
+      case 'digital': return <QrCode2 />;
       default: return <Payment />;
     }
   };
 
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = (amount: number | string) => {
+    const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
     return new Intl.NumberFormat('es-CL', {
       style: 'currency',
-      currency: 'CLP'
-    }).format(amount);
+      currency: 'CLP',
+      minimumFractionDigits: 0
+    }).format(numAmount);
   };
 
-  const formatTime = (date: Date) => {
-    return date.toLocaleTimeString('es-CL', {
+  const formatTime = (date: string | Date) => {
+    const dateObj = typeof date === 'string' ? new Date(date) : date;
+    return dateObj.toLocaleTimeString('es-CL', {
       hour: '2-digit',
       minute: '2-digit'
     });
@@ -314,10 +323,10 @@ const DashboardPagos: React.FC = () => {
           Filtrar por método de pago
         </Typography>
         <Box display="flex" gap={1} flexWrap="wrap">
-          {['todas', 'tarjeta', 'qr', 'transferencia', 'efectivo'].map((method) => (
+          {['todas', 'mercadopago', 'tarjeta', 'transferencia', 'efectivo', 'yape', 'plin'].map((method) => (
             <Chip
               key={method}
-              label={method.charAt(0).toUpperCase() + method.slice(1)}
+              label={method === 'todas' ? 'Todas' : method.charAt(0).toUpperCase() + method.slice(1)}
               onClick={() => setActivePaymentMethod(method)}
               variant={activePaymentMethod === method ? 'filled' : 'outlined'}
               sx={{
@@ -332,6 +341,20 @@ const DashboardPagos: React.FC = () => {
           ))}
         </Box>
       </Box>
+
+      {/* Error Alert */}
+      {error && (
+        <Alert
+          severity="error"
+          onClose={() => setError(null)}
+          sx={{
+            marginBottom: 3,
+            borderRadius: '12px',
+          }}
+        >
+          {error}
+        </Alert>
+      )}
 
       {/* Alert de seguridad */}
       <Alert
@@ -350,24 +373,30 @@ const DashboardPagos: React.FC = () => {
         </Typography>
       </Alert>
 
+      {/* Loading State */}
+      {loading ? (
+        <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
+          <CircularProgress size={60} sx={{ color: '#2e5a33' }} />
+        </Box>
+      ) : (
+        <>
       {/* Transactions List */}
       <Box>
         <Box display="flex" justifyContent="space-between" alignItems="center" marginBottom={3}>
           <Typography variant="h6" fontWeight={600} color="#2e5a33">
-            Transacciones Recientes
+            Transacciones Recientes ({pedidosFiltrados.length})
           </Typography>
           <Button
-            startIcon={<Receipt />}
+            startIcon={<Refresh />}
+            onClick={cargarPedidos}
             sx={{ color: '#2e5a33' }}
           >
-            Exportar Reporte
+            Actualizar
           </Button>
         </Box>
 
-        {transacciones
-          .filter(t => activePaymentMethod === 'todas' || t.metodo === activePaymentMethod)
-          .map((transaccion) => (
-            <PaymentCard key={transaccion.id}>
+        {pedidosFiltrados.map((pedido) => (
+            <PaymentCard key={pedido.id}>
               <CardContent sx={{ padding: '20px' }}>
                 <Box display="flex" justifyContent="space-between" alignItems="center">
                   <Box display="flex" alignItems="center" gap={2}>
@@ -379,17 +408,17 @@ const DashboardPagos: React.FC = () => {
                         height: 48,
                       }}
                     >
-                      {getMethodIcon(transaccion.metodo)}
+                      {getMethodIcon(pedido.metodo_pago)}
                     </Avatar>
                     <Box>
                       <Typography variant="h6" fontWeight={600}>
-                        {transaccion.cliente}
+                        {pedido.cliente_detalle?.nombre || 'Cliente'}
                       </Typography>
                       <Typography variant="body2" color="text.secondary">
-                        {transaccion.concepto}
+                        Pedido #{pedido.numero_pedido} - {pedido.items?.length || 0} productos
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {formatTime(transaccion.fecha)} • ID: {transaccion.id}
+                        {formatTime(pedido.fecha_pedido)} • {pedido.metodo_pago.toUpperCase()}
                       </Typography>
                     </Box>
                   </Box>
@@ -397,14 +426,15 @@ const DashboardPagos: React.FC = () => {
                   <Box textAlign="right" display="flex" alignItems="center" gap={2}>
                     <Box>
                       <Typography variant="h6" fontWeight={700} color="#2e5a33">
-                        {formatCurrency(transaccion.monto)}
+                        {formatCurrency(pedido.total)}
                       </Typography>
                       <Chip
-                        label={transaccion.estado}
+                        label={pedido.pagado ? 'Pagado' : 'Pendiente'}
                         size="small"
+                        icon={getStatusIcon(pedido.pagado, pedido.estado)}
                         sx={{
-                          backgroundColor: `${getStatusColor(transaccion.estado)}15`,
-                          color: getStatusColor(transaccion.estado),
+                          backgroundColor: `${getStatusColor(pedido.pagado, pedido.estado)}15`,
+                          color: getStatusColor(pedido.pagado, pedido.estado),
                           fontWeight: 600,
                         }}
                       />
@@ -415,51 +445,40 @@ const DashboardPagos: React.FC = () => {
                         '&:hover': { backgroundColor: 'rgba(46, 90, 51, 0.1)' },
                       }}
                     >
-                      <MoreVert />
+                      <Receipt />
                     </IconButton>
                   </Box>
                 </Box>
               </CardContent>
             </PaymentCard>
           ))}
-      </Box>
 
-      {/* New Payment Form Modal placeholder */}
-      {showNewPaymentForm && (
-        <Box
-          sx={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.6)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-          }}
-          onClick={(e) => e.target === e.currentTarget && setShowNewPaymentForm(false)}
-        >
-          <Card sx={{ maxWidth: 500, width: '90%', borderRadius: '16px' }}>
-            <CardContent sx={{ padding: '32px' }}>
-              <Typography variant="h6" fontWeight={600} marginBottom={3} color="#2e5a33">
-                Nueva Transacción de Pago
-              </Typography>
-              <Alert severity="info" sx={{ marginBottom: 2 }}>
-                Funcionalidad en desarrollo - Próximamente disponible
-              </Alert>
-              <Box display="flex" gap={2} justifyContent="flex-end">
-                <Button onClick={() => setShowNewPaymentForm(false)}>
-                  Cancelar
-                </Button>
-                <ActionButton>
-                  Crear Transacción
-                </ActionButton>
-              </Box>
-            </CardContent>
-          </Card>
-        </Box>
+        {pedidosFiltrados.length === 0 && (
+          <Box p={6} textAlign="center">
+            <Avatar
+              sx={{
+                width: 80,
+                height: 80,
+                backgroundColor: '#e8f5e8',
+                color: '#2e5a33',
+                margin: '0 auto 16px',
+              }}
+            >
+              <Payment sx={{ fontSize: 40 }} />
+            </Avatar>
+            <Typography variant="h5" fontWeight={600} color="#2e5a33" marginBottom={2}>
+              No se encontraron transacciones
+            </Typography>
+            <Typography variant="body1" color="text.secondary">
+              {activePaymentMethod !== 'todas' 
+                ? 'No hay transacciones con este método de pago' 
+                : 'No hay transacciones registradas'
+              }
+            </Typography>
+          </Box>
+        )}
+      </Box>
+      </>
       )}
     </DashboardContainer>
   );

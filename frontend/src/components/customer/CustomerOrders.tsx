@@ -39,8 +39,27 @@ const OrderCard = styled(Card)({
   },
 });
 
-const formatPrice = (price: number | string) => {
+const formatPrice = (price: number | string | null | undefined) => {
+  // Manejar valores nulos o indefinidos
+  if (price === null || price === undefined || price === '') {
+    return new Intl.NumberFormat('es-CL', {
+      style: 'currency',
+      currency: 'CLP',
+      minimumFractionDigits: 0
+    }).format(0);
+  }
+  
   const numPrice = typeof price === 'string' ? parseFloat(price) : price;
+  
+  // Verificar si es un número válido
+  if (isNaN(numPrice)) {
+    return new Intl.NumberFormat('es-CL', {
+      style: 'currency',
+      currency: 'CLP',
+      minimumFractionDigits: 0
+    }).format(0);
+  }
+  
   return new Intl.NumberFormat('es-CL', {
     style: 'currency',
     currency: 'CLP',
@@ -258,10 +277,10 @@ const CustomerOrders: React.FC = () => {
                       <React.Fragment key={index}>
                         <ListItem>
                           <ListItemAvatar>
-                            <Avatar src={item.producto_detalle?.imagen || '/placeholder.png'} alt={item.producto_nombre} />
+                            <Avatar src={item.producto_detalle?.imagen || '/placeholder.png'} alt={item.producto_nombre || item.producto_detalle?.nombre || 'Producto'} />
                           </ListItemAvatar>
                           <ListItemText
-                            primary={item.producto_nombre}
+                            primary={item.producto_nombre || item.producto_detalle?.nombre || `Producto #${item.producto}`}
                             secondary={`Cantidad: ${item.cantidad} - ${formatPrice(item.precio_unitario)} c/u`}
                           />
                           <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>

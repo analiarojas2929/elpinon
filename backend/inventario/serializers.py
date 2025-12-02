@@ -5,7 +5,7 @@ from productos.models import Producto
 class MovimientoInventarioSerializer(serializers.ModelSerializer):
     producto_nombre = serializers.CharField(source='producto.nombre', read_only=True)
     producto_codigo = serializers.CharField(source='producto.codigo', read_only=True)
-    usuario_nombre = serializers.CharField(source='usuario.username', read_only=True)
+    usuario_nombre = serializers.SerializerMethodField()
 
     class Meta:
         model = MovimientoInventario
@@ -15,6 +15,12 @@ class MovimientoInventarioSerializer(serializers.ModelSerializer):
             'fecha_movimiento', 'fecha_vencimiento', 'usuario', 'usuario_nombre',
             'observaciones', 'numero_factura', 'lote'
         ]
+    
+    def get_usuario_nombre(self, obj):
+        """Devolver nombre del usuario o 'Sistema' si es null"""
+        if obj.usuario:
+            return obj.usuario.username
+        return 'Sistema'
 
 class MovimientoInventarioCreateSerializer(serializers.ModelSerializer):
     class Meta:

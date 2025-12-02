@@ -26,6 +26,7 @@ import {
   ListItem,
   ListItemText,
   ListItemAvatar,
+  CircularProgress,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import {
@@ -52,6 +53,7 @@ import {
   Search,
   Refresh,
 } from '@mui/icons-material';
+import { Pedido, EstadoPedido, getPedidos, cambiarEstadoPedido } from '../../../services/pedidos';
 
 // Styled Components con diseño El Piñón
 const DashboardContainer = styled(Box)({
@@ -120,134 +122,72 @@ const FilterCard = styled(Card)({
   marginBottom: '24px',
 });
 
-// Interfaces
-interface ProductoPedido {
-  id: string;
-  nombre: string;
-  cantidad: number;
-  precio: number;
-  subtotal: number;
-  imagen?: string;
-}
-
-interface PedidoOnline {
-  id: string;
-  numero: string;
-  cliente: {
-    nombre: string;
-    email: string;
-    telefono: string;
-    direccion: string;
-  };
-  productos: ProductoPedido[];
-  total: number;
-  estado: 'pendiente' | 'confirmado' | 'preparando' | 'enviado' | 'entregado' | 'cancelado';
-  fechaPedido: Date;
-  fechaEntrega?: Date;
-  metodoPago: 'efectivo' | 'tarjeta' | 'transferencia';
-  tipoEntrega: 'retiro' | 'delivery';
-  notas?: string;
-}
-
 const DashboardPedidosOnline: React.FC = () => {
-  const [pedidos, setPedidos] = useState<PedidoOnline[]>([]);
+  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filtroEstado, setFiltroEstado] = useState<string>('todos');
   const [busqueda, setBusqueda] = useState('');
   const [autoRefresh, setAutoRefresh] = useState(true);
-  const [pedidoSeleccionado, setPedidoSeleccionado] = useState<PedidoOnline | null>(null);
+  const [pedidoSeleccionado, setPedidoSeleccionado] = useState<Pedido | null>(null);
   const [dialogDetalles, setDialogDetalles] = useState(false);
 
-  // Datos de ejemplo
-  const pedidosEjemplo: PedidoOnline[] = [
-    {
-      id: '1',
-      numero: 'PED-001',
-      cliente: {
-        nombre: 'María González',
-        email: 'maria.gonzalez@email.com',
-        telefono: '+56 9 8765 4321',
-        direccion: 'Av. Las Araucarias 123, Santiago',
-      },
-      productos: [
-        { id: '1', nombre: 'Piñones Premium', cantidad: 2, precio: 25000, subtotal: 50000 },
-        { id: '2', nombre: 'Miel de Araucaria', cantidad: 1, precio: 12000, subtotal: 12000 },
-      ],
-      total: 62000,
-      estado: 'pendiente',
-      fechaPedido: new Date(),
-      metodoPago: 'transferencia',
-      tipoEntrega: 'delivery',
-      notas: 'Entregar en horario de oficina',
-    },
-    {
-      id: '2',
-      numero: 'PED-002',
-      cliente: {
-        nombre: 'Carlos Ruiz',
-        email: 'carlos.ruiz@email.com',
-        telefono: '+56 9 1234 5678',
-        direccion: 'Calle Principal 456, Valparaíso',
-      },
-      productos: [
-        { id: '3', nombre: 'Frutos Secos Mix', cantidad: 3, precio: 8000, subtotal: 24000 },
-        { id: '4', nombre: 'Semillas Orgánicas', cantidad: 1, precio: 15000, subtotal: 15000 },
-      ],
-      total: 39000,
-      estado: 'confirmado',
-      fechaPedido: new Date(Date.now() - 1000 * 60 * 30),
-      metodoPago: 'tarjeta',
-      tipoEntrega: 'retiro',
-    },
-    {
-      id: '3',
-      numero: 'PED-003',
-      cliente: {
-        nombre: 'Ana Morales',
-        email: 'ana.morales@email.com',
-        telefono: '+56 9 9876 5432',
-        direccion: 'Pasaje Los Pinos 789, Concepción',
-      },
-      productos: [
-        { id: '5', nombre: 'Aceite de Araucaria', cantidad: 1, precio: 28000, subtotal: 28000 },
-      ],
-      total: 28000,
-      estado: 'preparando',
-      fechaPedido: new Date(Date.now() - 1000 * 60 * 60),
-      metodoPago: 'efectivo',
-      tipoEntrega: 'delivery',
-    },
-    {
-      id: '4',
-      numero: 'PED-004',
-      cliente: {
-        nombre: 'Luis Herrera',
-        email: 'luis.herrera@email.com',
-        telefono: '+56 9 5555 4444',
-        direccion: 'Avenida Central 321, La Serena',
-      },
-      productos: [
-        { id: '6', nombre: 'Piñones Tostados', cantidad: 4, precio: 18000, subtotal: 72000 },
-        { id: '7', nombre: 'Mermelada Natural', cantidad: 2, precio: 9000, subtotal: 18000 },
-      ],
-      total: 90000,
-      estado: 'enviado',
-      fechaPedido: new Date(Date.now() - 1000 * 60 * 60 * 2),
-      fechaEntrega: new Date(Date.now() + 1000 * 60 * 60 * 3),
-      metodoPago: 'transferencia',
-      tipoEntrega: 'delivery',
-    },
-  ];
+  // Cargar pedidos desde la API
+  const cargarPedidos = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getPedidos();
+      setPedidos(data);
+    } catch (err: any) {
+      console.error('Error al cargar pedidos:', err);
+      setError(err.message || 'Error al cargar los pedidos');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    setPedidos(pedidosEjemplo);
+    cargarPedidos();
   }, []);
+
+  // Auto-refresh cada 30 segundos
+  useEffect(() => {
+    if (autoRefresh) {
+      const interval = setInterval(cargarPedidos, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [autoRefresh]);
+
+  // Auto-refresh cada 30 segundos
+  useEffect(() => {
+    if (autoRefresh) {
+      const interval = setInterval(cargarPedidos, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [autoRefresh]);
+
+  // Formatear precio
+  const formatPrice = (price: number | string) => {
+    const numPrice = typeof price === 'string' ? parseFloat(price) : price;
+    return new Intl.NumberFormat('es-CL', {
+      style: 'currency',
+      currency: 'CLP',
+      minimumFractionDigits: 0
+    }).format(numPrice);
+  };
+
+  // Calcular estadísticas
+  const hoy = new Date().toDateString();
+  const pedidosHoy = pedidos.filter(p => new Date(p.fecha_pedido).toDateString() === hoy);
+  const pedidosEnPreparacion = pedidos.filter(p => p.estado === 'preparando' || p.estado === 'confirmado');
+  const pedidosEnDelivery = pedidos.filter(p => p.estado === 'en_camino');
+  const ventasDelDia = pedidosHoy.reduce((sum, p) => sum + parseFloat(p.total), 0);
 
   const estadosData = [
     {
       title: 'Pedidos Hoy',
-      value: pedidos.filter(p => 
-        p.fechaPedido.toDateString() === new Date().toDateString()
-      ).length.toString(),
+      value: pedidosHoy.length.toString(),
       change: '+23%',
       trend: 'up',
       icon: <ShoppingCart />,
@@ -255,7 +195,7 @@ const DashboardPedidosOnline: React.FC = () => {
     },
     {
       title: 'En Preparación',
-      value: pedidos.filter(p => p.estado === 'preparando' || p.estado === 'confirmado').length.toString(),
+      value: pedidosEnPreparacion.length.toString(),
       change: '+12%',
       trend: 'up',
       icon: <Assignment />,
@@ -263,7 +203,7 @@ const DashboardPedidosOnline: React.FC = () => {
     },
     {
       title: 'En Delivery',
-      value: pedidos.filter(p => p.estado === 'enviado').length.toString(),
+      value: pedidosEnDelivery.length.toString(),
       change: '+8%',
       trend: 'up',
       icon: <LocalShipping />,
@@ -271,10 +211,7 @@ const DashboardPedidosOnline: React.FC = () => {
     },
     {
       title: 'Ventas del Día',
-      value: `$${pedidos
-        .filter(p => p.fechaPedido.toDateString() === new Date().toDateString())
-        .reduce((sum, p) => sum + p.total, 0)
-        .toLocaleString('es-CL')}`,
+      value: formatPrice(ventasDelDia),
       change: '+35%',
       trend: 'up',
       icon: <AttachMoney />,
@@ -306,26 +243,29 @@ const DashboardPedidosOnline: React.FC = () => {
     }
   };
 
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = (amount: number | string) => {
+    const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
     return new Intl.NumberFormat('es-CL', {
       style: 'currency',
-      currency: 'CLP'
-    }).format(amount);
+      currency: 'CLP',
+      minimumFractionDigits: 0
+    }).format(numAmount);
   };
 
-  const formatTime = (date: Date) => {
-    return date.toLocaleTimeString('es-CL', {
+  const formatTime = (date: string | Date) => {
+    const dateObj = typeof date === 'string' ? new Date(date) : date;
+    return dateObj.toLocaleTimeString('es-CL', {
       hour: '2-digit',
       minute: '2-digit'
     });
   };
 
-  const getStepperActiveStep = (estado: string) => {
+  const getStepperActiveStep = (estado: EstadoPedido) => {
     switch (estado) {
       case 'pendiente': return 0;
       case 'confirmado': return 1;
       case 'preparando': return 2;
-      case 'enviado': return 3;
+      case 'en_camino': return 3;
       case 'entregado': return 4;
       default: return 0;
     }
@@ -334,13 +274,13 @@ const DashboardPedidosOnline: React.FC = () => {
   const pedidosFiltrados = pedidos.filter(pedido => {
     const matchEstado = filtroEstado === 'todos' || pedido.estado === filtroEstado;
     const matchBusqueda = busqueda === '' || 
-      pedido.numero.toLowerCase().includes(busqueda.toLowerCase()) ||
-      pedido.cliente.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
-      pedido.cliente.email.toLowerCase().includes(busqueda.toLowerCase());
+      pedido.numero_pedido.toLowerCase().includes(busqueda.toLowerCase()) ||
+      (pedido.cliente_detalle?.nombre || '').toLowerCase().includes(busqueda.toLowerCase()) ||
+      (pedido.cliente_detalle?.email || '').toLowerCase().includes(busqueda.toLowerCase());
     return matchEstado && matchBusqueda;
   });
 
-  const steps = ['Pendiente', 'Confirmado', 'Preparando', 'Enviado', 'Entregado'];
+  const steps = ['Pendiente', 'Confirmado', 'Preparando', 'En Camino', 'Entregado'];
 
   return (
     <DashboardContainer>
@@ -477,8 +417,22 @@ const DashboardPedidosOnline: React.FC = () => {
         </CardContent>
       </FilterCard>
 
+      {/* Error Alert */}
+      {error && (
+        <Alert
+          severity="error"
+          onClose={() => setError(null)}
+          sx={{
+            marginBottom: 3,
+            borderRadius: '12px',
+          }}
+        >
+          {error}
+        </Alert>
+      )}
+
       {/* Alert de pedidos urgentes */}
-      {pedidos.filter(p => p.estado === 'pendiente').length > 0 && (
+      {!loading && pedidos.filter(p => p.estado === 'pendiente').length > 0 && (
         <Alert
           severity="warning"
           sx={{
@@ -495,6 +449,13 @@ const DashboardPedidosOnline: React.FC = () => {
         </Alert>
       )}
 
+      {/* Loading State */}
+      {loading ? (
+        <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
+          <CircularProgress size={60} sx={{ color: '#2e5a33' }} />
+        </Box>
+      ) : (
+        <>
       {/* Orders List */}
       <Box>
         <Box display="flex" justifyContent="space-between" alignItems="center" marginBottom={3}>
@@ -520,14 +481,14 @@ const DashboardPedidosOnline: React.FC = () => {
                   </Avatar>
                   <Box>
                     <Typography variant="h6" fontWeight={600}>
-                      {pedido.numero}
+                      {pedido.numero_pedido}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      {pedido.cliente.nombre} • {formatTime(pedido.fechaPedido)}
+                      {pedido.cliente_detalle?.nombre || 'Cliente'} • {formatTime(pedido.fecha_pedido)}
                     </Typography>
                     <Box display="flex" gap={1} marginTop={1}>
                       <Chip
-                        label={pedido.estado.charAt(0).toUpperCase() + pedido.estado.slice(1)}
+                        label={pedido.estado_display}
                         size="small"
                         sx={{
                           backgroundColor: getStatusColor(pedido.estado) + '20',
@@ -536,7 +497,7 @@ const DashboardPedidosOnline: React.FC = () => {
                         }}
                       />
                       <Chip
-                        label={pedido.tipoEntrega === 'delivery' ? 'Delivery' : 'Retiro'}
+                        label={pedido.metodo_pago.toUpperCase()}
                         size="small"
                         variant="outlined"
                         sx={{ borderColor: '#e8f5e8', color: '#666' }}
@@ -551,7 +512,7 @@ const DashboardPedidosOnline: React.FC = () => {
                       {formatCurrency(pedido.total)}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      {pedido.productos.length} productos
+                      {pedido.items?.length || 0} productos
                     </Typography>
                   </Box>
                   <Box display="flex" gap={1}>
@@ -592,15 +553,20 @@ const DashboardPedidosOnline: React.FC = () => {
               >
                 <Box display="flex" alignItems="center" gap={1}>
                   <Person sx={{ color: '#666', fontSize: 18 }} />
-                  <Typography variant="body2">{pedido.cliente.email}</Typography>
+                  <Typography variant="body2">{pedido.cliente_detalle?.email || 'Sin email'}</Typography>
                 </Box>
                 <Box display="flex" alignItems="center" gap={1}>
                   <Phone sx={{ color: '#666', fontSize: 18 }} />
-                  <Typography variant="body2">{pedido.cliente.telefono}</Typography>
+                  <Typography variant="body2">{pedido.direccion_entrega_detalle?.telefono_contacto || 'Sin teléfono'}</Typography>
                 </Box>
                 <Box display="flex" alignItems="center" gap={1}>
                   <LocationOn sx={{ color: '#666', fontSize: 18 }} />
-                  <Typography variant="body2">{pedido.cliente.direccion}</Typography>
+                  <Typography variant="body2">
+                    {pedido.direccion_entrega_detalle 
+                      ? `${pedido.direccion_entrega_detalle.direccion_linea1}, ${pedido.direccion_entrega_detalle.ciudad}`
+                      : 'Sin dirección'
+                    }
+                  </Typography>
                 </Box>
               </Box>
 
@@ -610,10 +576,10 @@ const DashboardPedidosOnline: React.FC = () => {
                   Productos:
                 </Typography>
                 <Box display="flex" flexWrap="wrap" gap={1}>
-                  {pedido.productos.map((producto) => (
+                  {pedido.items?.map((item) => (
                     <Chip
-                      key={producto.id}
-                      label={`${producto.nombre} (${producto.cantidad})`}
+                      key={item.id}
+                      label={`${item.producto_detalle?.nombre || 'Producto'} (${item.cantidad})`}
                       size="small"
                       sx={{
                         backgroundColor: '#f8fffe',
@@ -653,11 +619,14 @@ const DashboardPedidosOnline: React.FC = () => {
           </Box>
         )}
       </Box>
+      </>
+      )}
 
       {/* Floating Action Button */}
       <Fab
         color="primary"
-        aria-label="new order"
+        aria-label="refresh"
+        onClick={cargarPedidos}
         sx={{
           position: 'fixed',
           bottom: 32,
@@ -669,7 +638,7 @@ const DashboardPedidosOnline: React.FC = () => {
           },
         }}
       >
-        <Add />
+        <Refresh />
       </Fab>
 
       {/* Order Details Dialog */}
@@ -684,10 +653,10 @@ const DashboardPedidosOnline: React.FC = () => {
             <DialogTitle>
               <Box display="flex" justifyContent="space-between" alignItems="center">
                 <Typography variant="h5" fontWeight={600}>
-                  Detalles del Pedido {pedidoSeleccionado.numero}
+                  Detalles del Pedido {pedidoSeleccionado.numero_pedido}
                 </Typography>
                 <Chip
-                  label={pedidoSeleccionado.estado}
+                  label={pedidoSeleccionado.estado_display}
                   sx={{
                     backgroundColor: getStatusColor(pedidoSeleccionado.estado) + '20',
                     color: getStatusColor(pedidoSeleccionado.estado),
@@ -719,10 +688,14 @@ const DashboardPedidosOnline: React.FC = () => {
                   Información del Cliente
                 </Typography>
                 <Box display="flex" flexDirection="column" gap={1}>
-                  <Typography><strong>Nombre:</strong> {pedidoSeleccionado.cliente.nombre}</Typography>
-                  <Typography><strong>Email:</strong> {pedidoSeleccionado.cliente.email}</Typography>
-                  <Typography><strong>Teléfono:</strong> {pedidoSeleccionado.cliente.telefono}</Typography>
-                  <Typography><strong>Dirección:</strong> {pedidoSeleccionado.cliente.direccion}</Typography>
+                  <Typography><strong>Nombre:</strong> {pedidoSeleccionado.cliente_detalle?.nombre || 'Cliente'}</Typography>
+                  <Typography><strong>Email:</strong> {pedidoSeleccionado.cliente_detalle?.email || 'Sin email'}</Typography>
+                  <Typography><strong>Teléfono:</strong> {pedidoSeleccionado.direccion_entrega_detalle?.telefono_contacto || 'Sin teléfono'}</Typography>
+                  <Typography><strong>Dirección:</strong> {
+                    pedidoSeleccionado.direccion_entrega_detalle 
+                      ? `${pedidoSeleccionado.direccion_entrega_detalle.direccion_linea1}, ${pedidoSeleccionado.direccion_entrega_detalle.ciudad}`
+                      : 'Sin dirección'
+                  }</Typography>
                 </Box>
               </Box>
 
@@ -734,19 +707,22 @@ const DashboardPedidosOnline: React.FC = () => {
                   Productos Pedidos
                 </Typography>
                 <List>
-                  {pedidoSeleccionado.productos.map((producto) => (
-                    <ListItem key={producto.id}>
+                  {pedidoSeleccionado.items?.map((item) => (
+                    <ListItem key={item.id}>
                       <ListItemAvatar>
-                        <Avatar sx={{ backgroundColor: '#e8f5e8', color: '#2e5a33' }}>
+                        <Avatar 
+                          src={item.producto_detalle?.imagen}
+                          sx={{ backgroundColor: '#e8f5e8', color: '#2e5a33' }}
+                        >
                           <Inventory2 />
                         </Avatar>
                       </ListItemAvatar>
                       <ListItemText
-                        primary={producto.nombre}
-                        secondary={`Cantidad: ${producto.cantidad} • Precio: ${formatCurrency(producto.precio)}`}
+                        primary={item.producto_detalle?.nombre || 'Producto'}
+                        secondary={`Cantidad: ${item.cantidad} • Precio: ${formatCurrency(item.precio_unitario)}`}
                       />
                       <Typography variant="h6" color="#2e5a33">
-                        {formatCurrency(producto.subtotal)}
+                        {formatCurrency(item.precio_total)}
                       </Typography>
                     </ListItem>
                   ))}
@@ -762,13 +738,13 @@ const DashboardPedidosOnline: React.FC = () => {
                 </Box>
               </Box>
 
-              {pedidoSeleccionado.notas && (
+              {pedidoSeleccionado.notas_cliente && (
                 <Box>
                   <Typography variant="h6" marginBottom={1} color="#2e5a33">
                     Notas Especiales
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    {pedidoSeleccionado.notas}
+                    {pedidoSeleccionado.notas_cliente}
                   </Typography>
                 </Box>
               )}
