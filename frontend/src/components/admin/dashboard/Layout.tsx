@@ -46,17 +46,13 @@ interface LayoutProps {
 
 const menuItems = [
   { text: 'Dashboard', icon: <Dashboard />, path: '/dashboard' },
-  { text: 'Pedidos Tradicionales', icon: <Assignment />, path: '/dashboard/pedidos' },
   { text: 'Pedidos Online', icon: <LocalShipping />, path: '/dashboard/pedidos-online' },
   { text: 'Pagos Online', icon: <Payment />, path: '/dashboard/pagos' },
   { text: 'Productos', icon: <Inventory />, path: '/dashboard/productos' },
   { text: 'Categorías', icon: <Category />, path: '/dashboard/categorias' },
-  { text: 'Usuarios', icon: <ManageAccounts />, path: '/dashboard/usuarios' },
-  { text: 'Proveedores', icon: <Business />, path: '/dashboard/proveedores' },
   { text: 'Inventario', icon: <Assessment />, path: '/dashboard/inventario' },
   { text: 'Ventas', icon: <ShoppingCart />, path: '/dashboard/ventas' },
-  { text: 'Clientes', icon: <People />, path: '/dashboard/clientes' },
-  { text: 'Reportes', icon: <Assessment />, path: '/dashboard/reportes' },
+  { text: 'Usuarios', icon: <ManageAccounts />, path: '/dashboard/usuarios' },
   { text: 'Cerrar Sesión', icon: <Logout />, path: '/logout', isAction: true },
 ];
 

@@ -29,16 +29,12 @@ import CustomerDashboard from './components/customer/CustomerDashboard';
 // Componentes privados (dashboard de administrador)
 import Layout from './components/admin/dashboard/Layout';
 import Dashboard from './components/admin/dashboard/DashboardSimple';
-import DashboardPedidos from './components/admin/dashboard/DashboardPedidos';
 import DashboardPedidosOnline from './components/admin/dashboard/DashboardPedidosOnline';
 import DashboardPagos from './components/admin/dashboard/DashboardPagos';
 import DashboardProductos from './components/admin/dashboard/DashboardProductos';
 import DashboardCategorias from './components/admin/dashboard/DashboardCategorias';
-import DashboardProveedores from './components/admin/dashboard/DashboardProveedores';
 import DashboardInventario from './components/admin/dashboard/DashboardInventario';
 import DashboardVentas from './components/admin/dashboard/DashboardVentas';
-import DashboardClientes from './components/admin/dashboard/DashboardClientes';
-import DashboardReportes from './components/admin/dashboard/DashboardReportes';
 import DashboardUsuarios from './components/admin/dashboard/DashboardUsuarios';
 import AdminProtectedRoute from './components/auth/AdminProtectedRoute';
 import ProtectedRoute from './components/auth/ProtectedRoute';
@@ -157,19 +153,13 @@ function App() {
                 <Layout>
                   <Routes>
                     <Route index element={<Dashboard />} />
-                    <Route path="pedidos" element={<DashboardPedidos />} />
                     <Route path="pedidos-online" element={<DashboardPedidosOnline />} />
                     <Route path="pagos" element={<DashboardPagos />} />
                     <Route path="productos" element={<DashboardProductos />} />
                     <Route path="categorias" element={<DashboardCategorias />} />
                     <Route path="usuarios" element={<DashboardUsuarios />} />
-                    <Route path="proveedores" element={<DashboardProveedores />} />
                     <Route path="inventario" element={<DashboardInventario />} />
                     <Route path="ventas" element={<DashboardVentas />} />
-                    <Route path="clientes" element={<DashboardClientes />} />
-                    <Route path="reportes" element={<DashboardReportes />} />
-                    {/* <Route path="test-roles" element={<TestUserRole />} /> */}
-                    {/* <Route path="sync-users" element={<SyncUsersFromAuth />} /> */}
                   </Routes>
                 </Layout>
               </AdminProtectedRoute>

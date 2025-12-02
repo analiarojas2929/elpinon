@@ -53,7 +53,7 @@ import {
   Search,
   Refresh,
 } from '@mui/icons-material';
-import { Pedido, EstadoPedido, getPedidos, cambiarEstadoPedido } from '../../../services/pedidos';
+import { Pedido, EstadoPedido, getPedidos, cambiarEstadoPedido, getPedidoById } from '../../../services/pedidos';
 
 // Styled Components con diseño El Piñón
 const DashboardContainer = styled(Box)({
@@ -131,6 +131,7 @@ const DashboardPedidosOnline: React.FC = () => {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [pedidoSeleccionado, setPedidoSeleccionado] = useState<Pedido | null>(null);
   const [dialogDetalles, setDialogDetalles] = useState(false);
+  const [loadingDetalle, setLoadingDetalle] = useState(false);
 
   // Cargar pedidos desde la API
   const cargarPedidos = async () => {
@@ -144,6 +145,21 @@ const DashboardPedidosOnline: React.FC = () => {
       setError(err.message || 'Error al cargar los pedidos');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Cargar detalle completo de un pedido
+  const cargarDetallePedido = async (pedidoId: number) => {
+    try {
+      setLoadingDetalle(true);
+      const pedidoCompleto = await getPedidoById(pedidoId);
+      setPedidoSeleccionado(pedidoCompleto);
+      setDialogDetalles(true);
+    } catch (err: any) {
+      console.error('Error al cargar detalle del pedido:', err);
+      setError(err.message || 'Error al cargar los detalles del pedido');
+    } finally {
+      setLoadingDetalle(false);
     }
   };
 
@@ -517,10 +533,8 @@ const DashboardPedidosOnline: React.FC = () => {
                   </Box>
                   <Box display="flex" gap={1}>
                     <IconButton
-                      onClick={() => {
-                        setPedidoSeleccionado(pedido);
-                        setDialogDetalles(true);
-                      }}
+                      onClick={() => cargarDetallePedido(pedido.id)}
+                      disabled={loadingDetalle}
                       sx={{
                         color: '#2e5a33',
                         '&:hover': { backgroundColor: 'rgba(46, 90, 51, 0.1)' },
@@ -548,23 +562,28 @@ const DashboardPedidosOnline: React.FC = () => {
                   marginBottom: 2, 
                   padding: 2, 
                   bgcolor: 'rgba(46, 90, 51, 0.05)', 
-                  borderRadius: '12px'
+                  borderRadius: '12px',
+                  flexWrap: 'wrap'
                 }}
               >
                 <Box display="flex" alignItems="center" gap={1}>
                   <Person sx={{ color: '#666', fontSize: 18 }} />
-                  <Typography variant="body2">{pedido.cliente_detalle?.email || 'Sin email'}</Typography>
+                  <Typography variant="body2">
+                    {pedido.cliente_detalle?.nombre || pedido.cliente_detalle?.email || 'Cliente'}
+                  </Typography>
                 </Box>
                 <Box display="flex" alignItems="center" gap={1}>
                   <Phone sx={{ color: '#666', fontSize: 18 }} />
-                  <Typography variant="body2">{pedido.direccion_entrega_detalle?.telefono_contacto || 'Sin teléfono'}</Typography>
+                  <Typography variant="body2">
+                    {pedido.direccion_entrega_detalle?.telefono_contacto || 'Ver detalles'}
+                  </Typography>
                 </Box>
                 <Box display="flex" alignItems="center" gap={1}>
                   <LocationOn sx={{ color: '#666', fontSize: 18 }} />
-                  <Typography variant="body2">
+                  <Typography variant="body2" sx={{ maxWidth: '300px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {pedido.direccion_entrega_detalle 
                       ? `${pedido.direccion_entrega_detalle.direccion_linea1}, ${pedido.direccion_entrega_detalle.ciudad}`
-                      : 'Sin dirección'
+                      : 'Ver detalles'
                     }
                   </Typography>
                 </Box>
@@ -575,20 +594,55 @@ const DashboardPedidosOnline: React.FC = () => {
                 <Typography variant="subtitle2" marginBottom={1} color="#2e5a33" fontWeight={600}>
                   Productos:
                 </Typography>
-                <Box display="flex" flexWrap="wrap" gap={1}>
-                  {pedido.items?.map((item) => (
-                    <Chip
-                      key={item.id}
-                      label={`${item.producto_detalle?.nombre || 'Producto'} (${item.cantidad})`}
-                      size="small"
-                      sx={{
-                        backgroundColor: '#f8fffe',
-                        color: '#2e5a33',
-                        border: '1px solid #e8f5e8',
-                      }}
-                    />
-                  ))}
-                </Box>
+                {pedido.items && pedido.items.length > 0 ? (
+                  <Box display="flex" flexWrap="wrap" gap={1}>
+                    {pedido.items.slice(0, 3).map((item) => (
+                      <Chip
+                        key={item.id}
+                        label={`${item.producto_detalle?.nombre || item.producto_nombre || 'Producto'} (${item.cantidad})`}
+                        size="small"
+                        sx={{
+                          backgroundColor: '#f8fffe',
+                          color: '#2e5a33',
+                          border: '1px solid #e8f5e8',
+                        }}
+                      />
+                    ))}
+                    {pedido.items.length > 3 && (
+                      <Chip
+                        label={`+${pedido.items.length - 3} más...`}
+                        size="small"
+                        onClick={() => cargarDetallePedido(pedido.id)}
+                        sx={{
+                          backgroundColor: '#2e5a33',
+                          color: 'white',
+                          border: '1px solid #2e5a33',
+                          cursor: 'pointer',
+                          '&:hover': {
+                            backgroundColor: '#3d7342',
+                          },
+                        }}
+                      />
+                    )}
+                  </Box>
+                ) : (
+                  <Chip
+                    label="Ver detalles de productos"
+                    size="small"
+                    icon={<Visibility />}
+                    onClick={() => cargarDetallePedido(pedido.id)}
+                    sx={{
+                      backgroundColor: '#e8f5e8',
+                      color: '#2e5a33',
+                      border: '1px solid #2e5a33',
+                      cursor: 'pointer',
+                      '&:hover': {
+                        backgroundColor: '#2e5a33',
+                        color: 'white',
+                      },
+                    }}
+                  />
+                )}
               </Box>
             </CardContent>
           </OrderCard>
@@ -648,7 +702,11 @@ const DashboardPedidosOnline: React.FC = () => {
         maxWidth="md"
         fullWidth
       >
-        {pedidoSeleccionado && (
+        {loadingDetalle ? (
+          <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
+            <CircularProgress size={60} sx={{ color: '#2e5a33' }} />
+          </Box>
+        ) : pedidoSeleccionado && (
           <>
             <DialogTitle>
               <Box display="flex" justifyContent="space-between" alignItems="center">

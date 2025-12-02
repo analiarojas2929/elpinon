@@ -24,6 +24,8 @@ import {
   ListItemText,
   ListItemAvatar,
   Divider,
+  CircularProgress,
+  Alert,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import {
@@ -40,6 +42,7 @@ import {
   Print,
   Download,
 } from '@mui/icons-material';
+import { ventaService } from '../../../services/ventas';
 
 // Styled Components con diseño El Piñón
 const DashboardContainer = styled(Box)({
@@ -158,80 +161,53 @@ const DashboardVentas: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [tabValue, setTabValue] = useState(0);
   const [selectedVenta, setSelectedVenta] = useState<Venta | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Mock data
+  // Cargar ventas desde API
+  const cargarVentas = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await ventaService.getAll();
+      const ventasData = Array.isArray(response.data) 
+        ? response.data 
+        : response.data.results || [];
+      
+      // Mapear los datos del API al formato esperado
+      const ventasMapeadas: Venta[] = ventasData.map((venta: any) => ({
+        id: venta.id.toString(),
+        numero: venta.numero_venta || `VTA-${venta.id}`,
+        fecha: venta.fecha_venta || venta.created_at,
+        cliente: venta.cliente_nombre || venta.cliente?.nombre || 'Cliente',
+        vendedor: venta.vendedor_nombre || venta.usuario?.username || 'Sistema',
+        productos: venta.detalles?.map((detalle: any) => ({
+          id: detalle.id.toString(),
+          nombre: detalle.producto_nombre || 'Producto',
+          cantidad: detalle.cantidad,
+          precio: parseFloat(detalle.precio_unitario),
+          subtotal: parseFloat(detalle.subtotal),
+        })) || [],
+        subtotal: parseFloat(venta.subtotal || 0),
+        descuento: parseFloat(venta.descuento || 0),
+        total: parseFloat(venta.total),
+        metodoPago: venta.metodo_pago || 'Efectivo',
+        estado: venta.estado === 'completada' ? 'Completada' : venta.estado === 'pendiente' ? 'Pendiente' : 'Cancelada',
+        tipo: venta.tipo || 'presencial',
+      }));
+
+      setVentas(ventasMapeadas);
+      setFilteredVentas(ventasMapeadas);
+    } catch (err: any) {
+      console.error('Error al cargar ventas:', err);
+      setError(err.message || 'Error al cargar las ventas');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const mockVentas: Venta[] = [
-      {
-        id: '1',
-        numero: 'VTA-2024-001',
-        fecha: '2024-11-05T10:30:00',
-        cliente: 'María González',
-        vendedor: 'Juan Pérez',
-        productos: [
-          { id: '1', nombre: 'Piñones Premium 500g', cantidad: 2, precio: 25000, subtotal: 50000 },
-          { id: '2', nombre: 'Miel de Araucaria 250ml', cantidad: 1, precio: 12000, subtotal: 12000 },
-        ],
-        subtotal: 62000,
-        descuento: 0,
-        total: 62000,
-        metodoPago: 'Efectivo',
-        estado: 'Completada',
-        tipo: 'presencial',
-      },
-      {
-        id: '2',
-        numero: 'VTA-2024-002',
-        fecha: '2024-11-05T14:15:00',
-        cliente: 'Carlos Rodríguez',
-        vendedor: 'Ana Silva',
-        productos: [
-          { id: '3', nombre: 'Aceite de Araucaria 500ml', cantidad: 1, precio: 28000, subtotal: 28000 },
-        ],
-        subtotal: 28000,
-        descuento: 2800,
-        total: 25200,
-        metodoPago: 'Tarjeta',
-        estado: 'Completada',
-        tipo: 'online',
-      },
-      {
-        id: '3',
-        numero: 'VTA-2024-003',
-        fecha: '2024-11-05T16:45:00',
-        cliente: 'Laura Martínez',
-        vendedor: 'Juan Pérez',
-        productos: [
-          { id: '4', nombre: 'Mix Frutos Secos 1kg', cantidad: 3, precio: 15000, subtotal: 45000 },
-          { id: '1', nombre: 'Piñones Premium 500g', cantidad: 1, precio: 25000, subtotal: 25000 },
-        ],
-        subtotal: 70000,
-        descuento: 0,
-        total: 70000,
-        metodoPago: 'Transferencia',
-        estado: 'Pendiente',
-        tipo: 'presencial',
-      },
-      {
-        id: '4',
-        numero: 'VTA-2024-004',
-        fecha: '2024-11-04T11:20:00',
-        cliente: 'Roberto Sánchez',
-        vendedor: 'Ana Silva',
-        productos: [
-          { id: '2', nombre: 'Miel de Araucaria 250ml', cantidad: 2, precio: 12000, subtotal: 24000 },
-        ],
-        subtotal: 24000,
-        descuento: 0,
-        total: 24000,
-        metodoPago: 'Efectivo',
-        estado: 'Completada',
-        tipo: 'online',
-      },
-    ];
-    
-    setVentas(mockVentas);
-    setFilteredVentas(mockVentas);
+    cargarVentas();
   }, []);
 
   // Search and filter
@@ -330,6 +306,27 @@ const DashboardVentas: React.FC = () => {
         </Box>
       </HeaderSection>
 
+      {/* Error Alert */}
+      {error && (
+        <Alert
+          severity="error"
+          onClose={() => setError(null)}
+          sx={{
+            marginBottom: 3,
+            borderRadius: '12px',
+          }}
+        >
+          {error}
+        </Alert>
+      )}
+
+      {/* Loading State */}
+      {loading ? (
+        <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
+          <CircularProgress size={60} sx={{ color: '#2e5a33' }} />
+        </Box>
+      ) : (
+        <>
       {/* Stats Cards */}
       <Box display="flex" gap={3} marginBottom={4} flexWrap="wrap">
         <Box flex="1 1 250px">
@@ -608,6 +605,8 @@ const DashboardVentas: React.FC = () => {
           </Box>
         )}
       </Box>
+      </>
+      )}
     </DashboardContainer>
   );
 };
