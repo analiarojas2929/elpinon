@@ -16,6 +16,7 @@ from .serializers import (
     ConfiguracionDeliverySerializer, PedidoEstadoUpdateSerializer,
     RepartidorAsignacionSerializer, PedidoCalificacionSerializer
 )
+from .emails import enviar_email_cambio_estado, enviar_email_nuevo_pedido
 
 # Permisos personalizados
 class IsPedidoOwnerOrAdmin(permissions.BasePermission):
@@ -133,6 +134,17 @@ class PedidoOnlineViewSet(viewsets.ModelViewSet):
             return PedidoOnlineListSerializer
         return PedidoOnlineSerializer
     
+    def perform_create(self, serializer):
+        """Guardar el pedido y enviar email de confirmación"""
+        pedido = serializer.save()
+        
+        # Enviar email de confirmación al cliente
+        try:
+            enviar_email_nuevo_pedido(pedido)
+        except Exception as e:
+            # No fallar la creación del pedido si el email falla
+            print(f"Error enviando email de confirmación de nuevo pedido: {str(e)}")
+    
     def get_queryset(self):
         queryset = super().get_queryset().select_related(
             'cliente', 'direccion_entrega', 'repartidor'
@@ -171,12 +183,22 @@ class PedidoOnlineViewSet(viewsets.ModelViewSet):
     def cambiar_estado(self, request, pk=None):
         """Cambiar estado del pedido"""
         pedido = self.get_object()
+        estado_anterior = pedido.estado
+        
         serializer = PedidoEstadoUpdateSerializer(
             pedido, data=request.data, context={'request': request}
         )
         
         if serializer.is_valid():
             serializer.save()
+            
+            # Enviar email de notificación al cliente
+            try:
+                enviar_email_cambio_estado(pedido)
+            except Exception as e:
+                # Log el error pero no falla el request
+                print(f"Error enviando email de cambio de estado: {str(e)}")
+            
             return Response(PedidoOnlineSerializer(pedido).data)
         
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

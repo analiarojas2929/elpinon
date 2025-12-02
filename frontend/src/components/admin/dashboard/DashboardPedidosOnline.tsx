@@ -31,6 +31,8 @@ import {
   MenuItem,
   FormControl,
   InputLabel,
+  Menu,
+  ListItemIcon,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import {
@@ -56,6 +58,7 @@ import {
   FilterList,
   Search,
   Refresh,
+  MoreVert,
 } from '@mui/icons-material';
 import { Pedido, EstadoPedido, getPedidos, cambiarEstadoPedido, getPedidoById } from '../../../services/pedidos';
 
@@ -147,6 +150,9 @@ const DashboardPedidosOnline: React.FC = () => {
   const [loadingDetalle, setLoadingDetalle] = useState(false);
   const [nuevoEstado, setNuevoEstado] = useState<EstadoPedido>('pendiente');
   const [actualizandoEstado, setActualizandoEstado] = useState(false);
+  const [pedidoEditando, setPedidoEditando] = useState<number | null>(null);
+  const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
+  const [dialogConfirmacion, setDialogConfirmacion] = useState(false);
 
   // Cargar pedidos desde la API
   const cargarPedidos = async () => {
@@ -185,6 +191,7 @@ const DashboardPedidosOnline: React.FC = () => {
 
     try {
       setActualizandoEstado(true);
+      setDialogConfirmacion(false);
       await cambiarEstadoPedido(pedidoSeleccionado.id, nuevoEstado);
       
       // Actualizar el pedido seleccionado
@@ -198,13 +205,30 @@ const DashboardPedidosOnline: React.FC = () => {
       await cargarPedidos();
       
       setError(null);
-      alert('Estado del pedido actualizado correctamente');
     } catch (err: any) {
       console.error('Error al actualizar estado:', err);
       setError(err.message || 'Error al actualizar el estado del pedido');
-      alert('Error al actualizar el estado del pedido');
     } finally {
       setActualizandoEstado(false);
+    }
+  };
+
+  // Actualizar estado rápido desde la lista
+  const actualizarEstadoRapido = async (pedidoId: number, nuevoEstadoParam: EstadoPedido) => {
+    try {
+      setPedidoEditando(pedidoId);
+      await cambiarEstadoPedido(pedidoId, nuevoEstadoParam);
+      
+      // Recargar la lista de pedidos
+      await cargarPedidos();
+      
+      setError(null);
+      setMenuAnchorEl(null);
+    } catch (err: any) {
+      console.error('Error al actualizar estado:', err);
+      setError(err.message || 'Error al actualizar el estado del pedido');
+    } finally {
+      setPedidoEditando(null);
     }
   };
 
@@ -588,16 +612,56 @@ const DashboardPedidosOnline: React.FC = () => {
                       <Visibility />
                     </IconButton>
                     <IconButton
+                      onClick={(e) => {
+                        setMenuAnchorEl(e.currentTarget);
+                        setPedidoEditando(pedido.id);
+                      }}
+                      disabled={pedidoEditando === pedido.id}
                       sx={{
                         color: '#1976d2',
                         '&:hover': { backgroundColor: 'rgba(25, 118, 210, 0.1)' },
                       }}
                     >
-                      <Edit />
+                      {pedidoEditando === pedido.id ? <CircularProgress size={20} /> : <MoreVert />}
                     </IconButton>
                   </Box>
                 </Box>
               </Box>
+
+              {/* Menú de cambio rápido de estado */}
+              <Menu
+                anchorEl={menuAnchorEl}
+                open={Boolean(menuAnchorEl) && pedidoEditando === pedido.id}
+                onClose={() => {
+                  setMenuAnchorEl(null);
+                  setPedidoEditando(null);
+                }}
+              >
+                <MenuItem onClick={() => actualizarEstadoRapido(pedido.id, 'pendiente')}>
+                  <ListItemIcon><Pending fontSize="small" sx={{ color: '#ff8f00' }} /></ListItemIcon>
+                  Pendiente
+                </MenuItem>
+                <MenuItem onClick={() => actualizarEstadoRapido(pedido.id, 'confirmado')}>
+                  <ListItemIcon><CheckCircle fontSize="small" sx={{ color: '#1976d2' }} /></ListItemIcon>
+                  Confirmado
+                </MenuItem>
+                <MenuItem onClick={() => actualizarEstadoRapido(pedido.id, 'preparando')}>
+                  <ListItemIcon><Inventory2 fontSize="small" sx={{ color: '#9c27b0' }} /></ListItemIcon>
+                  Preparando
+                </MenuItem>
+                <MenuItem onClick={() => actualizarEstadoRapido(pedido.id, 'en_camino')}>
+                  <ListItemIcon><LocalShipping fontSize="small" sx={{ color: '#2196f3' }} /></ListItemIcon>
+                  En Camino
+                </MenuItem>
+                <MenuItem onClick={() => actualizarEstadoRapido(pedido.id, 'entregado')}>
+                  <ListItemIcon><CheckCircle fontSize="small" sx={{ color: '#4caf50' }} /></ListItemIcon>
+                  Entregado
+                </MenuItem>
+                <MenuItem onClick={() => actualizarEstadoRapido(pedido.id, 'cancelado')}>
+                  <ListItemIcon><Cancel fontSize="small" sx={{ color: '#f44336' }} /></ListItemIcon>
+                  Cancelado
+                </MenuItem>
+              </Menu>
 
               {/* Customer Info */}
               <Box 
@@ -877,15 +941,41 @@ const DashboardPedidosOnline: React.FC = () => {
                 Cerrar
               </Button>
               <ActionButton 
-                onClick={actualizarEstadoPedido}
+                onClick={() => setDialogConfirmacion(true)}
                 disabled={actualizandoEstado || nuevoEstado === pedidoSeleccionado.estado}
               >
-                {actualizandoEstado ? <CircularProgress size={20} sx={{ color: 'white', mr: 1 }} /> : null}
-                {actualizandoEstado ? 'Actualizando...' : 'Actualizar Estado'}
+                Actualizar Estado
               </ActionButton>
             </DialogActions>
           </>
         )}
+      </Dialog>
+
+      {/* Diálogo de confirmación para cambio de estado */}
+      <Dialog
+        open={dialogConfirmacion}
+        onClose={() => setDialogConfirmacion(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Confirmar Cambio de Estado</DialogTitle>
+        <DialogContent>
+          <Typography>
+            ¿Estás seguro de cambiar el estado del pedido <strong>{pedidoSeleccionado?.numero_pedido}</strong> a <strong>{nuevoEstado.toUpperCase().replace('_', ' ')}</strong>?
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDialogConfirmacion(false)}>
+            Cancelar
+          </Button>
+          <ActionButton 
+            onClick={actualizarEstadoPedido}
+            disabled={actualizandoEstado}
+          >
+            {actualizandoEstado ? <CircularProgress size={20} sx={{ color: 'white', mr: 1 }} /> : null}
+            {actualizandoEstado ? 'Actualizando...' : 'Confirmar'}
+          </ActionButton>
+        </DialogActions>
       </Dialog>
     </DashboardContainer>
   );
