@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
-import { Button, CircularProgress, Alert, Box } from '@mui/material';
+import React, { useState, useEffect } from 'react';
+import { Button, CircularProgress, Alert, Box, Typography } from '@mui/material';
 import GoogleIcon from '@mui/icons-material/Google';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { CartItem } from '../../context/CartContext';
 import { useAuth } from '../../hooks/useAuth';
+
+// Importar tipos de Google Pay
+import '../../types/google-pay.d';
 
 interface GooglePayButtonProps {
   orderId: string;
@@ -10,7 +14,7 @@ interface GooglePayButtonProps {
   items: CartItem[];
   disabled?: boolean;
   onError?: (error: string) => void;
-  onSuccess?: () => void;
+  onSuccess?: (paymentData: any) => void;
 }
 
 const GooglePayButton: React.FC<GooglePayButtonProps> = ({
@@ -23,7 +27,57 @@ const GooglePayButton: React.FC<GooglePayButtonProps> = ({
 }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isAvailable, setIsAvailable] = useState<boolean | null>(null);
   const { user } = useAuth();
+
+  // Verificar disponibilidad de Google Pay al montar
+  useEffect(() => {
+    const checkAvailability = async () => {
+      try {
+        // Cargar el script de Google Pay si no está cargado
+        if (!window.google?.payments?.api) {
+          await new Promise<void>((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://pay.google.com/gp/p/js/pay.js';
+            script.async = true;
+            script.onload = () => resolve();
+            script.onerror = () => reject(new Error('No se pudo cargar Google Pay'));
+            document.body.appendChild(script);
+          });
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+
+        if (!window.google?.payments?.api) {
+          setIsAvailable(false);
+          return;
+        }
+
+        const paymentsClient = new window.google.payments.api.PaymentsClient({
+          environment: 'TEST' // Cambiar a 'PRODUCTION' en producción
+        });
+
+        const isReadyToPayRequest = {
+          apiVersion: 2,
+          apiVersionMinor: 0,
+          allowedPaymentMethods: [{
+            type: 'CARD' as const,
+            parameters: {
+              allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'] as ('PAN_ONLY' | 'CRYPTOGRAM_3DS')[],
+              allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX'] as ('VISA' | 'MASTERCARD' | 'AMEX')[]
+            }
+          }]
+        };
+
+        const response = await paymentsClient.isReadyToPay(isReadyToPayRequest);
+        setIsAvailable(response.result);
+      } catch (err) {
+        console.warn('Google Pay no disponible:', err);
+        setIsAvailable(false);
+      }
+    };
+
+    checkAvailability();
+  }, []);
 
   const handlePayment = async () => {
     if (!user) {
@@ -32,29 +86,98 @@ const GooglePayButton: React.FC<GooglePayButtonProps> = ({
       return;
     }
 
+    if (!isAvailable) {
+      setError('Google Pay no está disponible en este dispositivo');
+      if (onError) onError('Google Pay no está disponible en este dispositivo');
+      return;
+    }
+
     setLoading(true);
     setError(null);
     
     try {
-      // TODO: Implementar integración con Google Pay usando Django backend
-      console.log('📋 Procesando pago con Google Pay para pedido:', orderId);
-      console.log('💰 Monto:', amount);
-      console.log('🛒 Items:', items);
+      console.log('📋 [GOOGLE PAY] Procesando pago para pedido:', orderId);
+      console.log('💰 [GOOGLE PAY] Monto:', amount);
       
-      setError('La integración con Google Pay está en desarrollo');
-      if (onError) onError('La integración con Google Pay está en desarrollo');
+      const paymentsClient = new window.google.payments.api.PaymentsClient({
+        environment: 'TEST' // Cambiar a 'PRODUCTION' en producción
+      });
+
+      const paymentDataRequest = {
+        apiVersion: 2,
+        apiVersionMinor: 0,
+        allowedPaymentMethods: [{
+          type: 'CARD' as const,
+          parameters: {
+            allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'] as ('PAN_ONLY' | 'CRYPTOGRAM_3DS')[],
+            allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX'] as ('VISA' | 'MASTERCARD' | 'AMEX')[]
+          },
+          tokenizationSpecification: {
+            type: 'PAYMENT_GATEWAY' as const,
+            parameters: {
+              gateway: 'example', // En producción: tu gateway real
+              gatewayMerchantId: 'exampleMerchantId'
+            }
+          }
+        }],
+        merchantInfo: {
+          merchantId: 'BCR2DN4T5U7PBLZF', // ID de comerciante de Google
+          merchantName: 'El Piñón - Abarrotes'
+        },
+        transactionInfo: {
+          totalPriceStatus: 'FINAL' as const,
+          totalPriceLabel: 'Total',
+          totalPrice: amount.toString(),
+          currencyCode: 'CLP',
+          countryCode: 'CL'
+        },
+        emailRequired: true
+      };
+
+      const paymentData = await paymentsClient.loadPaymentData(paymentDataRequest);
+      
+      console.log('✅ [GOOGLE PAY] Pago autorizado:', paymentData);
+      
+      // Procesar el pago en el backend
+      // TODO: Enviar paymentData.paymentMethodData.tokenizationData.token al backend
+      
+      if (onSuccess) {
+        onSuccess(paymentData);
+      }
       
     } catch (error: any) {
-      console.error('Error processing Google Pay payment:', error);
-      const errorMsg = error.message || 'Error al procesar el pago con Google Pay';
-      setError(errorMsg);
-      if (onError) {
-        onError(errorMsg);
+      console.error('❌ [GOOGLE PAY] Error:', error);
+      
+      if (error.statusCode === 'CANCELED') {
+        setError('Pago cancelado');
+      } else {
+        const errorMsg = error.message || 'Error al procesar el pago con Google Pay';
+        setError(errorMsg);
+        if (onError) {
+          onError(errorMsg);
+        }
       }
     } finally {
       setLoading(false);
     }
   };
+
+  // Si Google Pay no está disponible, no mostrar el botón
+  if (isAvailable === false) {
+    return null;
+  }
+
+  // Mientras se verifica disponibilidad
+  if (isAvailable === null) {
+    return (
+      <Box sx={{ textAlign: 'center', py: 1 }}>
+        <CircularProgress size={20} />
+        <Typography variant="caption" display="block" color="textSecondary">
+          Verificando Google Pay...
+        </Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box>
@@ -105,6 +228,7 @@ const GooglePayButton: React.FC<GooglePayButtonProps> = ({
           fontSize: '0.85rem'
         }}
       >
+        <CheckCircleIcon sx={{ fontSize: 16, color: '#34A853' }} />
         <span>Pago rápido y seguro con Google</span>
       </Box>
     </Box>

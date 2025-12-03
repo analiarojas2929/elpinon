@@ -60,8 +60,8 @@ export const GOOGLE_PAY_CONFIG = {
 export const getBaseCardPaymentMethod = () => ({
   type: 'CARD' as const,
   parameters: {
-    allowedAuthMethods: GOOGLE_PAY_CONFIG.allowedCardAuthMethods,
-    allowedCardNetworks: GOOGLE_PAY_CONFIG.allowedCardNetworks,
+    allowedAuthMethods: GOOGLE_PAY_CONFIG.allowedCardAuthMethods as ('PAN_ONLY' | 'CRYPTOGRAM_3DS')[],
+    allowedCardNetworks: GOOGLE_PAY_CONFIG.allowedCardNetworks as ('VISA' | 'MASTERCARD' | 'AMEX')[],
   },
 });
 

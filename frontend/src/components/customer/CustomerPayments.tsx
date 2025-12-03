@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Box,
   Card,
@@ -17,6 +17,7 @@ import {
   Grid,
   CircularProgress,
   MenuItem,
+  InputAdornment,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
@@ -27,6 +28,7 @@ import StarIcon from '@mui/icons-material/Star';
 import SecurityIcon from '@mui/icons-material/Security';
 import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import PaymentIcon from '@mui/icons-material/Payment';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { useAuth } from '../../context/AuthContext';
 import { 
   getMetodosPago, 
@@ -37,6 +39,188 @@ import {
   MetodoPago,
   getMetodoPagoLabel
 } from '../../services/metodosPago';
+
+// ========== TIPOS DE MARCAS DE TARJETA ==========
+type CardBrand = 'visa' | 'mastercard' | 'amex' | 'discover' | 'diners' | 'jcb' | 'unionpay' | 'maestro' | 'unknown';
+
+interface CardBrandInfo {
+  name: string;
+  color: string;
+  bgColor: string;
+  icon: string;
+  cvvLength: number;
+  maxLength: number;
+}
+
+// ========== INFORMACIÓN DE MARCAS DE TARJETA ==========
+const CARD_BRANDS: Record<CardBrand, CardBrandInfo> = {
+  visa: {
+    name: 'Visa',
+    color: '#1A1F71',
+    bgColor: '#1A1F71',
+    icon: '💳',
+    cvvLength: 3,
+    maxLength: 16
+  },
+  mastercard: {
+    name: 'Mastercard',
+    color: '#EB001B',
+    bgColor: 'linear-gradient(135deg, #EB001B 0%, #F79E1B 100%)',
+    icon: '💳',
+    cvvLength: 3,
+    maxLength: 16
+  },
+  amex: {
+    name: 'American Express',
+    color: '#006FCF',
+    bgColor: '#006FCF',
+    icon: '💳',
+    cvvLength: 4,
+    maxLength: 15
+  },
+  discover: {
+    name: 'Discover',
+    color: '#FF6000',
+    bgColor: '#FF6000',
+    icon: '💳',
+    cvvLength: 3,
+    maxLength: 16
+  },
+  diners: {
+    name: 'Diners Club',
+    color: '#0079BE',
+    bgColor: '#0079BE',
+    icon: '💳',
+    cvvLength: 3,
+    maxLength: 14
+  },
+  jcb: {
+    name: 'JCB',
+    color: '#0E4C96',
+    bgColor: 'linear-gradient(135deg, #0E4C96 0%, #BC9B1A 100%)',
+    icon: '💳',
+    cvvLength: 3,
+    maxLength: 16
+  },
+  unionpay: {
+    name: 'UnionPay',
+    color: '#E21836',
+    bgColor: 'linear-gradient(135deg, #E21836 0%, #002B5C 100%)',
+    icon: '💳',
+    cvvLength: 3,
+    maxLength: 19
+  },
+  maestro: {
+    name: 'Maestro',
+    color: '#0066CC',
+    bgColor: 'linear-gradient(135deg, #0066CC 0%, #CC0000 100%)',
+    icon: '💳',
+    cvvLength: 3,
+    maxLength: 19
+  },
+  unknown: {
+    name: 'Tarjeta',
+    color: '#666666',
+    bgColor: '#666666',
+    icon: '💳',
+    cvvLength: 3,
+    maxLength: 19
+  }
+};
+
+// ========== FUNCIÓN PARA DETECTAR MARCA DE TARJETA ==========
+const detectCardBrand = (cardNumber: string): CardBrand => {
+  // Limpiar el número de tarjeta
+  const cleanNumber = cardNumber.replace(/[\s-]/g, '');
+  
+  if (!cleanNumber || cleanNumber.length < 1) return 'unknown';
+  
+  // Visa: Comienza con 4
+  if (/^4/.test(cleanNumber)) return 'visa';
+  
+  // Mastercard: Comienza con 51-55 o 2221-2720
+  if (/^5[1-5]/.test(cleanNumber) || /^2(22[1-9]|2[3-9]\d|[3-6]\d{2}|7[01]\d|720)/.test(cleanNumber)) return 'mastercard';
+  
+  // American Express: Comienza con 34 o 37
+  if (/^3[47]/.test(cleanNumber)) return 'amex';
+  
+  // Discover: Comienza con 6011, 622126-622925, 644-649, 65
+  if (/^(6011|65|64[4-9]|622(12[6-9]|1[3-9]\d|[2-8]\d{2}|9[01]\d|92[0-5]))/.test(cleanNumber)) return 'discover';
+  
+  // Diners Club: Comienza con 300-305, 309, 36, 38, 39
+  if (/^(30[0-5]|309|36|3[89])/.test(cleanNumber)) return 'diners';
+  
+  // JCB: Comienza con 3528-3589
+  if (/^35(2[89]|[3-8]\d)/.test(cleanNumber)) return 'jcb';
+  
+  // UnionPay: Comienza con 62 (excepto los rangos de Discover)
+  if (/^62(?!(2(12[6-9]|1[3-9]\d|[2-8]\d{2}|9[01]\d|92[0-5])))/.test(cleanNumber)) return 'unionpay';
+  
+  // Maestro: Comienza con 50, 56-69
+  if (/^(50|5[6-9]|6[0-9])/.test(cleanNumber) && !/^(6011|65|64[4-9])/.test(cleanNumber)) return 'maestro';
+  
+  return 'unknown';
+};
+
+// ========== COMPONENTE VISUAL DE MARCA DE TARJETA ==========
+const CardBrandBadge: React.FC<{ brand: CardBrand; size?: 'small' | 'medium' | 'large' }> = ({ brand, size = 'medium' }) => {
+  const brandInfo = CARD_BRANDS[brand];
+  const sizes = {
+    small: { width: 40, height: 26, fontSize: '0.6rem' },
+    medium: { width: 56, height: 35, fontSize: '0.7rem' },
+    large: { width: 70, height: 44, fontSize: '0.8rem' }
+  };
+  const sizeConfig = sizes[size];
+  
+  if (brand === 'unknown') {
+    return (
+      <Box sx={{
+        width: sizeConfig.width,
+        height: sizeConfig.height,
+        borderRadius: '4px',
+        bgcolor: '#f0f0f0',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        border: '1px solid #ddd'
+      }}>
+        <CreditCardIcon sx={{ fontSize: sizeConfig.fontSize === '0.6rem' ? 16 : 20, color: '#999' }} />
+      </Box>
+    );
+  }
+  
+  return (
+    <Box sx={{
+      width: sizeConfig.width,
+      height: sizeConfig.height,
+      borderRadius: '6px',
+      background: brandInfo.bgColor,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      color: 'white',
+      fontWeight: 'bold',
+      fontSize: sizeConfig.fontSize,
+      letterSpacing: '0.5px',
+      boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+      textTransform: 'uppercase'
+    }}>
+      {brand === 'visa' && 'VISA'}
+      {brand === 'mastercard' && (
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: '#EB001B', mr: '-4px' }} />
+          <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: '#F79E1B' }} />
+        </Box>
+      )}
+      {brand === 'amex' && 'AMEX'}
+      {brand === 'discover' && 'DISC'}
+      {brand === 'diners' && 'DC'}
+      {brand === 'jcb' && 'JCB'}
+      {brand === 'unionpay' && 'UP'}
+      {brand === 'maestro' && 'Maestro'}
+    </Box>
+  );
+};
 
 const PaymentCard = styled(Card)({
   borderRadius: '15px',
@@ -156,11 +340,16 @@ const CustomerPayments: React.FC = () => {
   const [cardNumber, setCardNumber] = useState('');
   const [cvv, setCvv] = useState('');
   const [showMPHelp, setShowMPHelp] = useState(false);
+  const [googlePayLoading, setGooglePayLoading] = useState(false);
   const [snackbar, setSnackbar] = useState({
     open: false,
     message: '',
     severity: 'success' as 'success' | 'error' | 'warning' | 'info'
   });
+
+  // Detectar marca de tarjeta automáticamente
+  const detectedCardBrand = useMemo(() => detectCardBrand(cardNumber), [cardNumber]);
+  const cardBrandInfo = CARD_BRANDS[detectedCardBrand];
 
   // Cargar métodos de pago desde Django
   useEffect(() => {
@@ -385,82 +574,165 @@ const CustomerPayments: React.FC = () => {
   };
 
   const handleGooglePaySetup = async () => {
-    // TODO: Implementar servicio de Google Pay
-    setSnackbar({
-      open: true,
-      message: '⚠️ Google Pay no está disponible aún. Próximamente...',
-      severity: 'warning'
-    });
-    
-    /* try {
-      console.log('🔍 Verificando disponibilidad de Google Pay...');
+    if (!user) {
+      setSnackbar({
+        open: true,
+        message: '❌ Debes iniciar sesión para vincular Google Pay',
+        severity: 'error'
+      });
+      return;
+    }
+
+    setGooglePayLoading(true);
+    setOptionsDialogOpen(false);
+
+    try {
+      console.log('🔍 [GOOGLE PAY] Verificando disponibilidad...');
       
-      const isAvailable = await checkGooglePayAvailability();
+      // Verificar si Google Pay está disponible en el navegador
+      if (typeof window === 'undefined' || !window.google?.payments?.api) {
+        // Cargar el script de Google Pay si no está cargado
+        console.log('📦 [GOOGLE PAY] Cargando API de Google Pay...');
+        
+        await new Promise<void>((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://pay.google.com/gp/p/js/pay.js';
+          script.async = true;
+          script.onload = () => resolve();
+          script.onerror = () => reject(new Error('No se pudo cargar Google Pay'));
+          document.body.appendChild(script);
+        });
+        
+        // Esperar a que la API esté lista
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+
+      // Crear cliente de pagos de Google
+      const paymentsClient = new window.google.payments.api.PaymentsClient({
+        environment: 'TEST' // Cambiar a 'PRODUCTION' en producción
+      });
+
+      // Verificar si Google Pay está disponible
+      const isReadyToPayRequest = {
+        apiVersion: 2,
+        apiVersionMinor: 0,
+        allowedPaymentMethods: [{
+          type: 'CARD' as const,
+          parameters: {
+            allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'] as ('PAN_ONLY' | 'CRYPTOGRAM_3DS')[],
+            allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX'] as ('VISA' | 'MASTERCARD' | 'AMEX')[]
+          }
+        }]
+      };
+
+      const response = await paymentsClient.isReadyToPay(isReadyToPayRequest);
       
-      if (!isAvailable) {
+      if (!response.result) {
         setSnackbar({
           open: true,
-          message: '❌ Google Pay no está disponible en este dispositivo',
+          message: '❌ Google Pay no está disponible en este dispositivo o navegador',
           severity: 'error'
         });
+        setGooglePayLoading(false);
         return;
       }
 
-      console.log('✅ Google Pay disponible');
-      
-      // Crear cliente de Google Pay
-      const paymentsClient = createPaymentsClient();
-      
-      // Solicitar tokenización (solo para vincular, monto mínimo)
-      const paymentDataRequest = getPaymentDataRequest(1); // $1 para verificación
-      
-      console.log('📱 Mostrando diálogo de Google Pay para vincular cuenta...');
-      
+      console.log('✅ [GOOGLE PAY] Disponible, iniciando vinculación...');
+
+      // Configurar la solicitud de pago
+      const paymentDataRequest = {
+        apiVersion: 2,
+        apiVersionMinor: 0,
+        allowedPaymentMethods: [{
+          type: 'CARD' as const,
+          parameters: {
+            allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'] as ('PAN_ONLY' | 'CRYPTOGRAM_3DS')[],
+            allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX'] as ('VISA' | 'MASTERCARD' | 'AMEX')[]
+          },
+          tokenizationSpecification: {
+            type: 'PAYMENT_GATEWAY' as const,
+            parameters: {
+              gateway: 'example', // En producción: tu gateway (mercadopago, stripe, etc.)
+              gatewayMerchantId: 'exampleMerchantId'
+            }
+          }
+        }],
+        merchantInfo: {
+          merchantId: 'BCR2DN4T5U7PBLZF', // ID de comerciante de Google (obtener de Google Pay Console)
+          merchantName: 'El Piñón - Abarrotes'
+        },
+        transactionInfo: {
+          totalPriceStatus: 'FINAL' as const,
+          totalPriceLabel: 'Verificación',
+          totalPrice: '1.00',
+          currencyCode: 'CLP',
+          countryCode: 'CL'
+        },
+        emailRequired: true
+      };
+
+      // Solicitar datos de pago
       const paymentData = await paymentsClient.loadPaymentData(paymentDataRequest);
       
-      console.log('✅ Cuenta de Google Pay vinculada:', paymentData);
+      console.log('✅ [GOOGLE PAY] Datos obtenidos:', paymentData);
       
-      // Extraer información del pago
-      const paymentToken = paymentData.paymentMethodData.tokenizationData.token;
-      const cardInfo = paymentData.paymentMethodData.info;
-      
-      // Auto-completar formulario con datos de Google Pay
+      // Extraer información
+      const paymentMethodData = paymentData.paymentMethodData;
+      const cardInfo = paymentMethodData.info;
+      const email = paymentData.email || user.email;
+
+      // Configurar el formulario con los datos de Google Pay
       setFormData({
         tipo: 'google_pay',
-        banco: '',
+        banco: cardInfo.cardNetwork || 'Google Pay',
         ultimos_digitos: cardInfo.cardDetails || '****',
-        titular: user?.email || '',
+        titular: user.email || '',
         mes_expiracion: '',
         anio_expiracion: '',
-        es_principal: false,
-        apodo: `Google Pay - ${cardInfo.cardNetwork || 'Tarjeta'}`,
-        email_wallet: user?.email || '',
+        es_principal: paymentMethods.length === 0,
+        apodo: `Google Pay (${cardInfo.cardNetwork || 'Tarjeta'} ****${cardInfo.cardDetails || ''})`,
+        email_wallet: email,
         verificado: true,
       });
-      
+
       setDialogOpen(true);
       
       setSnackbar({
         open: true,
-        message: '✅ Cuenta de Google Pay vinculada exitosamente',
+        message: '✅ Cuenta de Google Pay vinculada. Completa los datos para guardar.',
         severity: 'success'
       });
       
     } catch (error: any) {
-      console.error('❌ Error al vincular Google Pay:', error);
+      console.error('❌ [GOOGLE PAY] Error:', error);
       
-      // Si el usuario cancela, no mostrar error
-      if (error.statusCode === 'CANCELED') {
-        console.log('Usuario canceló la vinculación de Google Pay');
-        return;
+      // Si el usuario cancela, no mostrar error agresivo
+      if (error.statusCode === 'CANCELED' || error.message?.includes('cancel')) {
+        setSnackbar({
+          open: true,
+          message: '⚠️ Vinculación cancelada',
+          severity: 'warning'
+        });
+      } else {
+        // Para otros errores, ofrecer alternativa manual
+        setFormData(prev => ({
+          ...prev,
+          tipo: 'google_pay',
+          email_wallet: user?.email || '',
+          verificado: false,
+          apodo: 'Google Pay'
+        }));
+        setDialogOpen(true);
+        
+        setSnackbar({
+          open: true,
+          message: '⚠️ No se pudo conectar con Google Pay. Puedes vincular manualmente.',
+          severity: 'warning'
+        });
       }
-      
-      setSnackbar({
-        open: true,
-        message: `❌ Error al vincular Google Pay: ${error.message || 'Error desconocido'}`,
-        severity: 'error'
-      });
-    } */
+    } finally {
+      setGooglePayLoading(false);
+    }
   };
 
   const handleMercadoPagoSetup = async () => {
@@ -770,17 +1042,24 @@ const CustomerPayments: React.FC = () => {
           return;
         }
 
-        if (!cvv || cvv.length < 3 || cvv.length > 4) {
+        // Validar CVV según marca de tarjeta
+        const expectedCvvLength = cardBrandInfo.cvvLength;
+        if (!cvv || cvv.length !== expectedCvvLength) {
           setSnackbar({
             open: true,
-            message: '⚠️ CVV inválido (3 o 4 dígitos)',
+            message: `⚠️ CVV inválido (${expectedCvvLength} dígitos para ${cardBrandInfo.name})`,
             severity: 'error'
           });
           return;
         }
 
-        // Guardar solo últimos 4 dígitos
+        // Guardar últimos 4 dígitos y marca detectada
         formData.ultimos_digitos = cleanCardNumber.slice(-4);
+        
+        // Guardar la marca detectada en el campo banco si no hay banco seleccionado
+        if (!formData.banco && detectedCardBrand !== 'unknown') {
+          formData.banco = cardBrandInfo.name;
+        }
       }
 
       // Validar fecha de expiración
@@ -1001,11 +1280,48 @@ const CustomerPayments: React.FC = () => {
                     <Box sx={{ 
                       mt: 2, 
                       p: 2, 
-                      bgcolor: '#f5f5f5', 
-                      borderRadius: '10px',
-                      fontFamily: 'monospace'
+                      background: method.banco?.toLowerCase().includes('visa') 
+                        ? 'linear-gradient(135deg, #1A1F71 0%, #3B5998 100%)'
+                        : method.banco?.toLowerCase().includes('mastercard')
+                          ? 'linear-gradient(135deg, #EB001B 0%, #F79E1B 100%)'
+                          : method.banco?.toLowerCase().includes('amex') || method.banco?.toLowerCase().includes('american')
+                            ? 'linear-gradient(135deg, #006FCF 0%, #00A1EB 100%)'
+                            : 'linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%)',
+                      borderRadius: '12px',
+                      color: 'white',
+                      position: 'relative',
+                      overflow: 'hidden',
+                      boxShadow: '0 4px 15px rgba(0,0,0,0.2)'
                     }}>
-                      <Typography variant="h6" sx={{ letterSpacing: 2 }}>
+                      {/* Patrón decorativo */}
+                      <Box sx={{
+                        position: 'absolute',
+                        top: -20,
+                        right: -20,
+                        width: 100,
+                        height: 100,
+                        borderRadius: '50%',
+                        bgcolor: 'rgba(255,255,255,0.1)'
+                      }} />
+                      
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                        <Typography variant="caption" sx={{ opacity: 0.8, textTransform: 'uppercase', letterSpacing: 1 }}>
+                          {method.tipo === 'tarjeta_credito' ? 'Crédito' : 'Débito'}
+                        </Typography>
+                        {/* Badge de marca detectada por banco */}
+                        <Box sx={{ 
+                          bgcolor: 'rgba(255,255,255,0.2)', 
+                          px: 1.5, 
+                          py: 0.5, 
+                          borderRadius: '4px',
+                          fontWeight: 'bold',
+                          fontSize: '0.75rem'
+                        }}>
+                          {method.banco?.toUpperCase() || 'TARJETA'}
+                        </Box>
+                      </Box>
+                      
+                      <Typography variant="h5" sx={{ letterSpacing: 3, fontFamily: 'monospace', fontWeight: 'bold' }}>
                         •••• •••• •••• {method.ultimos_digitos}
                       </Typography>
                     </Box>
@@ -1206,14 +1522,23 @@ const CustomerPayments: React.FC = () => {
                 sx={{
                   padding: { xs: '12px 16px', sm: '16px 24px' },
                   fontSize: { xs: '14px', sm: '16px' },
-                  gap: { xs: '8px', sm: '12px' }
+                  gap: { xs: '8px', sm: '12px' },
+                  opacity: googlePayLoading ? 0.7 : 1,
+                  pointerEvents: googlePayLoading ? 'none' : 'auto'
                 }}
               >
-                <PaymentIcon sx={{ fontSize: { xs: 22, sm: 28 } }} />
+                {googlePayLoading ? (
+                  <CircularProgress size={22} sx={{ color: 'white' }} />
+                ) : (
+                  <PaymentIcon sx={{ fontSize: { xs: 22, sm: 28 } }} />
+                )}
                 <Typography sx={{ fontWeight: 'bold', fontSize: { xs: '14px', sm: '18px' } }}>
-                  Pagar con Google Pay
+                  {googlePayLoading ? 'Conectando...' : 'Vincular Google Pay'}
                 </Typography>
               </PaymentOptionButton>
+              <Typography variant="caption" color="textSecondary" sx={{ display: 'block', textAlign: 'center', mt: 0.5 }}>
+                Pago rápido y seguro con tu cuenta de Google
+              </Typography>
             </Grid>
 
             {/* Botón Mercado Pago */}
@@ -1229,9 +1554,12 @@ const CustomerPayments: React.FC = () => {
               >
                 <AccountBalanceWalletIcon sx={{ fontSize: { xs: 22, sm: 28 } }} />
                 <Typography sx={{ fontWeight: 'bold', fontSize: { xs: '14px', sm: '18px' } }}>
-                  Pagar con Mercado Pago
+                  Vincular Mercado Pago
                 </Typography>
               </PaymentOptionButton>
+              <Typography variant="caption" color="textSecondary" sx={{ display: 'block', textAlign: 'center', mt: 0.5 }}>
+                Paga con tu saldo o tarjetas guardadas en Mercado Pago
+              </Typography>
             </Grid>
 
             <Grid size={{ xs: 12 }}>
@@ -1504,45 +1832,78 @@ const CustomerPayments: React.FC = () => {
                 {!editingMethod && (
                   <>
                     <Grid size={{ xs: 12 }}>
-                      <TextField
-                        fullWidth
-                        label="Número de tarjeta *"
-                        value={cardNumber}
-                        onChange={handleCardNumberChange}
-                        placeholder="1234 5678 9012 3456"
-                        inputProps={{ maxLength: 19 }}
-                        helperText="Solo se guardarán los últimos 4 dígitos"
-                        sx={{
-                          '& .MuiOutlinedInput-root': {
-                            borderRadius: { xs: '10px', sm: '12px' },
-                            backgroundColor: '#f8f9fa',
-                            fontSize: { xs: '0.875rem', sm: '1rem' },
-                            '&:hover': {
-                              backgroundColor: '#ffffff',
-                            },
-                            '&.Mui-focused': {
-                              backgroundColor: '#ffffff',
-                            }
-                          },
-                          '& .MuiInputLabel-root': {
-                            fontSize: { xs: '0.875rem', sm: '1rem' }
-                          },
-                          '& .MuiFormHelperText-root': {
-                            fontSize: { xs: '0.65rem', sm: '0.75rem' }
+                      <Box sx={{ position: 'relative' }}>
+                        <TextField
+                          fullWidth
+                          label="Número de tarjeta *"
+                          value={cardNumber}
+                          onChange={handleCardNumberChange}
+                          placeholder="1234 5678 9012 3456"
+                          inputProps={{ maxLength: cardBrandInfo.maxLength + 3 }} // +3 para espacios
+                          helperText={
+                            detectedCardBrand !== 'unknown' 
+                              ? `✅ ${cardBrandInfo.name} detectada - Solo se guardarán los últimos 4 dígitos`
+                              : 'Solo se guardarán los últimos 4 dígitos'
                           }
-                        }}
-                      />
+                          InputProps={{
+                            endAdornment: (
+                              <InputAdornment position="end">
+                                <CardBrandBadge brand={detectedCardBrand} size="medium" />
+                              </InputAdornment>
+                            )
+                          }}
+                          sx={{
+                            '& .MuiOutlinedInput-root': {
+                              borderRadius: { xs: '10px', sm: '12px' },
+                              backgroundColor: '#f8f9fa',
+                              fontSize: { xs: '0.875rem', sm: '1rem' },
+                              '&:hover': {
+                                backgroundColor: '#ffffff',
+                              },
+                              '&.Mui-focused': {
+                                backgroundColor: '#ffffff',
+                              }
+                            },
+                            '& .MuiInputLabel-root': {
+                              fontSize: { xs: '0.875rem', sm: '1rem' }
+                            },
+                            '& .MuiFormHelperText-root': {
+                              fontSize: { xs: '0.65rem', sm: '0.75rem' },
+                              color: detectedCardBrand !== 'unknown' ? '#2e7d32' : 'inherit'
+                            }
+                          }}
+                        />
+                        
+                        {/* Mostrar marcas de tarjeta aceptadas */}
+                        {cardNumber.length === 0 && (
+                          <Box sx={{ 
+                            display: 'flex', 
+                            gap: 1, 
+                            mt: 1, 
+                            justifyContent: 'flex-start',
+                            flexWrap: 'wrap'
+                          }}>
+                            <Typography variant="caption" color="textSecondary" sx={{ width: '100%', mb: 0.5 }}>
+                              Tarjetas aceptadas:
+                            </Typography>
+                            <CardBrandBadge brand="visa" size="small" />
+                            <CardBrandBadge brand="mastercard" size="small" />
+                            <CardBrandBadge brand="amex" size="small" />
+                            <CardBrandBadge brand="diners" size="small" />
+                          </Box>
+                        )}
+                      </Box>
                     </Grid>
 
                     <Grid size={{ xs: 12, sm: 6 }}>
                       <TextField
                         fullWidth
-                        label="CVV *"
+                        label={`CVV * (${cardBrandInfo.cvvLength} dígitos)`}
                         value={cvv}
                         onChange={handleCvvChange}
                         type="password"
-                        placeholder="123"
-                        inputProps={{ maxLength: 4 }}
+                        placeholder={detectedCardBrand === 'amex' ? '1234' : '123'}
+                        inputProps={{ maxLength: cardBrandInfo.cvvLength }}
                         helperText="No se guarda, solo para validación"
                         sx={{
                           '& .MuiOutlinedInput-root': {

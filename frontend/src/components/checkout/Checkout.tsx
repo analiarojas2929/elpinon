@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Box,
   Container,
@@ -33,6 +33,7 @@ import {
   DialogActions,
   TextField,
   MenuItem,
+  InputAdornment,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
@@ -68,6 +69,119 @@ import {
   MetodoPago,
 } from '../../services/pedidos';
 import { Region, Comuna, getRegiones, getComunas, getComunasByRegion as getComunasByRegionAPI } from '../../services/regiones';
+
+// ========== TIPOS DE MARCAS DE TARJETA ==========
+type CardBrand = 'visa' | 'mastercard' | 'amex' | 'discover' | 'diners' | 'jcb' | 'unionpay' | 'maestro' | 'unknown';
+
+interface CardBrandInfo {
+  name: string;
+  color: string;
+  bgColor: string;
+  cvvLength: number;
+  maxLength: number;
+}
+
+// ========== INFORMACIÓN DE MARCAS DE TARJETA ==========
+const CARD_BRANDS: Record<CardBrand, CardBrandInfo> = {
+  visa: { name: 'Visa', color: '#1A1F71', bgColor: '#1A1F71', cvvLength: 3, maxLength: 16 },
+  mastercard: { name: 'Mastercard', color: '#EB001B', bgColor: 'linear-gradient(135deg, #EB001B 0%, #F79E1B 100%)', cvvLength: 3, maxLength: 16 },
+  amex: { name: 'American Express', color: '#006FCF', bgColor: '#006FCF', cvvLength: 4, maxLength: 15 },
+  discover: { name: 'Discover', color: '#FF6000', bgColor: '#FF6000', cvvLength: 3, maxLength: 16 },
+  diners: { name: 'Diners Club', color: '#0079BE', bgColor: '#0079BE', cvvLength: 3, maxLength: 14 },
+  jcb: { name: 'JCB', color: '#0E4C96', bgColor: 'linear-gradient(135deg, #0E4C96 0%, #BC9B1A 100%)', cvvLength: 3, maxLength: 16 },
+  unionpay: { name: 'UnionPay', color: '#E21836', bgColor: 'linear-gradient(135deg, #E21836 0%, #002B5C 100%)', cvvLength: 3, maxLength: 19 },
+  maestro: { name: 'Maestro', color: '#0066CC', bgColor: 'linear-gradient(135deg, #0066CC 0%, #CC0000 100%)', cvvLength: 3, maxLength: 19 },
+  unknown: { name: 'Tarjeta', color: '#666666', bgColor: '#666666', cvvLength: 3, maxLength: 19 }
+};
+
+// ========== FUNCIÓN PARA DETECTAR MARCA DE TARJETA ==========
+const detectCardBrand = (cardNumber: string): CardBrand => {
+  const cleanNumber = cardNumber.replace(/[\s-]/g, '');
+  if (!cleanNumber || cleanNumber.length < 1) return 'unknown';
+  
+  if (/^4/.test(cleanNumber)) return 'visa';
+  if (/^5[1-5]/.test(cleanNumber) || /^2(22[1-9]|2[3-9]\d|[3-6]\d{2}|7[01]\d|720)/.test(cleanNumber)) return 'mastercard';
+  if (/^3[47]/.test(cleanNumber)) return 'amex';
+  if (/^(6011|65|64[4-9]|622(12[6-9]|1[3-9]\d|[2-8]\d{2}|9[01]\d|92[0-5]))/.test(cleanNumber)) return 'discover';
+  if (/^(30[0-5]|309|36|3[89])/.test(cleanNumber)) return 'diners';
+  if (/^35(2[89]|[3-8]\d)/.test(cleanNumber)) return 'jcb';
+  if (/^62(?!(2(12[6-9]|1[3-9]\d|[2-8]\d{2}|9[01]\d|92[0-5])))/.test(cleanNumber)) return 'unionpay';
+  if (/^(50|5[6-9]|6[0-9])/.test(cleanNumber) && !/^(6011|65|64[4-9])/.test(cleanNumber)) return 'maestro';
+  
+  return 'unknown';
+};
+
+// ========== COMPONENTE VISUAL DE MARCA DE TARJETA ==========
+const CardBrandBadge: React.FC<{ brand: CardBrand; size?: 'small' | 'medium' | 'large' }> = ({ brand, size = 'medium' }) => {
+  const brandInfo = CARD_BRANDS[brand];
+  const sizes = {
+    small: { width: 40, height: 26, fontSize: '0.6rem' },
+    medium: { width: 56, height: 35, fontSize: '0.7rem' },
+    large: { width: 70, height: 44, fontSize: '0.8rem' }
+  };
+  const sizeConfig = sizes[size];
+  
+  if (brand === 'unknown') {
+    return (
+      <Box sx={{
+        width: sizeConfig.width,
+        height: sizeConfig.height,
+        borderRadius: '4px',
+        bgcolor: '#f0f0f0',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        border: '1px solid #ddd'
+      }}>
+        <CreditCardIcon sx={{ fontSize: sizeConfig.fontSize === '0.6rem' ? 16 : 20, color: '#999' }} />
+      </Box>
+    );
+  }
+  
+  return (
+    <Box sx={{
+      width: sizeConfig.width,
+      height: sizeConfig.height,
+      borderRadius: '6px',
+      background: brandInfo.bgColor,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      color: 'white',
+      fontWeight: 'bold',
+      fontSize: sizeConfig.fontSize,
+      letterSpacing: '0.5px',
+      boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+      textTransform: 'uppercase'
+    }}>
+      {brand === 'visa' && 'VISA'}
+      {brand === 'mastercard' && (
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: '#EB001B', mr: '-4px' }} />
+          <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: '#F79E1B' }} />
+        </Box>
+      )}
+      {brand === 'amex' && 'AMEX'}
+      {brand === 'discover' && 'DISC'}
+      {brand === 'diners' && 'DC'}
+      {brand === 'jcb' && 'JCB'}
+      {brand === 'unionpay' && 'UP'}
+      {brand === 'maestro' && 'Maestro'}
+    </Box>
+  );
+};
+
+// ========== FUNCIÓN PARA DETECTAR MARCA DESDE ÚLTIMOS 4 DÍGITOS Y BANCO ==========
+const detectBrandFromCard = (ultimos_digitos?: string, banco?: string): CardBrand => {
+  // Intentar detectar por banco si está disponible
+  if (banco) {
+    const bancoLower = banco.toLowerCase();
+    if (bancoLower.includes('visa')) return 'visa';
+    if (bancoLower.includes('mastercard') || bancoLower.includes('master')) return 'mastercard';
+    if (bancoLower.includes('amex') || bancoLower.includes('american')) return 'amex';
+  }
+  return 'unknown';
+};
 
 // Helper functions locales
 const formatPrice = (price: number): string => {
@@ -960,7 +1074,10 @@ const Checkout: React.FC = () => {
                             <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', gap: 2 }}>
                               {(metodo.tipo === 'tarjeta_credito' || metodo.tipo === 'tarjeta_debito') ? (
                                 <>
-                                  <CreditCardIcon sx={{ color: '#2e5a33', fontSize: 32 }} />
+                                  <CardBrandBadge 
+                                    brand={detectBrandFromCard(metodo.ultimos_digitos, metodo.banco)} 
+                                    size="medium" 
+                                  />
                                   <Box sx={{ flex: 1 }}>
                                     <Typography variant="body1" sx={{ fontWeight: 'bold' }}>
                                       {metodo.apodo || metodo.banco}
@@ -972,7 +1089,20 @@ const Checkout: React.FC = () => {
                                 </>
                               ) : metodo.tipo === 'google_pay' ? (
                                 <>
-                                  <AccountBalanceWalletIcon sx={{ color: '#4285F4', fontSize: 32 }} />
+                                  <Box sx={{
+                                    width: 56,
+                                    height: 35,
+                                    borderRadius: '6px',
+                                    bgcolor: '#000',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+                                  }}>
+                                    <Typography sx={{ color: 'white', fontWeight: 'bold', fontSize: '0.65rem' }}>
+                                      G Pay
+                                    </Typography>
+                                  </Box>
                                   <Box sx={{ flex: 1 }}>
                                     <Typography variant="body1" sx={{ fontWeight: 'bold' }}>
                                       Google Pay
@@ -984,7 +1114,20 @@ const Checkout: React.FC = () => {
                                 </>
                               ) : (
                                 <>
-                                  <PaymentIcon sx={{ color: '#009ee3', fontSize: 32 }} />
+                                  <Box sx={{
+                                    width: 56,
+                                    height: 35,
+                                    borderRadius: '6px',
+                                    bgcolor: '#00a8ff',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+                                  }}>
+                                    <Typography sx={{ color: 'white', fontWeight: 'bold', fontSize: '0.55rem' }}>
+                                      MP
+                                    </Typography>
+                                  </Box>
                                   <Box sx={{ flex: 1 }}>
                                     <Typography variant="body1" sx={{ fontWeight: 'bold' }}>
                                       MercadoPago
