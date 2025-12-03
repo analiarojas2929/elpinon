@@ -13,6 +13,20 @@ logger = logging.getLogger(__name__)
 SENDGRID_API_KEY = os.getenv('SENDGRID_API_KEY', '')
 
 
+def formatear_clp(valor):
+    """
+    Formatea un valor a pesos chilenos (CLP) sin decimales
+    Ejemplo: 1500.00 -> $1.500
+    """
+    try:
+        # Convertir a entero para quitar decimales
+        valor_int = int(float(valor))
+        # Formatear con separador de miles (punto)
+        return f"${valor_int:,}".replace(',', '.')
+    except (ValueError, TypeError):
+        return f"${valor}"
+
+
 def enviar_con_sendgrid_api(to_email, subject, html_content, text_content=None):
     """
     Envía email usando la API HTTP de SendGrid (no SMTP)
@@ -212,8 +226,8 @@ def enviar_email_cambio_estado(pedido):
                 <tr>
                     <td style="padding: 12px 15px; border-bottom: 1px solid #eee; font-size: 14px;">{producto_nombre}</td>
                     <td style="padding: 12px 15px; border-bottom: 1px solid #eee; text-align: center; font-size: 14px;">{cantidad}</td>
-                    <td style="padding: 12px 15px; border-bottom: 1px solid #eee; text-align: right; font-size: 14px;">${precio_unitario:.2f}</td>
-                    <td style="padding: 12px 15px; border-bottom: 1px solid #eee; text-align: right; font-weight: 600; font-size: 14px;">${subtotal:.2f}</td>
+                    <td style="padding: 12px 15px; border-bottom: 1px solid #eee; text-align: right; font-size: 14px;">{formatear_clp(precio_unitario)}</td>
+                    <td style="padding: 12px 15px; border-bottom: 1px solid #eee; text-align: right; font-weight: 600; font-size: 14px;">{formatear_clp(subtotal)}</td>
                 </tr>
             """
 
@@ -394,7 +408,7 @@ def enviar_email_cambio_estado(pedido):
                                             <tfoot>
                                                 <tr style="background: linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%);">
                                                     <td colspan="3" style="padding: 15px; text-align: right; color: #ffffff; font-size: 16px; font-weight: 600;">Total a Pagar:</td>
-                                                    <td style="padding: 15px; text-align: right; color: #ffffff; font-size: 20px; font-weight: 700;">${context['total']:.2f}</td>
+                                                    <td style="padding: 15px; text-align: right; color: #ffffff; font-size: 20px; font-weight: 700;">{formatear_clp(context['total'])}</td>
                                                 </tr>
                                             </tfoot>
                                         </table>
@@ -497,7 +511,7 @@ Código de Seguimiento: {context['codigo_seguimiento']}
 
 Detalles del Pedido:
 - Número: #{context['numero_pedido']}
-- Total: ${context['total']:.2f}
+- Total: {formatear_clp(context['total'])}
 - Método de Pago: {context['metodo_pago']}
 - Dirección: {context['direccion_entrega']}
 
