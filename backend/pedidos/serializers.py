@@ -252,18 +252,24 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
         return PedidoOnlineSerializer(instance, context=self.context).data
 
 class PedidoOnlineListSerializer(serializers.ModelSerializer):
-    """Serializer simplificado para listados"""
-    cliente_nombre = serializers.CharField(source='cliente.nombre', read_only=True)
+    """Serializer para listados con datos completos del cliente"""
+    cliente_detalle = ClienteSerializer(source='cliente', read_only=True)
+    direccion_entrega_detalle = DireccionEntregaSerializer(source='direccion_entrega', read_only=True)
     repartidor_nombre = serializers.CharField(source='repartidor.nombre_completo', read_only=True)
     estado_display = serializers.ReadOnlyField()
     items_count = serializers.SerializerMethodField()
+    items = DetallePedidoOnlineSerializer(many=True, read_only=True)
     
     class Meta:
         model = PedidoOnline
         fields = [
-            'id', 'numero_pedido', 'cliente_nombre', 'estado', 'estado_display',
-            'total', 'metodo_pago', 'pagado', 'fecha_pedido',
-            'repartidor_nombre', 'items_count'
+            'id', 'numero_pedido', 'codigo_seguimiento',
+            'cliente', 'cliente_detalle', 
+            'direccion_entrega', 'direccion_entrega_detalle',
+            'estado', 'estado_display',
+            'subtotal', 'costo_delivery', 'descuento', 'total', 
+            'metodo_pago', 'pagado', 'fecha_pedido',
+            'repartidor_nombre', 'items_count', 'items'
         ]
     
     def get_items_count(self, obj):
