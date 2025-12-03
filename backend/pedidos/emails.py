@@ -231,16 +231,94 @@ def enviar_email_cambio_estado(pedido):
                 </tr>
             """
 
-        # HTML del correo - Diseño Premium
+        # HTML del correo - Diseño Premium con soporte Dark Mode
         html_content = f"""
         <!DOCTYPE html>
         <html lang="es">
         <head>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <meta name="color-scheme" content="light dark">
+            <meta name="supported-color-schemes" content="light dark">
             <title>{info_estado['titulo']} - El Piñón</title>
+            <style>
+                /* Soporte para modo oscuro */
+                :root {{
+                    color-scheme: light dark;
+                    supported-color-schemes: light dark;
+                }}
+                
+                /* Modo claro (por defecto) */
+                .email-body {{
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                }}
+                .main-container {{
+                    background: #ffffff;
+                }}
+                .content-text {{
+                    color: #1a1a2e;
+                }}
+                .content-secondary {{
+                    color: #666666;
+                }}
+                .info-box {{
+                    background: linear-gradient(135deg, #f8fffe 0%, #f0f9f4 100%);
+                }}
+                .detail-box {{
+                    background: #f8f9fa;
+                }}
+                .table-header {{
+                    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+                }}
+                .table-row {{
+                    border-bottom: 1px solid #eee;
+                }}
+                .timeline-inactive {{
+                    background: #e0e0e0;
+                }}
+                
+                /* Modo oscuro */
+                @media (prefers-color-scheme: dark) {{
+                    .email-body {{
+                        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%) !important;
+                    }}
+                    .main-container {{
+                        background: #1e1e2e !important;
+                    }}
+                    .content-text {{
+                        color: #ffffff !important;
+                    }}
+                    .content-secondary {{
+                        color: #b0b0b0 !important;
+                    }}
+                    .info-box {{
+                        background: linear-gradient(135deg, #252538 0%, #1e2a3a 100%) !important;
+                    }}
+                    .detail-box {{
+                        background: #252538 !important;
+                    }}
+                    .table-header {{
+                        background: linear-gradient(135deg, #252538 0%, #1e2a3a 100%) !important;
+                    }}
+                    .table-row {{
+                        border-bottom: 1px solid #3a3a4a !important;
+                    }}
+                    .table-row td {{
+                        color: #e0e0e0 !important;
+                    }}
+                    .timeline-inactive {{
+                        background: #3a3a4a !important;
+                    }}
+                }}
+            </style>
         </head>
-        <body style="margin: 0; padding: 0; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
+        <body class="email-body" style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
+            
+            <!--[if mso]>
+            <style type="text/css">
+                body, table, td {{font-family: Arial, Helvetica, sans-serif !important;}}
+            </style>
+            <![endif]-->
             
             <!-- Wrapper -->
             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="min-height: 100vh;">
@@ -248,7 +326,7 @@ def enviar_email_cambio_estado(pedido):
                     <td align="center" style="padding: 40px 20px;">
                         
                         <!-- Main Container -->
-                        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width: 600px; width: 100%; background: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);">
+                        <table role="presentation" class="main-container" width="600" cellspacing="0" cellpadding="0" style="max-width: 600px; width: 100%; background: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);">
                             
                             <!-- Header con Logo -->
                             <tr>
@@ -313,20 +391,20 @@ def enviar_email_cambio_estado(pedido):
                                 <td style="padding: 35px 40px;">
                                     
                                     <!-- Saludo -->
-                                    <p style="font-size: 18px; color: #1a1a2e; margin: 0 0 25px 0;">
+                                    <p class="content-text" style="font-size: 18px; color: #1a1a2e; margin: 0 0 25px 0;">
                                         Hola <strong style="color: #2e5a33;">{context['cliente_nombre']}</strong> 👋
                                     </p>
                                     
                                     <!-- Descripción del estado -->
-                                    <div style="background: linear-gradient(135deg, #f8fffe 0%, #f0f9f4 100%); border-radius: 12px; padding: 20px; margin-bottom: 30px; border-left: 4px solid {info_estado['color']};">
-                                        <p style="color: #333; font-size: 15px; line-height: 1.6; margin: 0;">
+                                    <div class="info-box" style="background: linear-gradient(135deg, #f8fffe 0%, #f0f9f4 100%); border-radius: 12px; padding: 20px; margin-bottom: 30px; border-left: 4px solid {info_estado['color']};">
+                                        <p class="content-text" style="color: #333; font-size: 15px; line-height: 1.6; margin: 0;">
                                             {info_estado['descripcion']}
                                         </p>
                                     </div>
                                     
                                     <!-- Timeline de Estados -->
                                     <div style="margin-bottom: 30px;">
-                                        <h3 style="color: #1a1a2e; font-size: 16px; font-weight: 600; margin: 0 0 20px 0; display: flex; align-items: center;">
+                                        <h3 class="content-text" style="color: #1a1a2e; font-size: 16px; font-weight: 600; margin: 0 0 20px 0;">
                                             <span style="margin-right: 8px;">📍</span> Seguimiento del Pedido
                                         </h3>
                                         
@@ -337,51 +415,51 @@ def enviar_email_cambio_estado(pedido):
                                                     <div style="width: 40px; height: 40px; border-radius: 50%; background: {'linear-gradient(135deg, #4CAF50, #45a049)' if estado_actual in ['pendiente', 'confirmado', 'preparando', 'en_camino', 'entregado'] else '#e0e0e0'}; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center;">
                                                         <span style="color: white; font-size: 16px;">{'✓' if estado_actual in ['pendiente', 'confirmado', 'preparando', 'en_camino', 'entregado'] else '1'}</span>
                                                     </div>
-                                                    <p style="font-size: 11px; color: {'#4CAF50' if estado_actual in ['pendiente', 'confirmado', 'preparando', 'en_camino', 'entregado'] else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'pendiente' else '400'};">Recibido</p>
+                                                    <p class="content-secondary" style="font-size: 11px; color: {'#4CAF50' if estado_actual in ['pendiente', 'confirmado', 'preparando', 'en_camino', 'entregado'] else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'pendiente' else '400'};">Recibido</p>
                                                 </td>
                                                 <!-- Línea conectora -->
                                                 <td width="5%" style="padding-bottom: 20px;">
-                                                    <div style="height: 3px; background: {'#4CAF50' if estado_actual in ['confirmado', 'preparando', 'en_camino', 'entregado'] else '#e0e0e0'}; border-radius: 2px;"></div>
+                                                    <div class="{'timeline-active' if estado_actual in ['confirmado', 'preparando', 'en_camino', 'entregado'] else 'timeline-inactive'}" style="height: 3px; background: {'#4CAF50' if estado_actual in ['confirmado', 'preparando', 'en_camino', 'entregado'] else '#e0e0e0'}; border-radius: 2px;"></div>
                                                 </td>
                                                 <!-- Paso 2: Confirmado -->
                                                 <td width="20%" align="center" style="padding: 0 5px;">
                                                     <div style="width: 40px; height: 40px; border-radius: 50%; background: {'linear-gradient(135deg, #2196F3, #1976D2)' if estado_actual in ['confirmado', 'preparando', 'en_camino', 'entregado'] else '#e0e0e0'}; margin: 0 auto 8px;">
                                                         <span style="color: white; font-size: 16px; line-height: 40px;">{'✓' if estado_actual in ['confirmado', 'preparando', 'en_camino', 'entregado'] else '2'}</span>
                                                     </div>
-                                                    <p style="font-size: 11px; color: {'#2196F3' if estado_actual in ['confirmado', 'preparando', 'en_camino', 'entregado'] else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'confirmado' else '400'};">Confirmado</p>
+                                                    <p class="content-secondary" style="font-size: 11px; color: {'#2196F3' if estado_actual in ['confirmado', 'preparando', 'en_camino', 'entregado'] else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'confirmado' else '400'};">Confirmado</p>
                                                 </td>
                                                 <!-- Línea conectora -->
                                                 <td width="5%" style="padding-bottom: 20px;">
-                                                    <div style="height: 3px; background: {'#9C27B0' if estado_actual in ['preparando', 'en_camino', 'entregado'] else '#e0e0e0'}; border-radius: 2px;"></div>
+                                                    <div class="{'timeline-active' if estado_actual in ['preparando', 'en_camino', 'entregado'] else 'timeline-inactive'}" style="height: 3px; background: {'#9C27B0' if estado_actual in ['preparando', 'en_camino', 'entregado'] else '#e0e0e0'}; border-radius: 2px;"></div>
                                                 </td>
                                                 <!-- Paso 3: Preparando -->
                                                 <td width="20%" align="center" style="padding: 0 5px;">
                                                     <div style="width: 40px; height: 40px; border-radius: 50%; background: {'linear-gradient(135deg, #9C27B0, #7B1FA2)' if estado_actual in ['preparando', 'en_camino', 'entregado'] else '#e0e0e0'}; margin: 0 auto 8px;">
                                                         <span style="color: white; font-size: 16px; line-height: 40px;">{'✓' if estado_actual in ['preparando', 'en_camino', 'entregado'] else '3'}</span>
                                                     </div>
-                                                    <p style="font-size: 11px; color: {'#9C27B0' if estado_actual in ['preparando', 'en_camino', 'entregado'] else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'preparando' else '400'};">Preparando</p>
+                                                    <p class="content-secondary" style="font-size: 11px; color: {'#9C27B0' if estado_actual in ['preparando', 'en_camino', 'entregado'] else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'preparando' else '400'};">Preparando</p>
                                                 </td>
                                                 <!-- Línea conectora -->
                                                 <td width="5%" style="padding-bottom: 20px;">
-                                                    <div style="height: 3px; background: {'#FF9800' if estado_actual in ['en_camino', 'entregado'] else '#e0e0e0'}; border-radius: 2px;"></div>
+                                                    <div class="{'timeline-active' if estado_actual in ['en_camino', 'entregado'] else 'timeline-inactive'}" style="height: 3px; background: {'#FF9800' if estado_actual in ['en_camino', 'entregado'] else '#e0e0e0'}; border-radius: 2px;"></div>
                                                 </td>
                                                 <!-- Paso 4: En Camino -->
                                                 <td width="20%" align="center" style="padding: 0 5px;">
                                                     <div style="width: 40px; height: 40px; border-radius: 50%; background: {'linear-gradient(135deg, #FF9800, #F57C00)' if estado_actual in ['en_camino', 'entregado'] else '#e0e0e0'}; margin: 0 auto 8px;">
                                                         <span style="color: white; font-size: 16px; line-height: 40px;">{'🚚' if estado_actual in ['en_camino', 'entregado'] else '4'}</span>
                                                     </div>
-                                                    <p style="font-size: 11px; color: {'#FF9800' if estado_actual in ['en_camino', 'entregado'] else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'en_camino' else '400'};">En Camino</p>
+                                                    <p class="content-secondary" style="font-size: 11px; color: {'#FF9800' if estado_actual in ['en_camino', 'entregado'] else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'en_camino' else '400'};">En Camino</p>
                                                 </td>
                                                 <!-- Línea conectora -->
                                                 <td width="5%" style="padding-bottom: 20px;">
-                                                    <div style="height: 3px; background: {'#4CAF50' if estado_actual == 'entregado' else '#e0e0e0'}; border-radius: 2px;"></div>
+                                                    <div class="{'timeline-active' if estado_actual == 'entregado' else 'timeline-inactive'}" style="height: 3px; background: {'#4CAF50' if estado_actual == 'entregado' else '#e0e0e0'}; border-radius: 2px;"></div>
                                                 </td>
                                                 <!-- Paso 5: Entregado -->
                                                 <td width="20%" align="center" style="padding: 0 5px;">
                                                     <div style="width: 40px; height: 40px; border-radius: 50%; background: {'linear-gradient(135deg, #4CAF50, #388E3C)' if estado_actual == 'entregado' else '#e0e0e0'}; margin: 0 auto 8px;">
                                                         <span style="color: white; font-size: 16px; line-height: 40px;">{'🎉' if estado_actual == 'entregado' else '5'}</span>
                                                     </div>
-                                                    <p style="font-size: 11px; color: {'#4CAF50' if estado_actual == 'entregado' else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'entregado' else '400'};">Entregado</p>
+                                                    <p class="content-secondary" style="font-size: 11px; color: {'#4CAF50' if estado_actual == 'entregado' else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'entregado' else '400'};">Entregado</p>
                                                 </td>
                                             </tr>
                                         </table>
@@ -389,13 +467,13 @@ def enviar_email_cambio_estado(pedido):
                                     
                                     <!-- Productos del Pedido -->
                                     <div style="margin-bottom: 30px;">
-                                        <h3 style="color: #1a1a2e; font-size: 16px; font-weight: 600; margin: 0 0 15px 0;">
+                                        <h3 class="content-text" style="color: #1a1a2e; font-size: 16px; font-weight: 600; margin: 0 0 15px 0;">
                                             <span style="margin-right: 8px;">🛒</span> Productos en tu Pedido
                                         </h3>
                                         
                                         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border: 1px solid #e8e8e8; border-radius: 12px; overflow: hidden;">
                                             <thead>
-                                                <tr style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);">
+                                                <tr class="table-header" style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);">
                                                     <th style="padding: 12px 15px; text-align: left; font-size: 12px; font-weight: 600; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Producto</th>
                                                     <th style="padding: 12px 15px; text-align: center; font-size: 12px; font-weight: 600; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Cant.</th>
                                                     <th style="padding: 12px 15px; text-align: right; font-size: 12px; font-weight: 600; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Precio</th>
@@ -415,16 +493,16 @@ def enviar_email_cambio_estado(pedido):
                                     </div>
                                     
                                     <!-- Info de entrega -->
-                                    <div style="background: #f8f9fa; border-radius: 12px; padding: 20px; margin-bottom: 25px;">
+                                    <div class="detail-box" style="background: #f8f9fa; border-radius: 12px; padding: 20px; margin-bottom: 25px;">
                                         <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                                             <tr>
                                                 <td width="50%" style="padding-right: 10px; vertical-align: top;">
-                                                    <p style="color: #999; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 5px 0;">📍 Dirección de Entrega</p>
-                                                    <p style="color: #333; font-size: 14px; margin: 0; font-weight: 500;">{context['direccion_entrega']}</p>
+                                                    <p class="content-secondary" style="color: #999; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 5px 0;">📍 Dirección de Entrega</p>
+                                                    <p class="content-text" style="color: #333; font-size: 14px; margin: 0; font-weight: 500;">{context['direccion_entrega']}</p>
                                                 </td>
                                                 <td width="50%" style="padding-left: 10px; vertical-align: top;">
-                                                    <p style="color: #999; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 5px 0;">💳 Método de Pago</p>
-                                                    <p style="color: #333; font-size: 14px; margin: 0; font-weight: 500;">{context['metodo_pago']}</p>
+                                                    <p class="content-secondary" style="color: #999; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 5px 0;">💳 Método de Pago</p>
+                                                    <p class="content-text" style="color: #333; font-size: 14px; margin: 0; font-weight: 500;">{context['metodo_pago']}</p>
                                                 </td>
                                             </tr>
                                         </table>
