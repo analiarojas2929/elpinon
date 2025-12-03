@@ -201,263 +201,276 @@ def enviar_email_cambio_estado(pedido):
         # Asunto del correo
         subject = f"{info_estado['emoji']} {info_estado['titulo']} - Pedido #{pedido.numero_pedido}"
 
-        # HTML del correo
+        # Generar filas de items para la tabla de productos
+        items_html = ""
+        for item in pedido.items.all():
+            producto_nombre = item.producto.nombre if item.producto else "Producto"
+            precio_unitario = item.precio_unitario
+            cantidad = item.cantidad
+            subtotal = item.subtotal
+            items_html += f"""
+                <tr>
+                    <td style="padding: 12px 15px; border-bottom: 1px solid #eee; font-size: 14px;">{producto_nombre}</td>
+                    <td style="padding: 12px 15px; border-bottom: 1px solid #eee; text-align: center; font-size: 14px;">{cantidad}</td>
+                    <td style="padding: 12px 15px; border-bottom: 1px solid #eee; text-align: right; font-size: 14px;">${precio_unitario:.2f}</td>
+                    <td style="padding: 12px 15px; border-bottom: 1px solid #eee; text-align: right; font-weight: 600; font-size: 14px;">${subtotal:.2f}</td>
+                </tr>
+            """
+
+        # HTML del correo - Diseño Premium
         html_content = f"""
         <!DOCTYPE html>
-        <html>
+        <html lang="es">
         <head>
             <meta charset="UTF-8">
-            <style>
-                body {{
-                    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-                    line-height: 1.6;
-                    color: #333;
-                    max-width: 600px;
-                    margin: 0 auto;
-                    padding: 20px;
-                    background-color: #f5f5f5;
-                }}
-                .container {{
-                    background: white;
-                    border-radius: 10px;
-                    overflow: hidden;
-                    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-                }}
-                .header {{
-                    background: linear-gradient(135deg, {info_estado['color']} 0%, {info_estado['color']}dd 100%);
-                    color: white;
-                    padding: 40px 30px;
-                    text-align: center;
-                }}
-                .header .emoji {{
-                    font-size: 60px;
-                    margin-bottom: 15px;
-                }}
-                .header h1 {{
-                    margin: 0;
-                    font-size: 28px;
-                    font-weight: 600;
-                }}
-                .header p {{
-                    margin: 10px 0 0 0;
-                    font-size: 16px;
-                    opacity: 0.9;
-                }}
-                .content {{
-                    padding: 30px;
-                }}
-                .greeting {{
-                    font-size: 18px;
-                    margin-bottom: 20px;
-                    color: #2e5a33;
-                }}
-                .status-box {{
-                    background: #f8f9fa;
-                    padding: 20px;
-                    border-radius: 8px;
-                    margin: 20px 0;
-                    border-left: 4px solid {info_estado['color']};
-                }}
-                .status-box p {{
-                    margin: 5px 0;
-                    font-size: 15px;
-                }}
-                .order-details {{
-                    background: #fff;
-                    border: 1px solid #e0e0e0;
-                    border-radius: 8px;
-                    padding: 20px;
-                    margin: 20px 0;
-                }}
-                .order-details h3 {{
-                    margin-top: 0;
-                    color: #2e5a33;
-                    font-size: 18px;
-                }}
-                .detail-row {{
-                    display: flex;
-                    justify-content: space-between;
-                    padding: 10px 0;
-                    border-bottom: 1px solid #f0f0f0;
-                }}
-                .detail-row:last-child {{
-                    border-bottom: none;
-                }}
-                .detail-label {{
-                    font-weight: 600;
-                    color: #666;
-                }}
-                .detail-value {{
-                    color: #333;
-                }}
-                .tracking-code {{
-                    background: linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%);
-                    color: white;
-                    padding: 15px;
-                    border-radius: 8px;
-                    text-align: center;
-                    margin: 20px 0;
-                }}
-                .tracking-code strong {{
-                    font-size: 20px;
-                    letter-spacing: 2px;
-                }}
-                .cta-button {{
-                    display: inline-block;
-                    background: linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%);
-                    color: white !important;
-                    padding: 15px 30px;
-                    text-decoration: none;
-                    border-radius: 8px;
-                    margin: 20px 0;
-                    font-weight: 600;
-                    text-align: center;
-                }}
-                .footer {{
-                    background: #f8f9fa;
-                    padding: 20px;
-                    text-align: center;
-                    color: #666;
-                    font-size: 14px;
-                }}
-                .footer a {{
-                    color: #2e5a33;
-                    text-decoration: none;
-                }}
-                .timeline {{
-                    margin: 20px 0;
-                }}
-                .timeline-step {{
-                    padding: 10px 0;
-                    position: relative;
-                    padding-left: 30px;
-                }}
-                .timeline-step::before {{
-                    content: "";
-                    position: absolute;
-                    left: 8px;
-                    top: 0;
-                    bottom: 0;
-                    width: 2px;
-                    background: #e0e0e0;
-                }}
-                .timeline-step.active::before {{
-                    background: {info_estado['color']};
-                }}
-                .timeline-step::after {{
-                    content: "";
-                    position: absolute;
-                    left: 4px;
-                    top: 15px;
-                    width: 10px;
-                    height: 10px;
-                    border-radius: 50%;
-                    background: #e0e0e0;
-                    border: 2px solid white;
-                }}
-                .timeline-step.active::after {{
-                    background: {info_estado['color']};
-                }}
-                .timeline-step:last-child::before {{
-                    display: none;
-                }}
-            </style>
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>{info_estado['titulo']} - El Piñón</title>
         </head>
-        <body>
-            <div class="container">
-                <!-- Header -->
-                <div class="header">
-                    <div class="emoji">{info_estado['emoji']}</div>
-                    <h1>{info_estado['titulo']}</h1>
-                    <p>Pedido #{context['numero_pedido']}</p>
-                </div>
-
-                <!-- Content -->
-                <div class="content">
-                    <p class="greeting">Hola {context['cliente_nombre']},</p>
-                    
-                    <div class="status-box">
-                        <p><strong>{info_estado['mensaje']}</strong></p>
-                        <p>{info_estado['descripcion']}</p>
-                    </div>
-
-                    <!-- Código de Seguimiento -->
-                    <div class="tracking-code">
-                        <p style="margin: 0 0 5px 0; font-size: 14px;">Código de Seguimiento</p>
-                        <strong>{context['codigo_seguimiento']}</strong>
-                    </div>
-
-                    <!-- Detalles del Pedido -->
-                    <div class="order-details">
-                        <h3>📦 Detalles del Pedido</h3>
-                        <div class="detail-row">
-                            <span class="detail-label">Número de Pedido:</span>
-                            <span class="detail-value">#{context['numero_pedido']}</span>
-                        </div>
-                        <div class="detail-row">
-                            <span class="detail-label">Total de Productos:</span>
-                            <span class="detail-value">{context['items_count']} items</span>
-                        </div>
-                        <div class="detail-row">
-                            <span class="detail-label">Total a Pagar:</span>
-                            <span class="detail-value" style="font-weight: bold; color: #2e5a33;">${context['total']}</span>
-                        </div>
-                        <div class="detail-row">
-                            <span class="detail-label">Método de Pago:</span>
-                            <span class="detail-value">{context['metodo_pago']}</span>
-                        </div>
-                        <div class="detail-row">
-                            <span class="detail-label">Dirección de Entrega:</span>
-                            <span class="detail-value">{context['direccion_entrega']}</span>
-                        </div>
-                    </div>
-
-                    <!-- Timeline de Estados -->
-                    <div class="order-details">
-                        <h3>🔄 Estado del Pedido</h3>
-                        <div class="timeline">
-                            <div class="timeline-step {'active' if estado_actual in ['pendiente', 'confirmado', 'preparando', 'en_camino', 'entregado'] else ''}">
-                                <strong>Pedido Recibido</strong>
-                            </div>
-                            <div class="timeline-step {'active' if estado_actual in ['confirmado', 'preparando', 'en_camino', 'entregado'] else ''}">
-                                <strong>Confirmado</strong>
-                            </div>
-                            <div class="timeline-step {'active' if estado_actual in ['preparando', 'en_camino', 'entregado'] else ''}">
-                                <strong>Preparando</strong>
-                            </div>
-                            <div class="timeline-step {'active' if estado_actual in ['en_camino', 'entregado'] else ''}">
-                                <strong>En Camino</strong>
-                            </div>
-                            <div class="timeline-step {'active' if estado_actual == 'entregado' else ''}">
-                                <strong>Entregado</strong>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- CTA Button -->
-                    <center>
-                        <a href="{context['store_url']}/mi-cuenta/pedidos" class="cta-button">
-                            Ver Detalles del Pedido
-                        </a>
-                    </center>
-
-                    <p style="margin-top: 30px; color: #666; font-size: 14px;">
-                        Si tienes alguna pregunta sobre tu pedido, no dudes en contactarnos.
-                    </p>
-                </div>
-
-                <!-- Footer -->
-                <div class="footer">
-                    <p><strong>{context['store_name']}</strong></p>
-                    <p>
-                        <a href="{context['store_url']}">Visitar Tienda</a> | 
-                        <a href="{context['store_url']}/contacto">Contacto</a>
-                    </p>
-                    <p style="margin-top: 10px; font-size: 12px; color: #999;">
-                        Este es un correo automático, por favor no responder.
-                    </p>
-                </div>
-            </div>
+        <body style="margin: 0; padding: 0; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
+            
+            <!-- Wrapper -->
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="min-height: 100vh;">
+                <tr>
+                    <td align="center" style="padding: 40px 20px;">
+                        
+                        <!-- Main Container -->
+                        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width: 600px; width: 100%; background: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);">
+                            
+                            <!-- Header con Logo -->
+                            <tr>
+                                <td style="background: linear-gradient(135deg, #2e5a33 0%, #4a7c59 50%, #6b9b74 100%); padding: 30px 40px; text-align: center;">
+                                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                                        <tr>
+                                            <td align="center">
+                                                <!-- Logo/Nombre de la tienda -->
+                                                <div style="display: inline-block; background: rgba(255,255,255,0.15); padding: 12px 25px; border-radius: 50px; margin-bottom: 15px;">
+                                                    <span style="color: #ffffff; font-size: 24px; font-weight: 700; letter-spacing: 1px;">🌲 El Piñón</span>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            </tr>
+                            
+                            <!-- Estado Banner -->
+                            <tr>
+                                <td style="background: {info_estado['color']}; padding: 40px 40px 50px;">
+                                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                                        <tr>
+                                            <td align="center">
+                                                <!-- Emoji grande animado -->
+                                                <div style="font-size: 72px; margin-bottom: 20px; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2));">
+                                                    {info_estado['emoji']}
+                                                </div>
+                                                <!-- Título del estado -->
+                                                <h1 style="color: #ffffff; font-size: 32px; font-weight: 700; margin: 0 0 10px 0; text-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                                    {info_estado['titulo']}
+                                                </h1>
+                                                <!-- Mensaje -->
+                                                <p style="color: rgba(255,255,255,0.9); font-size: 16px; margin: 0; font-weight: 400;">
+                                                    {info_estado['mensaje']}
+                                                </p>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            </tr>
+                            
+                            <!-- Código de Seguimiento (destacado) -->
+                            <tr>
+                                <td style="padding: 0 40px;">
+                                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top: -30px;">
+                                        <tr>
+                                            <td style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border-radius: 16px; padding: 25px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.15);">
+                                                <p style="color: rgba(255,255,255,0.7); font-size: 12px; text-transform: uppercase; letter-spacing: 2px; margin: 0 0 8px 0;">
+                                                    Código de Seguimiento
+                                                </p>
+                                                <p style="color: #ffffff; font-size: 22px; font-weight: 700; letter-spacing: 3px; margin: 0; font-family: 'Courier New', monospace;">
+                                                    {context['codigo_seguimiento']}
+                                                </p>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            </tr>
+                            
+                            <!-- Contenido principal -->
+                            <tr>
+                                <td style="padding: 35px 40px;">
+                                    
+                                    <!-- Saludo -->
+                                    <p style="font-size: 18px; color: #1a1a2e; margin: 0 0 25px 0;">
+                                        Hola <strong style="color: #2e5a33;">{context['cliente_nombre']}</strong> 👋
+                                    </p>
+                                    
+                                    <!-- Descripción del estado -->
+                                    <div style="background: linear-gradient(135deg, #f8fffe 0%, #f0f9f4 100%); border-radius: 12px; padding: 20px; margin-bottom: 30px; border-left: 4px solid {info_estado['color']};">
+                                        <p style="color: #333; font-size: 15px; line-height: 1.6; margin: 0;">
+                                            {info_estado['descripcion']}
+                                        </p>
+                                    </div>
+                                    
+                                    <!-- Timeline de Estados -->
+                                    <div style="margin-bottom: 30px;">
+                                        <h3 style="color: #1a1a2e; font-size: 16px; font-weight: 600; margin: 0 0 20px 0; display: flex; align-items: center;">
+                                            <span style="margin-right: 8px;">📍</span> Seguimiento del Pedido
+                                        </h3>
+                                        
+                                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                                            <tr>
+                                                <!-- Paso 1: Recibido -->
+                                                <td width="20%" align="center" style="padding: 0 5px;">
+                                                    <div style="width: 40px; height: 40px; border-radius: 50%; background: {'linear-gradient(135deg, #4CAF50, #45a049)' if estado_actual in ['pendiente', 'confirmado', 'preparando', 'en_camino', 'entregado'] else '#e0e0e0'}; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center;">
+                                                        <span style="color: white; font-size: 16px;">{'✓' if estado_actual in ['pendiente', 'confirmado', 'preparando', 'en_camino', 'entregado'] else '1'}</span>
+                                                    </div>
+                                                    <p style="font-size: 11px; color: {'#4CAF50' if estado_actual in ['pendiente', 'confirmado', 'preparando', 'en_camino', 'entregado'] else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'pendiente' else '400'};">Recibido</p>
+                                                </td>
+                                                <!-- Línea conectora -->
+                                                <td width="5%" style="padding-bottom: 20px;">
+                                                    <div style="height: 3px; background: {'#4CAF50' if estado_actual in ['confirmado', 'preparando', 'en_camino', 'entregado'] else '#e0e0e0'}; border-radius: 2px;"></div>
+                                                </td>
+                                                <!-- Paso 2: Confirmado -->
+                                                <td width="20%" align="center" style="padding: 0 5px;">
+                                                    <div style="width: 40px; height: 40px; border-radius: 50%; background: {'linear-gradient(135deg, #2196F3, #1976D2)' if estado_actual in ['confirmado', 'preparando', 'en_camino', 'entregado'] else '#e0e0e0'}; margin: 0 auto 8px;">
+                                                        <span style="color: white; font-size: 16px; line-height: 40px;">{'✓' if estado_actual in ['confirmado', 'preparando', 'en_camino', 'entregado'] else '2'}</span>
+                                                    </div>
+                                                    <p style="font-size: 11px; color: {'#2196F3' if estado_actual in ['confirmado', 'preparando', 'en_camino', 'entregado'] else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'confirmado' else '400'};">Confirmado</p>
+                                                </td>
+                                                <!-- Línea conectora -->
+                                                <td width="5%" style="padding-bottom: 20px;">
+                                                    <div style="height: 3px; background: {'#9C27B0' if estado_actual in ['preparando', 'en_camino', 'entregado'] else '#e0e0e0'}; border-radius: 2px;"></div>
+                                                </td>
+                                                <!-- Paso 3: Preparando -->
+                                                <td width="20%" align="center" style="padding: 0 5px;">
+                                                    <div style="width: 40px; height: 40px; border-radius: 50%; background: {'linear-gradient(135deg, #9C27B0, #7B1FA2)' if estado_actual in ['preparando', 'en_camino', 'entregado'] else '#e0e0e0'}; margin: 0 auto 8px;">
+                                                        <span style="color: white; font-size: 16px; line-height: 40px;">{'✓' if estado_actual in ['preparando', 'en_camino', 'entregado'] else '3'}</span>
+                                                    </div>
+                                                    <p style="font-size: 11px; color: {'#9C27B0' if estado_actual in ['preparando', 'en_camino', 'entregado'] else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'preparando' else '400'};">Preparando</p>
+                                                </td>
+                                                <!-- Línea conectora -->
+                                                <td width="5%" style="padding-bottom: 20px;">
+                                                    <div style="height: 3px; background: {'#FF9800' if estado_actual in ['en_camino', 'entregado'] else '#e0e0e0'}; border-radius: 2px;"></div>
+                                                </td>
+                                                <!-- Paso 4: En Camino -->
+                                                <td width="20%" align="center" style="padding: 0 5px;">
+                                                    <div style="width: 40px; height: 40px; border-radius: 50%; background: {'linear-gradient(135deg, #FF9800, #F57C00)' if estado_actual in ['en_camino', 'entregado'] else '#e0e0e0'}; margin: 0 auto 8px;">
+                                                        <span style="color: white; font-size: 16px; line-height: 40px;">{'🚚' if estado_actual in ['en_camino', 'entregado'] else '4'}</span>
+                                                    </div>
+                                                    <p style="font-size: 11px; color: {'#FF9800' if estado_actual in ['en_camino', 'entregado'] else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'en_camino' else '400'};">En Camino</p>
+                                                </td>
+                                                <!-- Línea conectora -->
+                                                <td width="5%" style="padding-bottom: 20px;">
+                                                    <div style="height: 3px; background: {'#4CAF50' if estado_actual == 'entregado' else '#e0e0e0'}; border-radius: 2px;"></div>
+                                                </td>
+                                                <!-- Paso 5: Entregado -->
+                                                <td width="20%" align="center" style="padding: 0 5px;">
+                                                    <div style="width: 40px; height: 40px; border-radius: 50%; background: {'linear-gradient(135deg, #4CAF50, #388E3C)' if estado_actual == 'entregado' else '#e0e0e0'}; margin: 0 auto 8px;">
+                                                        <span style="color: white; font-size: 16px; line-height: 40px;">{'🎉' if estado_actual == 'entregado' else '5'}</span>
+                                                    </div>
+                                                    <p style="font-size: 11px; color: {'#4CAF50' if estado_actual == 'entregado' else '#999'}; margin: 0; font-weight: {'600' if estado_actual == 'entregado' else '400'};">Entregado</p>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                    
+                                    <!-- Productos del Pedido -->
+                                    <div style="margin-bottom: 30px;">
+                                        <h3 style="color: #1a1a2e; font-size: 16px; font-weight: 600; margin: 0 0 15px 0;">
+                                            <span style="margin-right: 8px;">🛒</span> Productos en tu Pedido
+                                        </h3>
+                                        
+                                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border: 1px solid #e8e8e8; border-radius: 12px; overflow: hidden;">
+                                            <thead>
+                                                <tr style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);">
+                                                    <th style="padding: 12px 15px; text-align: left; font-size: 12px; font-weight: 600; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Producto</th>
+                                                    <th style="padding: 12px 15px; text-align: center; font-size: 12px; font-weight: 600; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Cant.</th>
+                                                    <th style="padding: 12px 15px; text-align: right; font-size: 12px; font-weight: 600; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Precio</th>
+                                                    <th style="padding: 12px 15px; text-align: right; font-size: 12px; font-weight: 600; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Subtotal</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {items_html}
+                                            </tbody>
+                                            <tfoot>
+                                                <tr style="background: linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%);">
+                                                    <td colspan="3" style="padding: 15px; text-align: right; color: #ffffff; font-size: 16px; font-weight: 600;">Total a Pagar:</td>
+                                                    <td style="padding: 15px; text-align: right; color: #ffffff; font-size: 20px; font-weight: 700;">${context['total']:.2f}</td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
+                                    
+                                    <!-- Info de entrega -->
+                                    <div style="background: #f8f9fa; border-radius: 12px; padding: 20px; margin-bottom: 25px;">
+                                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                                            <tr>
+                                                <td width="50%" style="padding-right: 10px; vertical-align: top;">
+                                                    <p style="color: #999; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 5px 0;">📍 Dirección de Entrega</p>
+                                                    <p style="color: #333; font-size: 14px; margin: 0; font-weight: 500;">{context['direccion_entrega']}</p>
+                                                </td>
+                                                <td width="50%" style="padding-left: 10px; vertical-align: top;">
+                                                    <p style="color: #999; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 5px 0;">💳 Método de Pago</p>
+                                                    <p style="color: #333; font-size: 14px; margin: 0; font-weight: 500;">{context['metodo_pago']}</p>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                    
+                                    <!-- CTA Button -->
+                                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                                        <tr>
+                                            <td align="center">
+                                                <a href="{context['store_url']}/mi-cuenta/pedidos" style="display: inline-block; background: linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%); color: #ffffff; text-decoration: none; padding: 16px 40px; border-radius: 50px; font-size: 16px; font-weight: 600; box-shadow: 0 4px 15px rgba(46, 90, 51, 0.3); transition: all 0.3s ease;">
+                                                    Ver Detalles del Pedido →
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                    
+                                </td>
+                            </tr>
+                            
+                            <!-- Footer -->
+                            <tr>
+                                <td style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); padding: 35px 40px; text-align: center;">
+                                    <!-- Logo footer -->
+                                    <p style="color: #ffffff; font-size: 20px; font-weight: 700; margin: 0 0 15px 0;">
+                                        🌲 El Piñón
+                                    </p>
+                                    <p style="color: rgba(255,255,255,0.6); font-size: 14px; margin: 0 0 20px 0;">
+                                        Tu tienda de confianza
+                                    </p>
+                                    
+                                    <!-- Links -->
+                                    <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 auto;">
+                                        <tr>
+                                            <td style="padding: 0 10px;">
+                                                <a href="{context['store_url']}" style="color: rgba(255,255,255,0.8); text-decoration: none; font-size: 13px;">Visitar Tienda</a>
+                                            </td>
+                                            <td style="color: rgba(255,255,255,0.3);">|</td>
+                                            <td style="padding: 0 10px;">
+                                                <a href="{context['store_url']}/contacto" style="color: rgba(255,255,255,0.8); text-decoration: none; font-size: 13px;">Contacto</a>
+                                            </td>
+                                            <td style="color: rgba(255,255,255,0.3);">|</td>
+                                            <td style="padding: 0 10px;">
+                                                <a href="{context['store_url']}/mi-cuenta" style="color: rgba(255,255,255,0.8); text-decoration: none; font-size: 13px;">Mi Cuenta</a>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                    
+                                    <p style="color: rgba(255,255,255,0.4); font-size: 11px; margin: 25px 0 0 0;">
+                                        Este es un correo automático. Por favor no responder.<br>
+                                        © 2025 El Piñón. Todos los derechos reservados.
+                                    </p>
+                                </td>
+                            </tr>
+                            
+                        </table>
+                        
+                    </td>
+                </tr>
+            </table>
+            
         </body>
         </html>
         """
@@ -472,7 +485,27 @@ def enviar_email_cambio_estado(pedido):
         print(f"\n📧 Usando SendGrid API HTTP...")
         print(f"  SENDGRID_API_KEY: {'***configurado***' if SENDGRID_API_KEY else '❌ NO CONFIGURADO ❌'}")
         
-        text_content = f"Estado del pedido #{pedido.numero_pedido}: {info_estado['titulo']}"
+        text_content = f"""
+Estado del pedido #{pedido.numero_pedido}: {info_estado['titulo']}
+
+Hola {context['cliente_nombre']},
+
+{info_estado['mensaje']}
+{info_estado['descripcion']}
+
+Código de Seguimiento: {context['codigo_seguimiento']}
+
+Detalles del Pedido:
+- Número: #{context['numero_pedido']}
+- Total: ${context['total']:.2f}
+- Método de Pago: {context['metodo_pago']}
+- Dirección: {context['direccion_entrega']}
+
+Ver detalles en: {context['store_url']}/mi-cuenta/pedidos
+
+Gracias por tu compra,
+El Piñón
+        """
         
         resultado = enviar_con_sendgrid_api(
             to_email=email_cliente,
