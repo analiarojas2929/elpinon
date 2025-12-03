@@ -61,6 +61,7 @@ import {
 } from '../../services/direcciones';
 import {
   getMetodosPago,
+  createMetodoPago,
   MetodoPago as MetodoPagoType,
 } from '../../services/metodosPago';
 import {
@@ -337,6 +338,42 @@ const Checkout: React.FC = () => {
     severity: 'success' as 'success' | 'error' | 'warning' | 'info'
   });
 
+  // Estados para el formulario de tarjeta
+  const [dialogTarjetaOpen, setDialogTarjetaOpen] = useState(false);
+  const [tipoTarjeta, setTipoTarjeta] = useState<'tarjeta_credito' | 'tarjeta_debito'>('tarjeta_credito');
+  const [cardNumber, setCardNumber] = useState('');
+  const [cvv, setCvv] = useState('');
+  const [savingCard, setSavingCard] = useState(false);
+  const [formTarjeta, setFormTarjeta] = useState({
+    titular: '',
+    banco: '',
+    mes_expiracion: '',
+    anio_expiracion: '',
+    apodo: '',
+  });
+
+  // Detectar marca de tarjeta
+  const detectedCardBrand = useMemo(() => detectCardBrand(cardNumber), [cardNumber]);
+  const cardBrandInfo = CARD_BRANDS[detectedCardBrand];
+
+  // Lista de bancos chilenos
+  const bancos = [
+    'Banco de Chile',
+    'Banco Estado',
+    'Banco Santander',
+    'BCI',
+    'Banco Falabella',
+    'Banco Ripley',
+    'Scotiabank',
+    'Banco BICE',
+    'Banco Security',
+    'Banco Itaú',
+    'Banco Consorcio',
+    'Banco Internacional',
+    'HSBC',
+    'Otro'
+  ];
+
   // Cargar regiones y comunas desde la BD
   useEffect(() => {
     const loadRegionesYComunas = async () => {
@@ -440,6 +477,156 @@ const Checkout: React.FC = () => {
     }
   }, [formDireccion.region, regiones, comunas]);
 
+  // ========== FUNCIONES PARA TARJETAS ==========
+  const handleOpenDialogTarjeta = (tipo: 'tarjeta_credito' | 'tarjeta_debito') => {
+    setTipoTarjeta(tipo);
+    setCardNumber('');
+    setCvv('');
+    setFormTarjeta({
+      titular: '',
+      banco: '',
+      mes_expiracion: '',
+      anio_expiracion: '',
+      apodo: '',
+    });
+    setDialogTarjetaOpen(true);
+  };
+
+  const handleCloseDialogTarjeta = () => {
+    setDialogTarjetaOpen(false);
+    setCardNumber('');
+    setCvv('');
+  };
+
+  // Validar número de tarjeta con algoritmo de Luhn
+  const validateCardNumber = (number: string): boolean => {
+    const digits = number.replace(/\D/g, '');
+    if (digits.length < 13 || digits.length > 19) return false;
+    
+    let sum = 0;
+    let isEven = false;
+    
+    for (let i = digits.length - 1; i >= 0; i--) {
+      let digit = parseInt(digits[i], 10);
+      
+      if (isEven) {
+        digit *= 2;
+        if (digit > 9) digit -= 9;
+      }
+      
+      sum += digit;
+      isEven = !isEven;
+    }
+    
+    return sum % 10 === 0;
+  };
+
+  const handleCardNumberChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    let value = event.target.value.replace(/\s/g, '');
+    if (!/^\d*$/.test(value)) return;
+    if (value.length > 16) return;
+    const formatted = value.replace(/(\d{4})/g, '$1 ').trim();
+    setCardNumber(formatted);
+  };
+
+  const handleCvvChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    let value = event.target.value;
+    if (!/^\d*$/.test(value)) return;
+    if (value.length > 4) return;
+    setCvv(value);
+  };
+
+  const handleSaveTarjeta = async () => {
+    if (!user) return;
+
+    // Validaciones
+    const cleanCardNumber = cardNumber.replace(/[\s-]/g, '');
+    
+    if (!validateCardNumber(cleanCardNumber)) {
+      setSnackbar({
+        open: true,
+        message: '⚠️ Número de tarjeta inválido',
+        severity: 'error'
+      });
+      return;
+    }
+
+    if (!cvv || cvv.length < 3 || cvv.length > 4) {
+      setSnackbar({
+        open: true,
+        message: '⚠️ CVV inválido (3 o 4 dígitos)',
+        severity: 'error'
+      });
+      return;
+    }
+
+    if (!formTarjeta.titular || !formTarjeta.banco || !formTarjeta.mes_expiracion || !formTarjeta.anio_expiracion) {
+      setSnackbar({
+        open: true,
+        message: '⚠️ Por favor completa todos los campos obligatorios',
+        severity: 'error'
+      });
+      return;
+    }
+
+    // Validar fecha de expiración
+    const currentYear = new Date().getFullYear() % 100;
+    const currentMonth = new Date().getMonth() + 1;
+    const expYear = parseInt(formTarjeta.anio_expiracion);
+    const expMonth = parseInt(formTarjeta.mes_expiracion);
+
+    if (expYear < currentYear || (expYear === currentYear && expMonth < currentMonth)) {
+      setSnackbar({
+        open: true,
+        message: '⚠️ La tarjeta está vencida',
+        severity: 'error'
+      });
+      return;
+    }
+
+    try {
+      setSavingCard(true);
+
+      const newMethodData = {
+        tipo: tipoTarjeta,
+        titular: formTarjeta.titular.toUpperCase(),
+        banco: formTarjeta.banco,
+        ultimos_digitos: cleanCardNumber.slice(-4),
+        mes_expiracion: formTarjeta.mes_expiracion,
+        anio_expiracion: formTarjeta.anio_expiracion,
+        apodo: formTarjeta.apodo || `${tipoTarjeta === 'tarjeta_credito' ? 'Crédito' : 'Débito'} ${formTarjeta.banco}`,
+        es_principal: metodosPago.length === 0,
+        verificado: false,
+      };
+
+      console.log('💳 Guardando tarjeta:', newMethodData);
+      
+      const newMethod = await createMetodoPago(newMethodData);
+      
+      // Actualizar lista de métodos de pago
+      setMetodosPago(prev => [...prev, newMethod]);
+      setSelectedPaymentMethod(newMethod.id);
+      
+      setSnackbar({
+        open: true,
+        message: `✅ ${tipoTarjeta === 'tarjeta_credito' ? 'Tarjeta de crédito' : 'Tarjeta de débito'} agregada exitosamente`,
+        severity: 'success'
+      });
+
+      handleCloseDialogTarjeta();
+    } catch (error: any) {
+      console.error('❌ Error al guardar tarjeta:', error);
+      setSnackbar({
+        open: true,
+        message: `❌ Error: ${error.message || 'Error al guardar la tarjeta'}`,
+        severity: 'error'
+      });
+    } finally {
+      setSavingCard(false);
+    }
+  };
+
+  // ========== FUNCIONES PARA DIRECCIONES ==========
   const handleOpenDialogDireccion = () => {
     setFormDireccion(emptyDireccion);
     setDialogDireccionOpen(true);
@@ -1155,35 +1342,121 @@ const Checkout: React.FC = () => {
                       ))}
                     </RadioGroup>
 
-                    {/* Botón para agregar otro método de pago */}
-                    <Button
-                      variant="outlined"
-                      fullWidth
-                      onClick={() => navigate('/mi-cuenta/metodos-pago')}
-                      sx={{
-                        mt: 2,
-                        borderColor: '#2e5a33',
-                        color: '#2e5a33',
-                        borderStyle: 'dashed',
-                        borderWidth: 2,
-                        py: 1.5,
-                        '&:hover': {
-                          borderColor: '#1a3d1e',
-                          bgcolor: 'rgba(46, 90, 51, 0.04)',
-                          borderStyle: 'dashed',
-                          borderWidth: 2,
-                        },
-                      }}
-                    >
-                      + Agregar otro método de pago
-                    </Button>
+                    {/* Botones para agregar tarjetas */}
+                    <Box sx={{ mt: 3 }}>
+                      <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold', color: '#555' }}>
+                        Agregar nueva tarjeta
+                      </Typography>
+                      <Box sx={{ display: 'flex', gap: 2, flexDirection: { xs: 'column', sm: 'row' } }}>
+                        <Button
+                          variant="outlined"
+                          fullWidth
+                          onClick={() => handleOpenDialogTarjeta('tarjeta_credito')}
+                          startIcon={<CreditCardIcon />}
+                          sx={{
+                            borderColor: '#2e5a33',
+                            color: '#2e5a33',
+                            borderWidth: 2,
+                            py: 1.5,
+                            borderRadius: '12px',
+                            '&:hover': {
+                              borderColor: '#1a3d1e',
+                              bgcolor: 'rgba(46, 90, 51, 0.04)',
+                              borderWidth: 2,
+                            },
+                          }}
+                        >
+                          + Tarjeta de Crédito
+                        </Button>
+                        <Button
+                          variant="outlined"
+                          fullWidth
+                          onClick={() => handleOpenDialogTarjeta('tarjeta_debito')}
+                          startIcon={<CreditCardIcon />}
+                          sx={{
+                            borderColor: '#4a7c59',
+                            color: '#4a7c59',
+                            borderWidth: 2,
+                            py: 1.5,
+                            borderRadius: '12px',
+                            '&:hover': {
+                              borderColor: '#2e5a33',
+                              bgcolor: 'rgba(74, 124, 89, 0.04)',
+                              borderWidth: 2,
+                            },
+                          }}
+                        >
+                          + Tarjeta de Débito
+                        </Button>
+                      </Box>
+                    </Box>
 
                     <Divider sx={{ my: 3 }} />
                     <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold' }}>
                       O paga ahora con
                     </Typography>
                   </Box>
-                ) : null}
+                ) : (
+                  // Si no hay métodos de pago guardados, mostrar opciones para agregar
+                  <Box sx={{ mb: 3 }}>
+                    <Alert severity="info" sx={{ mb: 3, borderRadius: '12px' }}>
+                      <Typography variant="body2">
+                        No tienes métodos de pago guardados. Puedes agregar una tarjeta o pagar directamente con MercadoPago o Google Pay.
+                      </Typography>
+                    </Alert>
+                    
+                    <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold', color: '#555' }}>
+                      Agregar tarjeta
+                    </Typography>
+                    <Box sx={{ display: 'flex', gap: 2, flexDirection: { xs: 'column', sm: 'row' }, mb: 3 }}>
+                      <Button
+                        variant="outlined"
+                        fullWidth
+                        onClick={() => handleOpenDialogTarjeta('tarjeta_credito')}
+                        startIcon={<CreditCardIcon />}
+                        sx={{
+                          borderColor: '#2e5a33',
+                          color: '#2e5a33',
+                          borderWidth: 2,
+                          py: 1.5,
+                          borderRadius: '12px',
+                          '&:hover': {
+                            borderColor: '#1a3d1e',
+                            bgcolor: 'rgba(46, 90, 51, 0.04)',
+                            borderWidth: 2,
+                          },
+                        }}
+                      >
+                        + Tarjeta de Crédito
+                      </Button>
+                      <Button
+                        variant="outlined"
+                        fullWidth
+                        onClick={() => handleOpenDialogTarjeta('tarjeta_debito')}
+                        startIcon={<CreditCardIcon />}
+                        sx={{
+                          borderColor: '#4a7c59',
+                          color: '#4a7c59',
+                          borderWidth: 2,
+                          py: 1.5,
+                          borderRadius: '12px',
+                          '&:hover': {
+                            borderColor: '#2e5a33',
+                            bgcolor: 'rgba(74, 124, 89, 0.04)',
+                            borderWidth: 2,
+                          },
+                        }}
+                      >
+                        + Tarjeta de Débito
+                      </Button>
+                    </Box>
+
+                    <Divider sx={{ my: 3 }} />
+                    <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold' }}>
+                      O paga ahora con
+                    </Typography>
+                  </Box>
+                )}
 
                 {/* Botón de MercadoPago */}
                 <Box sx={{ mb: 2 }}>
@@ -1715,6 +1988,226 @@ const Checkout: React.FC = () => {
             }}
           >
             {savingAddress ? 'Guardando...' : 'Agregar'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Dialog para agregar tarjeta */}
+      <Dialog
+        open={dialogTarjetaOpen}
+        onClose={handleCloseDialogTarjeta}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: { xs: '16px', sm: '20px' },
+            boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
+          }
+        }}
+      >
+        <DialogTitle sx={{ 
+          pb: 2, 
+          pt: 3,
+          background: tipoTarjeta === 'tarjeta_credito' 
+            ? 'linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%)'
+            : 'linear-gradient(135deg, #4a7c59 0%, #6b9b6f 100%)',
+          color: 'white',
+        }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <CreditCardIcon sx={{ fontSize: 32 }} />
+            <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
+              Agregar {tipoTarjeta === 'tarjeta_credito' ? 'Tarjeta de Crédito' : 'Tarjeta de Débito'}
+            </Typography>
+          </Box>
+        </DialogTitle>
+        <DialogContent sx={{ pt: 3, pb: 2 }}>
+          <Grid container spacing={3} sx={{ mt: 0.5 }}>
+            {/* Número de tarjeta con detección de marca */}
+            <Grid size={{ xs: 12 }}>
+              <TextField
+                fullWidth
+                label="Número de tarjeta *"
+                value={cardNumber}
+                onChange={handleCardNumberChange}
+                placeholder="1234 5678 9012 3456"
+                inputProps={{ maxLength: 19 }}
+                helperText={
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <span>Solo se guardarán los últimos 4 dígitos</span>
+                    {detectedCardBrand !== 'unknown' && (
+                      <Chip 
+                        label={CARD_BRANDS[detectedCardBrand].name} 
+                        size="small" 
+                        sx={{ 
+                          bgcolor: cardBrandInfo.color,
+                          color: 'white',
+                          fontWeight: 'bold',
+                          fontSize: '0.7rem'
+                        }} 
+                      />
+                    )}
+                  </Box>
+                }
+                InputProps={{
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <CardBrandBadge brand={detectedCardBrand} size="medium" />
+                    </InputAdornment>
+                  ),
+                }}
+                sx={textFieldStyles}
+              />
+            </Grid>
+
+            {/* CVV */}
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                label="CVV *"
+                value={cvv}
+                onChange={handleCvvChange}
+                type="password"
+                placeholder={cardBrandInfo.cvvLength === 4 ? '1234' : '123'}
+                inputProps={{ maxLength: cardBrandInfo.cvvLength }}
+                helperText={`${cardBrandInfo.cvvLength} dígitos - No se guarda`}
+                sx={textFieldStyles}
+              />
+            </Grid>
+
+            {/* Banco */}
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                select
+                label="Banco *"
+                value={formTarjeta.banco}
+                onChange={(e) => setFormTarjeta({ ...formTarjeta, banco: e.target.value })}
+                sx={textFieldStyles}
+              >
+                {bancos.map((banco) => (
+                  <MenuItem key={banco} value={banco}>
+                    {banco}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+
+            {/* Titular */}
+            <Grid size={{ xs: 12 }}>
+              <TextField
+                fullWidth
+                label="Nombre del titular *"
+                value={formTarjeta.titular}
+                onChange={(e) => setFormTarjeta({ ...formTarjeta, titular: e.target.value.toUpperCase() })}
+                placeholder="JUAN PÉREZ"
+                inputProps={{ style: { textTransform: 'uppercase' } }}
+                sx={textFieldStyles}
+              />
+            </Grid>
+
+            {/* Fecha de expiración */}
+            <Grid size={{ xs: 6 }}>
+              <TextField
+                fullWidth
+                select
+                label="Mes *"
+                value={formTarjeta.mes_expiracion}
+                onChange={(e) => setFormTarjeta({ ...formTarjeta, mes_expiracion: e.target.value })}
+                sx={textFieldStyles}
+              >
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
+                  <MenuItem key={month} value={month.toString().padStart(2, '0')}>
+                    {month.toString().padStart(2, '0')}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+
+            <Grid size={{ xs: 6 }}>
+              <TextField
+                fullWidth
+                select
+                label="Año *"
+                value={formTarjeta.anio_expiracion}
+                onChange={(e) => setFormTarjeta({ ...formTarjeta, anio_expiracion: e.target.value })}
+                sx={textFieldStyles}
+              >
+                {Array.from({ length: 10 }, (_, i) => new Date().getFullYear() % 100 + i).map((year) => (
+                  <MenuItem key={year} value={year.toString()}>
+                    {year}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+
+            {/* Apodo opcional */}
+            <Grid size={{ xs: 12 }}>
+              <TextField
+                fullWidth
+                label="Apodo (opcional)"
+                value={formTarjeta.apodo}
+                onChange={(e) => setFormTarjeta({ ...formTarjeta, apodo: e.target.value })}
+                placeholder="Mi tarjeta principal"
+                sx={textFieldStyles}
+              />
+            </Grid>
+          </Grid>
+
+          <Alert 
+            severity="info" 
+            sx={{ 
+              mt: 3,
+              borderRadius: '12px',
+              border: '2px solid #2196f3',
+              backgroundColor: '#e3f2fd',
+            }}
+          >
+            <Typography variant="body2">
+              🔒 <strong>Seguridad:</strong> Solo almacenamos los últimos 4 dígitos de tu tarjeta. El número completo y CVV nunca se guardan en nuestros servidores.
+            </Typography>
+          </Alert>
+        </DialogContent>
+        <DialogActions sx={{ 
+          px: 3, 
+          py: 2, 
+          backgroundColor: '#f8f9fa',
+          gap: 1.5,
+          flexDirection: { xs: 'column', sm: 'row' }
+        }}>
+          <Button 
+            onClick={handleCloseDialogTarjeta}
+            fullWidth={true}
+            sx={{
+              borderRadius: '12px',
+              px: 3,
+              py: 1,
+              order: { xs: 2, sm: 1 }
+            }}
+          >
+            Cancelar
+          </Button>
+          <Button
+            onClick={handleSaveTarjeta}
+            variant="contained"
+            disabled={savingCard}
+            fullWidth={true}
+            startIcon={savingCard ? <CircularProgress size={20} color="inherit" /> : <CreditCardIcon />}
+            sx={{
+              borderRadius: '12px',
+              px: 3,
+              py: 1,
+              order: { xs: 1, sm: 2 },
+              background: tipoTarjeta === 'tarjeta_credito' 
+                ? 'linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%)'
+                : 'linear-gradient(135deg, #4a7c59 0%, #6b9b6f 100%)',
+              '&:hover': {
+                background: tipoTarjeta === 'tarjeta_credito' 
+                  ? 'linear-gradient(135deg, #1a3d1e 0%, #2e5a33 100%)'
+                  : 'linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%)',
+              },
+            }}
+          >
+            {savingCard ? 'Guardando...' : 'Agregar Tarjeta'}
           </Button>
         </DialogActions>
       </Dialog>

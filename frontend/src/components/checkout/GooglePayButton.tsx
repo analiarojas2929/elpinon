@@ -1,9 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { Button, CircularProgress, Alert, Box, Typography } from '@mui/material';
+import { Button, CircularProgress, Alert, Box, Typography, Chip } from '@mui/material';
 import GoogleIcon from '@mui/icons-material/Google';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { CartItem } from '../../context/CartContext';
 import { useAuth } from '../../hooks/useAuth';
+
+// Importar configuración centralizada de Google Pay
+import { 
+  GOOGLE_PAY_CONFIG, 
+  getBaseCardPaymentMethod, 
+  getCardPaymentMethod,
+  getMerchantInfo 
+} from '../../config/googlepay';
 
 // Importar tipos de Google Pay
 import '../../types/google-pay.d';
@@ -30,6 +38,11 @@ const GooglePayButton: React.FC<GooglePayButtonProps> = ({
   const [isAvailable, setIsAvailable] = useState<boolean | null>(null);
   const { user } = useAuth();
 
+  // Log de configuración actual
+  useEffect(() => {
+    console.log('🔧 [GOOGLE PAY] Modo:', GOOGLE_PAY_CONFIG.environment);
+  }, []);
+
   // Verificar disponibilidad de Google Pay al montar
   useEffect(() => {
     const checkAvailability = async () => {
@@ -53,25 +66,20 @@ const GooglePayButton: React.FC<GooglePayButtonProps> = ({
         }
 
         const paymentsClient = new window.google.payments.api.PaymentsClient({
-          environment: 'TEST' // Cambiar a 'PRODUCTION' en producción
+          environment: GOOGLE_PAY_CONFIG.environment
         });
 
         const isReadyToPayRequest = {
-          apiVersion: 2,
-          apiVersionMinor: 0,
-          allowedPaymentMethods: [{
-            type: 'CARD' as const,
-            parameters: {
-              allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'] as ('PAN_ONLY' | 'CRYPTOGRAM_3DS')[],
-              allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX'] as ('VISA' | 'MASTERCARD' | 'AMEX')[]
-            }
-          }]
+          apiVersion: GOOGLE_PAY_CONFIG.apiVersion,
+          apiVersionMinor: GOOGLE_PAY_CONFIG.apiVersionMinor,
+          allowedPaymentMethods: [getBaseCardPaymentMethod()]
         };
 
         const response = await paymentsClient.isReadyToPay(isReadyToPayRequest);
         setIsAvailable(response.result);
+        console.log('✅ [GOOGLE PAY] Disponible:', response.result);
       } catch (err) {
-        console.warn('Google Pay no disponible:', err);
+        console.warn('⚠️ [GOOGLE PAY] No disponible:', err);
         setIsAvailable(false);
       }
     };
@@ -98,48 +106,35 @@ const GooglePayButton: React.FC<GooglePayButtonProps> = ({
     try {
       console.log('📋 [GOOGLE PAY] Procesando pago para pedido:', orderId);
       console.log('💰 [GOOGLE PAY] Monto:', amount);
+      console.log('🔧 [GOOGLE PAY] Ambiente:', GOOGLE_PAY_CONFIG.environment);
       
       const paymentsClient = new window.google.payments.api.PaymentsClient({
-        environment: 'TEST' // Cambiar a 'PRODUCTION' en producción
+        environment: GOOGLE_PAY_CONFIG.environment
       });
 
       const paymentDataRequest = {
-        apiVersion: 2,
-        apiVersionMinor: 0,
-        allowedPaymentMethods: [{
-          type: 'CARD' as const,
-          parameters: {
-            allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'] as ('PAN_ONLY' | 'CRYPTOGRAM_3DS')[],
-            allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX'] as ('VISA' | 'MASTERCARD' | 'AMEX')[]
-          },
-          tokenizationSpecification: {
-            type: 'PAYMENT_GATEWAY' as const,
-            parameters: {
-              gateway: 'example', // En producción: tu gateway real
-              gatewayMerchantId: 'exampleMerchantId'
-            }
-          }
-        }],
-        merchantInfo: {
-          merchantId: 'BCR2DN4T5U7PBLZF', // ID de comerciante de Google
-          merchantName: 'El Piñón - Abarrotes'
-        },
+        apiVersion: GOOGLE_PAY_CONFIG.apiVersion,
+        apiVersionMinor: GOOGLE_PAY_CONFIG.apiVersionMinor,
+        allowedPaymentMethods: [getCardPaymentMethod()],
+        merchantInfo: getMerchantInfo(),
         transactionInfo: {
           totalPriceStatus: 'FINAL' as const,
           totalPriceLabel: 'Total',
           totalPrice: amount.toString(),
-          currencyCode: 'CLP',
-          countryCode: 'CL'
+          currencyCode: GOOGLE_PAY_CONFIG.currencyCode,
+          countryCode: GOOGLE_PAY_CONFIG.countryCode
         },
         emailRequired: true
       };
+
+      console.log('📤 [GOOGLE PAY] Request:', paymentDataRequest);
 
       const paymentData = await paymentsClient.loadPaymentData(paymentDataRequest);
       
       console.log('✅ [GOOGLE PAY] Pago autorizado:', paymentData);
       
       // Procesar el pago en el backend
-      // TODO: Enviar paymentData.paymentMethodData.tokenizationData.token al backend
+      // El token está en: paymentData.paymentMethodData.tokenizationData.token
       
       if (onSuccess) {
         onSuccess(paymentData);
@@ -230,6 +225,18 @@ const GooglePayButton: React.FC<GooglePayButtonProps> = ({
       >
         <CheckCircleIcon sx={{ fontSize: 16, color: '#34A853' }} />
         <span>Pago rápido y seguro con Google</span>
+        {GOOGLE_PAY_CONFIG.environment === 'TEST' && (
+          <Chip 
+            label="TEST" 
+            size="small" 
+            sx={{ 
+              bgcolor: '#ff9800', 
+              color: 'white', 
+              fontSize: '0.65rem',
+              height: 18
+            }} 
+          />
+        )}
       </Box>
     </Box>
   );

@@ -52,7 +52,7 @@ interface TokenizationSpecification {
 
 interface PaymentDataRequest extends IsReadyToPayRequest {
   merchantInfo: {
-    merchantId: string;
+    merchantId?: string;  // Opcional en modo TEST, requerido en PRODUCTION
     merchantName: string;
   };
   transactionInfo: {
