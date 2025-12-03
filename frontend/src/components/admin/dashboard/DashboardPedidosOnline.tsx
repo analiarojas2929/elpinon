@@ -59,6 +59,8 @@ import {
   Search,
   Refresh,
   MoreVert,
+  Receipt,
+  Download,
 } from '@mui/icons-material';
 import { Pedido, EstadoPedido, getPedidos, cambiarEstadoPedido, getPedidoById } from '../../../services/pedidos';
 
@@ -153,6 +155,284 @@ const DashboardPedidosOnline: React.FC = () => {
   const [pedidoEditando, setPedidoEditando] = useState<number | null>(null);
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
   const [dialogConfirmacion, setDialogConfirmacion] = useState(false);
+  const [generandoBoleta, setGenerandoBoleta] = useState(false);
+
+  // Función para generar y descargar boleta PDF
+  const descargarBoleta = (pedido: Pedido) => {
+    setGenerandoBoleta(true);
+    
+    // Crear contenido HTML de la boleta
+    const fechaPedido = new Date(pedido.fecha_pedido).toLocaleDateString('es-CL', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+
+    const itemsRows = pedido.items?.map(item => `
+      <tr>
+        <td style="padding: 8px; border-bottom: 1px solid #eee;">${item.producto_detalle?.nombre || item.producto_nombre || 'Producto'}</td>
+        <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: center;">${item.cantidad}</td>
+        <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right;">${formatCurrency(item.precio_unitario)}</td>
+        <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right; font-weight: 600;">${formatCurrency(item.precio_total)}</td>
+      </tr>
+    `).join('') || '';
+
+    const boletaHTML = `
+      <!DOCTYPE html>
+      <html lang="es">
+      <head>
+        <meta charset="UTF-8">
+        <title>Boleta ${pedido.numero_pedido} - El Piñón</title>
+        <style>
+          * { margin: 0; padding: 0; box-sizing: border-box; }
+          body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            padding: 40px; 
+            background: #fff;
+            color: #333;
+          }
+          .boleta-container {
+            max-width: 800px;
+            margin: 0 auto;
+            border: 2px solid #2e5a33;
+            border-radius: 12px;
+            overflow: hidden;
+          }
+          .header {
+            background: linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+          }
+          .header h1 {
+            font-size: 28px;
+            margin-bottom: 5px;
+          }
+          .header p {
+            opacity: 0.9;
+            font-size: 14px;
+          }
+          .boleta-info {
+            display: flex;
+            justify-content: space-between;
+            padding: 20px 30px;
+            background: #f8fffe;
+            border-bottom: 1px solid #e8f5e8;
+          }
+          .boleta-info div {
+            text-align: center;
+          }
+          .boleta-info label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+          }
+          .boleta-info p {
+            font-size: 16px;
+            font-weight: 600;
+            color: #2e5a33;
+            margin-top: 5px;
+          }
+          .cliente-info {
+            padding: 20px 30px;
+            background: #fff;
+            border-bottom: 1px solid #e8f5e8;
+          }
+          .cliente-info h3 {
+            color: #2e5a33;
+            margin-bottom: 15px;
+            font-size: 16px;
+          }
+          .cliente-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+          }
+          .cliente-grid div {
+            font-size: 14px;
+          }
+          .cliente-grid label {
+            color: #666;
+            font-size: 12px;
+          }
+          .productos {
+            padding: 20px 30px;
+          }
+          .productos h3 {
+            color: #2e5a33;
+            margin-bottom: 15px;
+            font-size: 16px;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+          }
+          thead tr {
+            background: #f8fffe;
+          }
+          th {
+            padding: 12px 8px;
+            text-align: left;
+            font-size: 12px;
+            text-transform: uppercase;
+            color: #666;
+            border-bottom: 2px solid #2e5a33;
+          }
+          th:nth-child(2), th:nth-child(3), th:nth-child(4) {
+            text-align: center;
+          }
+          th:last-child {
+            text-align: right;
+          }
+          .total-section {
+            padding: 20px 30px;
+            background: linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          }
+          .total-section span {
+            color: white;
+            font-size: 18px;
+          }
+          .total-section .monto {
+            font-size: 28px;
+            font-weight: 700;
+          }
+          .footer {
+            padding: 20px 30px;
+            text-align: center;
+            background: #f8fffe;
+            font-size: 12px;
+            color: #666;
+          }
+          .footer p {
+            margin: 5px 0;
+          }
+          .estado-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+          }
+          @media print {
+            body { padding: 0; }
+            .boleta-container { border: none; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="boleta-container">
+          <!-- Header -->
+          <div class="header">
+            <h1>🌲 El Piñón</h1>
+            <p>Boleta de Compra</p>
+          </div>
+
+          <!-- Info de Boleta -->
+          <div class="boleta-info">
+            <div>
+              <label>Nº Pedido</label>
+              <p>${pedido.numero_pedido}</p>
+            </div>
+            <div>
+              <label>Fecha</label>
+              <p>${fechaPedido}</p>
+            </div>
+            <div>
+              <label>Estado</label>
+              <p>${pedido.estado_display || pedido.estado}</p>
+            </div>
+            <div>
+              <label>Método de Pago</label>
+              <p>${(pedido as any).metodo_pago_display || pedido.metodo_pago}</p>
+            </div>
+          </div>
+
+          <!-- Datos del Cliente -->
+          <div class="cliente-info">
+            <h3>📋 Datos del Cliente</h3>
+            <div class="cliente-grid">
+              <div>
+                <label>Nombre</label>
+                <p>${pedido.cliente_detalle?.nombre || 'Cliente'}</p>
+              </div>
+              <div>
+                <label>Email</label>
+                <p>${pedido.cliente_detalle?.email || '-'}</p>
+              </div>
+              <div>
+                <label>Teléfono</label>
+                <p>${pedido.direccion_entrega_detalle?.telefono_contacto || '-'}</p>
+              </div>
+              <div>
+                <label>Dirección de Entrega</label>
+                <p>${pedido.direccion_entrega_detalle ? `${pedido.direccion_entrega_detalle.direccion_linea1}, ${pedido.direccion_entrega_detalle.ciudad}` : '-'}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Productos -->
+          <div class="productos">
+            <h3>🛒 Detalle de Productos</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th>Cantidad</th>
+                  <th>Precio Unit.</th>
+                  <th>Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${itemsRows}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Total -->
+          <div class="total-section">
+            <span>TOTAL A PAGAR</span>
+            <span class="monto">${formatCurrency(pedido.total)}</span>
+          </div>
+
+          <!-- Footer -->
+          <div class="footer">
+            <p><strong>Gracias por tu compra en El Piñón</strong></p>
+            <p>www.elpinon.almacenlocal.com</p>
+            ${pedido.codigo_seguimiento ? `<p>Código de seguimiento: ${pedido.codigo_seguimiento}</p>` : ''}
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+
+    // Crear ventana de impresión
+    const printWindow = window.open('', '_blank');
+    if (printWindow) {
+      printWindow.document.write(boletaHTML);
+      printWindow.document.close();
+      
+      // Esperar a que cargue y luego imprimir
+      printWindow.onload = () => {
+        printWindow.print();
+        setGenerandoBoleta(false);
+      };
+      
+      // Fallback si onload no funciona
+      setTimeout(() => {
+        setGenerandoBoleta(false);
+      }, 2000);
+    } else {
+      setGenerandoBoleta(false);
+      alert('Por favor habilita las ventanas emergentes para descargar la boleta');
+    }
+  };
 
   // Cargar pedidos desde la API
   const cargarPedidos = async () => {
@@ -602,8 +882,19 @@ const DashboardPedidosOnline: React.FC = () => {
                   </Box>
                   <Box display="flex" gap={1}>
                     <IconButton
+                      onClick={() => descargarBoleta(pedido)}
+                      title="Descargar Boleta"
+                      sx={{
+                        color: '#9c27b0',
+                        '&:hover': { backgroundColor: 'rgba(156, 39, 176, 0.1)' },
+                      }}
+                    >
+                      <Receipt />
+                    </IconButton>
+                    <IconButton
                       onClick={() => cargarDetallePedido(pedido.id)}
                       disabled={loadingDetalle}
+                      title="Ver Detalles"
                       sx={{
                         color: '#2e5a33',
                         '&:hover': { backgroundColor: 'rgba(46, 90, 51, 0.1)' },
@@ -617,6 +908,7 @@ const DashboardPedidosOnline: React.FC = () => {
                         setPedidoEditando(pedido.id);
                       }}
                       disabled={pedidoEditando === pedido.id}
+                      title="Cambiar Estado"
                       sx={{
                         color: '#1976d2',
                         '&:hover': { backgroundColor: 'rgba(25, 118, 210, 0.1)' },
@@ -937,6 +1229,17 @@ const DashboardPedidosOnline: React.FC = () => {
               )}
             </DialogContent>
             <DialogActions>
+              <Button 
+                onClick={() => pedidoSeleccionado && descargarBoleta(pedidoSeleccionado)}
+                disabled={generandoBoleta}
+                startIcon={generandoBoleta ? <CircularProgress size={16} /> : <Receipt />}
+                sx={{ 
+                  color: '#2e5a33',
+                  '&:hover': { backgroundColor: 'rgba(46, 90, 51, 0.1)' }
+                }}
+              >
+                {generandoBoleta ? 'Generando...' : 'Descargar Boleta'}
+              </Button>
               <Button onClick={() => setDialogDetalles(false)}>
                 Cerrar
               </Button>
