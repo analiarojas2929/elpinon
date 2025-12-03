@@ -139,12 +139,48 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
         if request and request.user.is_authenticated:
             # Buscar o crear el cliente asociado al usuario por email
             from ventas.models import Cliente
+            
+            # Obtener datos del perfil del usuario si existe
+            telefono = None
+            rut = None
+            try:
+                if hasattr(request.user, 'profile') and request.user.profile:
+                    telefono = request.user.profile.telefono
+                    rut = request.user.profile.rut
+            except:
+                pass
+            
+            # Separar nombre y apellido del full_name
+            full_name = request.user.get_full_name() or request.user.username
+            nombre_parts = full_name.split(' ', 1)
+            nombre = nombre_parts[0]
+            apellido = nombre_parts[1] if len(nombre_parts) > 1 else ''
+            
             cliente, created = Cliente.objects.get_or_create(
                 email=request.user.email,
                 defaults={
-                    'nombre': request.user.get_full_name() or request.user.username,
+                    'nombre': nombre,
+                    'apellido': apellido,
+                    'telefono': telefono,
+                    'ruc': rut,  # En Chile usamos RUT, guardado en campo ruc
                 }
             )
+            
+            # Si el cliente ya existía, actualizar datos si están vacíos
+            if not created:
+                updated = False
+                if not cliente.apellido and apellido:
+                    cliente.apellido = apellido
+                    updated = True
+                if not cliente.telefono and telefono:
+                    cliente.telefono = telefono
+                    updated = True
+                if not cliente.ruc and rut:
+                    cliente.ruc = rut
+                    updated = True
+                if updated:
+                    cliente.save()
+            
             validated_data['cliente'] = cliente
             
             # Si se pasó direccion_id (del modelo auth_app.Direccion), crear/obtener DireccionEntrega
