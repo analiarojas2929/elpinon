@@ -33,6 +33,7 @@ import {
   Payment,
   Assignment,
   ManageAccounts,
+  Home,
 } from '@mui/icons-material';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
@@ -45,6 +46,7 @@ interface LayoutProps {
 }
 
 const menuItems = [
+  { text: 'Ir al Inicio', icon: <Home />, path: '/', isExternal: true },
   { text: 'Dashboard', icon: <Dashboard />, path: '/dashboard' },
   { text: 'Pedidos Online', icon: <LocalShipping />, path: '/dashboard/pedidos-online' },
   { text: 'Pagos Online', icon: <Payment />, path: '/dashboard/pagos' },
@@ -99,7 +101,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             <ListItemButton
               component={item.isAction ? 'div' : Link}
               to={item.isAction ? undefined : item.path}
-              selected={!item.isAction && location.pathname === item.path}
+              selected={!item.isAction && !item.isExternal && location.pathname === item.path}
               onClick={item.isAction && item.text === 'Cerrar Sesión' ? handleLogout : undefined}
               sx={{
                 '&.Mui-selected': {
@@ -115,14 +117,23 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                     color: 'error.contrastText',
                   },
                 }),
+                ...(item.isExternal && {
+                  backgroundColor: 'rgba(46, 90, 51, 0.08)',
+                  borderLeft: '3px solid #2e5a33',
+                  '&:hover': {
+                    backgroundColor: 'rgba(46, 90, 51, 0.15)',
+                  },
+                }),
               }}
             >
               <ListItemIcon
                 sx={{
-                  color: (!item.isAction && location.pathname === item.path) 
+                  color: (!item.isAction && !item.isExternal && location.pathname === item.path) 
                     ? 'primary.contrastText' 
                     : item.isAction && item.text === 'Cerrar Sesión' 
                     ? 'error.main' 
+                    : item.isExternal
+                    ? '#2e5a33'
                     : 'inherit',
                 }}
               >
@@ -131,7 +142,12 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
               <ListItemText 
                 primary={item.text}
                 sx={{
-                  color: item.isAction && item.text === 'Cerrar Sesión' ? 'error.main' : 'inherit',
+                  color: item.isAction && item.text === 'Cerrar Sesión' 
+                    ? 'error.main' 
+                    : item.isExternal 
+                    ? '#2e5a33' 
+                    : 'inherit',
+                  fontWeight: item.isExternal ? 600 : 'inherit',
                 }}
               />
             </ListItemButton>
