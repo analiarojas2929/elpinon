@@ -37,7 +37,12 @@ export interface Pedido {
   cliente_detalle?: {
     id: number;
     nombre: string;
+    apellido?: string;
+    dni?: string;
+    ruc?: string;
+    telefono?: string;
     email: string;
+    direccion?: string;
   };
   direccion_entrega: number;
   direccion_entrega_detalle?: {

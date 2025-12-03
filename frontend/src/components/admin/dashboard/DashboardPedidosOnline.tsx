@@ -359,8 +359,8 @@ const DashboardPedidosOnline: React.FC = () => {
             <h3>📋 Datos del Cliente</h3>
             <div class="cliente-grid">
               <div>
-                <label>Nombre</label>
-                <p>${pedido.cliente_detalle?.nombre || 'Cliente'}</p>
+                <label>Nombre Completo</label>
+                <p>${pedido.cliente_detalle ? `${pedido.cliente_detalle.nombre || ''} ${pedido.cliente_detalle.apellido || ''}`.trim() || 'Cliente' : 'Cliente'}</p>
               </div>
               <div>
                 <label>Email</label>
@@ -368,11 +368,15 @@ const DashboardPedidosOnline: React.FC = () => {
               </div>
               <div>
                 <label>Teléfono</label>
-                <p>${pedido.direccion_entrega_detalle?.telefono_contacto || '-'}</p>
+                <p>${pedido.direccion_entrega_detalle?.telefono_contacto || pedido.cliente_detalle?.telefono || '-'}</p>
               </div>
               <div>
+                <label>RUT/DNI</label>
+                <p>${pedido.cliente_detalle?.ruc || pedido.cliente_detalle?.dni || '-'}</p>
+              </div>
+              <div style="grid-column: span 2;">
                 <label>Dirección de Entrega</label>
-                <p>${pedido.direccion_entrega_detalle ? `${pedido.direccion_entrega_detalle.direccion_linea1}, ${pedido.direccion_entrega_detalle.ciudad}` : '-'}</p>
+                <p>${pedido.direccion_entrega_detalle ? `${pedido.direccion_entrega_detalle.direccion_linea1}${pedido.direccion_entrega_detalle.direccion_linea2 ? ', ' + pedido.direccion_entrega_detalle.direccion_linea2 : ''}, ${pedido.direccion_entrega_detalle.distrito || ''} ${pedido.direccion_entrega_detalle.ciudad}`.trim() : '-'}</p>
               </div>
             </div>
           </div>
