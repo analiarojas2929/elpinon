@@ -1,13 +1,85 @@
 """
 Servicio de envío de correos electrónicos para notificaciones de pedidos
+Usa SendGrid API HTTP (no SMTP) para evitar bloqueos de firewall en Railway
 """
-from django.core.mail import EmailMultiAlternatives
 from django.conf import settings
-from django.template.loader import render_to_string
 import logging
-import socket
+import requests
+import os
 
 logger = logging.getLogger(__name__)
+
+# API Key de SendGrid
+SENDGRID_API_KEY = os.getenv('SENDGRID_API_KEY', '')
+
+
+def enviar_con_sendgrid_api(to_email, subject, html_content, text_content=None):
+    """
+    Envía email usando la API HTTP de SendGrid (no SMTP)
+    Esto evita problemas de firewall en Railway
+    """
+    if not SENDGRID_API_KEY:
+        print("❌ SENDGRID_API_KEY no está configurado")
+        return False
+    
+    url = "https://api.sendgrid.com/v3/mail/send"
+    
+    headers = {
+        "Authorization": f"Bearer {SENDGRID_API_KEY}",
+        "Content-Type": "application/json"
+    }
+    
+    from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', 'El Piñón <admin@elpinon.almacenlocal.com>')
+    
+    # Parsear el from_email si tiene formato "Nombre <email>"
+    if '<' in from_email and '>' in from_email:
+        from_name = from_email.split('<')[0].strip()
+        from_addr = from_email.split('<')[1].replace('>', '').strip()
+    else:
+        from_name = "El Piñón"
+        from_addr = from_email
+    
+    data = {
+        "personalizations": [
+            {
+                "to": [{"email": to_email}],
+                "subject": subject
+            }
+        ],
+        "from": {
+            "email": from_addr,
+            "name": from_name
+        },
+        "content": [
+            {
+                "type": "text/plain",
+                "value": text_content or "Ver este email en un cliente que soporte HTML"
+            },
+            {
+                "type": "text/html",
+                "value": html_content
+            }
+        ]
+    }
+    
+    try:
+        print(f"  → Enviando via SendGrid API...")
+        response = requests.post(url, json=data, headers=headers, timeout=30)
+        
+        if response.status_code in [200, 201, 202]:
+            print(f"✅ Email enviado exitosamente via SendGrid API")
+            return True
+        else:
+            print(f"❌ Error SendGrid API: {response.status_code}")
+            print(f"   Respuesta: {response.text}")
+            return False
+            
+    except requests.exceptions.Timeout:
+        print(f"❌ Timeout al conectar con SendGrid API")
+        return False
+    except Exception as e:
+        print(f"❌ Error al enviar via SendGrid API: {str(e)}")
+        return False
 
 
 def enviar_email_cambio_estado(pedido):
@@ -396,129 +468,25 @@ def enviar_email_cambio_estado(pedido):
         print(f"From: {settings.DEFAULT_FROM_EMAIL}")
         print(f"To: {email_cliente}")
         
-        # Mostrar configuración SMTP para diagnóstico
-        print(f"\n📧 Configuración SMTP:")
-        print(f"  EMAIL_BACKEND: {settings.EMAIL_BACKEND}")
-        print(f"  EMAIL_HOST: {settings.EMAIL_HOST}")
-        print(f"  EMAIL_PORT: {settings.EMAIL_PORT}")
-        print(f"  EMAIL_USE_TLS: {settings.EMAIL_USE_TLS}")
-        print(f"  EMAIL_HOST_USER: {settings.EMAIL_HOST_USER}")
-        print(f"  EMAIL_HOST_PASSWORD: {'***configurado***' if settings.EMAIL_HOST_PASSWORD else '❌ NO CONFIGURADO ❌'}")
-        print(f"")
+        # Usar SendGrid API HTTP (evita bloqueos de firewall)
+        print(f"\n📧 Usando SendGrid API HTTP...")
+        print(f"  SENDGRID_API_KEY: {'***configurado***' if SENDGRID_API_KEY else '❌ NO CONFIGURADO ❌'}")
         
-        email = EmailMultiAlternatives(
+        text_content = f"Estado del pedido #{pedido.numero_pedido}: {info_estado['titulo']}"
+        
+        resultado = enviar_con_sendgrid_api(
+            to_email=email_cliente,
             subject=subject,
-            body=f"Estado del pedido #{pedido.numero_pedido}: {info_estado['titulo']}",
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            to=[email_cliente]
+            html_content=html_content,
+            text_content=text_content
         )
-        email.attach_alternative(html_content, "text/html")
         
-        # Enviar el correo con captura de errores SMTP específicos
-        print(f"Enviando email...")
-        try:
-            # Intentar envío con logging detallado
-            print(f"  → Conectando a {settings.EMAIL_HOST}:{settings.EMAIL_PORT}...")
-            
-            # Usar conexión SMTP manual para mejor diagnóstico
-            import smtplib
-            from email.mime.multipart import MIMEMultipart
-            from email.mime.text import MIMEText
-            
-            print(f"  → Creando conexión SMTP...")
-            
-            # Crear mensaje MIME
-            msg = MIMEMultipart('alternative')
-            msg['Subject'] = subject
-            msg['From'] = settings.DEFAULT_FROM_EMAIL
-            msg['To'] = email_cliente
-            
-            # Adjuntar versión texto y HTML
-            part1 = MIMEText(f"Estado del pedido #{pedido.numero_pedido}: {info_estado['titulo']}", 'plain')
-            part2 = MIMEText(html_content, 'html')
-            msg.attach(part1)
-            msg.attach(part2)
-            
-            # Conectar con timeout
-            print(f"  → Estableciendo conexión (timeout 30s)...")
-            if settings.EMAIL_USE_TLS:
-                server = smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT, timeout=30)
-                print(f"  → Iniciando TLS...")
-                server.starttls()
-            else:
-                server = smtplib.SMTP_SSL(settings.EMAIL_HOST, settings.EMAIL_PORT, timeout=30)
-            
-            print(f"  → Autenticando con {settings.EMAIL_HOST_USER}...")
-            server.login(settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)
-            
-            print(f"  → Enviando mensaje...")
-            server.send_message(msg)
-            
-            print(f"  → Cerrando conexión...")
-            server.quit()
-            
-            print(f"✅ Email enviado exitosamente a {email_cliente}")
+        if resultado:
             logger.info(f"Email de cambio de estado enviado para pedido {pedido.numero_pedido} a {email_cliente}")
             return True
-            
-        except smtplib.SMTPAuthenticationError as auth_error:
-            print(f"\n❌ ERROR DE AUTENTICACIÓN SMTP:")
-            print(f"  Código: {auth_error.smtp_code}")
-            print(f"  Mensaje: {auth_error.smtp_error}")
-            print(f"\n🔍 SOLUCIÓN:")
-            print(f"  1. Verifica la contraseña de email en Hostinger")
-            print(f"  2. Regenera la contraseña y actualiza EMAIL_HOST_PASSWORD en Railway")
-            print(f"  3. Asegúrate de que la cuenta de email existe")
-            raise
-            
-        except smtplib.SMTPConnectError as conn_error:
-            print(f"\n❌ ERROR DE CONEXIÓN SMTP:")
-            print(f"  No se puede conectar a {settings.EMAIL_HOST}:{settings.EMAIL_PORT}")
-            print(f"\n🔍 SOLUCIÓN:")
-            print(f"  1. Verifica que el servidor SMTP de Hostinger esté activo")
-            print(f"  2. Prueba cambiar EMAIL_PORT a 465 con SSL")
-            print(f"  3. Verifica que Railway no bloquee el puerto")
-            raise
-            
-        except smtplib.SMTPException as smtp_error:
-            print(f"\n❌ ERROR SMTP:")
-            print(f"  Tipo: {type(smtp_error).__name__}")
-            print(f"  Mensaje: {str(smtp_error)}")
-            raise
-            
-        except socket.timeout:
-            print(f"\n❌ TIMEOUT:")
-            print(f"  La conexión tardó más de 30 segundos")
-            print(f"\n🔍 POSIBLES CAUSAS:")
-            print(f"  1. El servidor SMTP está muy lento")
-            print(f"  2. Railway o Hostinger están bloqueando la conexión")
-            print(f"  3. Problema de red temporal")
-            raise
-            
-        except Exception as smtp_error:
-            print(f"\n❌ ERROR SMTP al intentar enviar:")
-            print(f"  Tipo: {type(smtp_error).__name__}")
-            print(f"  Mensaje: {str(smtp_error)}")
-            
-            # Errores comunes y sus soluciones
-            error_str = str(smtp_error).lower()
-            if 'authentication' in error_str or '535' in error_str:
-                print(f"\n🔍 DIAGNÓSTICO: Error de autenticación SMTP")
-                print(f"  ⚠️  El servidor rechazó las credenciales")
-                print(f"  ✅ Verifica que EMAIL_HOST_PASSWORD esté correcto en Railway")
-                print(f"  ✅ Verifica que EMAIL_HOST_USER sea: {settings.EMAIL_HOST_USER}")
-            elif 'connection' in error_str or 'timeout' in error_str:
-                print(f"\n🔍 DIAGNÓSTICO: Error de conexión")
-                print(f"  ⚠️  No se puede conectar a {settings.EMAIL_HOST}:{settings.EMAIL_PORT}")
-                print(f"  ✅ Verifica EMAIL_HOST y EMAIL_PORT en Railway")
-            elif 'password' in error_str:
-                print(f"\n🔍 DIAGNÓSTICO: Problema con la contraseña")
-                print(f"  ⚠️  EMAIL_HOST_PASSWORD puede estar vacío o incorrecto")
-                print(f"  ✅ Configura EMAIL_HOST_PASSWORD en Railway")
-            
-            import traceback
-            traceback.print_exc()
-            raise  # Re-lanzar para que el except exterior lo capture
+        else:
+            logger.error(f"Error al enviar email para pedido {pedido.numero_pedido}")
+            return False
 
     except Exception as e:
         print(f"\n❌ ERROR GENERAL al enviar email: {str(e)}")
