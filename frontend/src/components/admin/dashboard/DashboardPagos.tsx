@@ -31,6 +31,8 @@ import {
   Receipt,
   Security,
   Refresh,
+  Download,
+  Visibility,
 } from '@mui/icons-material';
 import { Pedido, getPedidos } from '../../../services/pedidos';
 
@@ -109,6 +111,297 @@ const DashboardPagos: React.FC = () => {
   const [activePaymentMethod, setActivePaymentMethod] = useState<string>('todas');
   const [showNewPaymentForm, setShowNewPaymentForm] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
+
+  // Función para generar y descargar boleta PDF
+  const descargarBoleta = (pedido: Pedido) => {
+    const fechaPedido = new Date(pedido.fecha_pedido).toLocaleDateString('es-CL', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+
+    const itemsRows = pedido.items?.map(item => `
+      <tr>
+        <td style="padding: 12px; border-bottom: 1px solid #eee;">${item.producto_detalle?.nombre || item.producto_nombre || 'Producto'}</td>
+        <td style="padding: 12px; border-bottom: 1px solid #eee; text-align: center;">${item.cantidad}</td>
+        <td style="padding: 12px; border-bottom: 1px solid #eee; text-align: right;">${formatCurrency(item.precio_unitario)}</td>
+        <td style="padding: 12px; border-bottom: 1px solid #eee; text-align: right; font-weight: 600;">${formatCurrency(item.precio_total)}</td>
+      </tr>
+    `).join('') || '';
+
+    const boletaHTML = `
+      <!DOCTYPE html>
+      <html lang="es">
+      <head>
+        <meta charset="UTF-8">
+        <title>Boleta ${pedido.numero_pedido} - El Piñón</title>
+        <style>
+          * { margin: 0; padding: 0; box-sizing: border-box; }
+          body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            padding: 40px; 
+            background: #f5f5f5;
+            color: #333;
+          }
+          .boleta-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+          }
+          .header {
+            background: linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%);
+            color: white;
+            padding: 35px;
+            text-align: center;
+          }
+          .header h1 {
+            font-size: 32px;
+            margin-bottom: 8px;
+            font-weight: 700;
+          }
+          .header .tipo-doc {
+            font-size: 14px;
+            opacity: 0.9;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+          }
+          .boleta-info {
+            display: flex;
+            justify-content: space-around;
+            padding: 25px;
+            background: linear-gradient(135deg, #f8fffe 0%, #e8f5e8 100%);
+            border-bottom: 2px solid #e8f5e8;
+          }
+          .boleta-info div {
+            text-align: center;
+          }
+          .boleta-info label {
+            font-size: 11px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+          }
+          .boleta-info p {
+            font-size: 16px;
+            font-weight: 700;
+            color: #2e5a33;
+            margin-top: 6px;
+          }
+          .seccion {
+            padding: 25px 30px;
+          }
+          .seccion h3 {
+            color: #2e5a33;
+            margin-bottom: 18px;
+            font-size: 16px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+          }
+          .cliente-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 12px;
+          }
+          .cliente-grid div label {
+            font-size: 11px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+          }
+          .cliente-grid div p {
+            font-size: 14px;
+            color: #333;
+            margin-top: 4px;
+            font-weight: 500;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+          }
+          thead tr {
+            background: linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%);
+          }
+          th {
+            padding: 14px 12px;
+            text-align: left;
+            font-size: 12px;
+            text-transform: uppercase;
+            color: white;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+          }
+          th:nth-child(2), th:nth-child(3) {
+            text-align: center;
+          }
+          th:last-child {
+            text-align: right;
+          }
+          tbody tr:hover {
+            background: #f8fffe;
+          }
+          .total-section {
+            padding: 25px 30px;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          }
+          .total-section span {
+            color: rgba(255,255,255,0.8);
+            font-size: 16px;
+            font-weight: 500;
+          }
+          .total-section .monto {
+            font-size: 32px;
+            font-weight: 700;
+            color: #4ade80;
+          }
+          .estado-pago {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: 50px;
+            font-size: 13px;
+            font-weight: 600;
+          }
+          .estado-pagado {
+            background: rgba(74, 222, 128, 0.2);
+            color: #4ade80;
+          }
+          .estado-pendiente {
+            background: rgba(251, 191, 36, 0.2);
+            color: #fbbf24;
+          }
+          .footer {
+            padding: 25px 30px;
+            text-align: center;
+            background: #f8fffe;
+            font-size: 13px;
+            color: #666;
+          }
+          .footer p {
+            margin: 6px 0;
+          }
+          .footer .gracias {
+            font-size: 16px;
+            font-weight: 600;
+            color: #2e5a33;
+            margin-bottom: 10px;
+          }
+          @media print {
+            body { padding: 0; background: white; }
+            .boleta-container { box-shadow: none; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="boleta-container">
+          <div class="header">
+            <h1>🌲 El Piñón</h1>
+            <p class="tipo-doc">Boleta de Compra</p>
+          </div>
+
+          <div class="boleta-info">
+            <div>
+              <label>Nº Pedido</label>
+              <p>#${pedido.numero_pedido}</p>
+            </div>
+            <div>
+              <label>Fecha</label>
+              <p>${fechaPedido}</p>
+            </div>
+            <div>
+              <label>Método de Pago</label>
+              <p>${pedido.metodo_pago.toUpperCase()}</p>
+            </div>
+            <div>
+              <label>Estado de Pago</label>
+              <p>
+                <span class="estado-pago ${pedido.pagado ? 'estado-pagado' : 'estado-pendiente'}">
+                  ${pedido.pagado ? '✓ Pagado' : '⏳ Pendiente'}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div class="seccion">
+            <h3>👤 Datos del Cliente</h3>
+            <div class="cliente-grid">
+              <div>
+                <label>Nombre</label>
+                <p>${pedido.cliente_detalle?.nombre || 'Cliente'}</p>
+              </div>
+              <div>
+                <label>Email</label>
+                <p>${pedido.cliente_detalle?.email || '-'}</p>
+              </div>
+              <div>
+                <label>Teléfono</label>
+                <p>${pedido.direccion_entrega_detalle?.telefono_contacto || '-'}</p>
+              </div>
+              <div>
+                <label>Dirección de Entrega</label>
+                <p>${pedido.direccion_entrega_detalle ? `${pedido.direccion_entrega_detalle.direccion_linea1}, ${pedido.direccion_entrega_detalle.ciudad}` : '-'}</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="seccion">
+            <h3>🛒 Detalle de Productos</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th>Cantidad</th>
+                  <th>Precio Unit.</th>
+                  <th>Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${itemsRows || '<tr><td colspan="4" style="text-align: center; padding: 20px; color: #999;">Sin productos detallados</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="total-section">
+            <span>TOTAL A PAGAR</span>
+            <span class="monto">${formatCurrency(pedido.total)}</span>
+          </div>
+
+          <div class="footer">
+            <p class="gracias">¡Gracias por tu compra!</p>
+            <p>www.elpinon.almacenlocal.com</p>
+            ${pedido.codigo_seguimiento ? `<p style="margin-top: 10px;">Código de seguimiento: <strong>${pedido.codigo_seguimiento}</strong></p>` : ''}
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+
+    const printWindow = window.open('', '_blank');
+    if (printWindow) {
+      printWindow.document.write(boletaHTML);
+      printWindow.document.close();
+      printWindow.onload = () => {
+        printWindow.print();
+      };
+    } else {
+      alert('Por favor habilita las ventanas emergentes para descargar la boleta');
+    }
+  };
 
   // Cargar pedidos desde la API
   const cargarPedidos = async () => {
@@ -449,9 +742,14 @@ const DashboardPagos: React.FC = () => {
                       />
                     </Box>
                     <IconButton
+                      onClick={() => descargarBoleta(pedido)}
+                      title="Descargar Boleta"
                       sx={{
-                        color: '#666',
-                        '&:hover': { backgroundColor: 'rgba(46, 90, 51, 0.1)' },
+                        color: '#2e5a33',
+                        '&:hover': { 
+                          backgroundColor: 'rgba(46, 90, 51, 0.1)',
+                          transform: 'scale(1.1)',
+                        },
                       }}
                     >
                       <Receipt />
