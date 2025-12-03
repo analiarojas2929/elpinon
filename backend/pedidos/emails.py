@@ -207,7 +207,7 @@ def enviar_email_cambio_estado(pedido):
             producto_nombre = item.producto.nombre if item.producto else "Producto"
             precio_unitario = item.precio_unitario
             cantidad = item.cantidad
-            subtotal = item.subtotal
+            subtotal = item.precio_total  # El modelo usa precio_total, no subtotal
             items_html += f"""
                 <tr>
                     <td style="padding: 12px 15px; border-bottom: 1px solid #eee; font-size: 14px;">{producto_nombre}</td>
