@@ -172,6 +172,7 @@ def check_email(request):
 def send_verification_code(request):
     """Enviar código de verificación al email"""
     from .emails import send_verification_code_email
+    import threading
     
     email = request.data.get('email', '')
     
@@ -200,17 +201,23 @@ def send_verification_code(request):
         expira=expiracion
     )
     
-    # Enviar email con el código
-    try:
-        send_verification_code_email(email, codigo)
-        return Response({
-            'message': 'Código enviado correctamente',
-            'email': email
-        })
-    except Exception as e:
-        return Response({
-            'error': f'Error al enviar el código: {str(e)}'
-        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+    # Enviar email en un thread separado para no bloquear la respuesta
+    def send_email_async():
+        try:
+            send_verification_code_email(email, codigo)
+            print(f"✅ Código enviado a {email}")
+        except Exception as e:
+            print(f"❌ Error al enviar código a {email}: {str(e)}")
+    
+    # Iniciar el envío en segundo plano
+    email_thread = threading.Thread(target=send_email_async)
+    email_thread.start()
+    
+    # Responder inmediatamente
+    return Response({
+        'message': 'Código enviado correctamente',
+        'email': email
+    })
 
 
 @api_view(['POST'])
