@@ -10,6 +10,7 @@ export interface DashboardStats {
   pedidosPendientes: number;
   pedidosHoy: number;
   totalCategorias: number;
+  ingresosMes: number;
   productosMasVendidos: Array<{
     producto__nombre: string;
     producto__id: number;

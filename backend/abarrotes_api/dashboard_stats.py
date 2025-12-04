@@ -101,6 +101,12 @@ def dashboard_stats(request):
             })
         ventas_semana.reverse()
         
+        # Ingresos del mes actual
+        primer_dia_mes = hoy.replace(day=1)
+        ingresos_mes = Venta.objects.filter(
+            fecha_venta__date__gte=primer_dia_mes
+        ).aggregate(total=Sum('total'))['total'] or 0
+        
         return Response({
             'totalProductos': total_productos,
             'productosStockBajo': productos_stock_bajo,
@@ -111,6 +117,7 @@ def dashboard_stats(request):
             'pedidosPendientes': pedidos_pendientes,
             'pedidosHoy': pedidos_hoy,
             'totalCategorias': total_categorias,
+            'ingresosMes': float(ingresos_mes),
             'productosMasVendidos': list(productos_mas_vendidos),
             'ventasSemana': ventas_semana,
         }, status=status.HTTP_200_OK)
