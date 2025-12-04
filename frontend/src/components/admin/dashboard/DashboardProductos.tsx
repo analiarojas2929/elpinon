@@ -33,7 +33,8 @@ import {
   Switch,
   Snackbar,
   Grid,
-Stack,
+  Stack,
+  Pagination,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import {
@@ -150,6 +151,10 @@ const DashboardProductosBasic: React.FC = () => {
   const [openDialog, setOpenDialog] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Producto | null>(null);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' as 'success' | 'error' });
+  
+  // Paginación
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 8;
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -185,10 +190,23 @@ const DashboardProductosBasic: React.FC = () => {
         producto.codigo?.toLowerCase().includes(searchTerm.toLowerCase())
       );
       setFilteredProductos(filtered);
+      setCurrentPage(1); // Resetear a página 1 al buscar
     } else {
       setFilteredProductos(productos);
     }
   }, [productos, searchTerm]);
+
+  // Calcular productos paginados
+  const totalPages = Math.ceil(filteredProductos.length / ITEMS_PER_PAGE);
+  const paginatedProductos = filteredProductos.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  const handlePageChange = (_event: React.ChangeEvent<unknown>, page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const loadProductos = async () => {
     try {
@@ -548,7 +566,7 @@ const DashboardProductosBasic: React.FC = () => {
             </TableRow>
           </TableHead>
           <TableBody>
-            {Array.isArray(filteredProductos) && filteredProductos.map((producto) => {
+            {Array.isArray(paginatedProductos) && paginatedProductos.map((producto) => {
               const stockStatus = getStockStatus(producto);
               return (
                 <TableRow key={producto.id}>
@@ -632,6 +650,33 @@ const DashboardProductosBasic: React.FC = () => {
           </TableBody>
         </Table>
       </TableContainer>
+
+      {/* Paginación */}
+      {filteredProductos.length > ITEMS_PER_PAGE && (
+        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 3, gap: 2 }}>
+          <Typography variant="body2" color="textSecondary">
+            Mostrando {((currentPage - 1) * ITEMS_PER_PAGE) + 1} - {Math.min(currentPage * ITEMS_PER_PAGE, filteredProductos.length)} de {filteredProductos.length} productos
+          </Typography>
+          <Pagination
+            count={totalPages}
+            page={currentPage}
+            onChange={handlePageChange}
+            color="primary"
+            size="large"
+            showFirstButton
+            showLastButton
+            sx={{
+              '& .MuiPaginationItem-root': {
+                fontWeight: 500,
+                '&.Mui-selected': {
+                  background: 'linear-gradient(135deg, #2e5a33 0%, #3d7342 100%)',
+                  color: 'white',
+                },
+              },
+            }}
+          />
+        </Box>
+      )}
 
       {filteredProductos.length === 0 && (
         <Box p={3} textAlign="center">

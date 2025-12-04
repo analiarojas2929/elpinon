@@ -22,7 +22,8 @@ import {
   Divider,
   Avatar,
   ListItemText,
-  Paper
+  Paper,
+  Pagination
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import SearchIcon from '@mui/icons-material/Search';
@@ -545,6 +546,10 @@ const ProductCatalog: React.FC = () => {
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' as 'success' | 'error' });
   const [cartOpen, setCartOpen] = useState(false);
   
+  // Paginación
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 8;
+  
   const { items, addToCart, removeFromCart, updateQuantity, clearCart, getTotalItems, getTotalPrice } = useCart();
 
   useEffect(() => {
@@ -559,10 +564,23 @@ const ProductCatalog: React.FC = () => {
         producto.descripcion?.toLowerCase().includes(searchTerm.toLowerCase())
       );
       setFilteredProductos(filtered);
+      setCurrentPage(1); // Resetear a página 1 al buscar
     } else {
       setFilteredProductos(productos);
     }
   }, [productos, searchTerm]);
+
+  // Calcular productos paginados
+  const totalPages = Math.ceil(filteredProductos.length / ITEMS_PER_PAGE);
+  const paginatedProductos = filteredProductos.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  const handlePageChange = (_event: React.ChangeEvent<unknown>, page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const loadProductos = async () => {
     try {
@@ -682,7 +700,7 @@ const ProductCatalog: React.FC = () => {
           gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
           gap: 3,
         }}>
-          {filteredProductos.map((producto) => {
+          {paginatedProductos.map((producto) => {
             const stockStatus = getStockStatus(producto);
             return (
               <ProductCard key={producto.id}>
@@ -761,6 +779,45 @@ const ProductCatalog: React.FC = () => {
             );
           })}
         </Box>
+
+        {/* Paginación */}
+        {filteredProductos.length > ITEMS_PER_PAGE && (
+          <Box sx={{ 
+            display: 'flex', 
+            flexDirection: 'column',
+            justifyContent: 'center', 
+            alignItems: 'center', 
+            py: 4, 
+            gap: 2 
+          }}>
+            <Typography variant="body2" color="textSecondary">
+              Mostrando {((currentPage - 1) * ITEMS_PER_PAGE) + 1} - {Math.min(currentPage * ITEMS_PER_PAGE, filteredProductos.length)} de {filteredProductos.length} productos
+            </Typography>
+            <Pagination
+              count={totalPages}
+              page={currentPage}
+              onChange={handlePageChange}
+              color="primary"
+              size="large"
+              showFirstButton
+              showLastButton
+              sx={{
+                '& .MuiPaginationItem-root': {
+                  fontWeight: 500,
+                  fontSize: '1rem',
+                  '&.Mui-selected': {
+                    background: 'linear-gradient(135deg, #2e5a33 0%, #3d7342 100%)',
+                    color: 'white',
+                    boxShadow: '0 4px 12px rgba(46, 90, 51, 0.3)',
+                  },
+                  '&:hover': {
+                    backgroundColor: 'rgba(46, 90, 51, 0.1)',
+                  },
+                },
+              }}
+            />
+          </Box>
+        )}
 
         {/* Mensaje cuando no hay productos */}
         {filteredProductos.length === 0 && (
