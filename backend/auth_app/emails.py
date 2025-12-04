@@ -6,8 +6,48 @@ from django.template.loader import render_to_string
 from django.utils.html import strip_tags
 from django.conf import settings
 import logging
+import os
 
 logger = logging.getLogger(__name__)
+
+
+def send_email_sendgrid(to_email, subject, html_content, text_content=None):
+    """
+    Envía un email usando la API nativa de SendGrid (más rápida que SMTP)
+    """
+    try:
+        from sendgrid import SendGridAPIClient
+        from sendgrid.helpers.mail import Mail, Email, To, Content
+        
+        api_key = os.getenv('SENDGRID_API_KEY', '')
+        if not api_key:
+            print("❌ SENDGRID_API_KEY no está configurada")
+            return False
+        
+        from_email = settings.DEFAULT_FROM_EMAIL
+        
+        message = Mail(
+            from_email=from_email,
+            to_emails=to_email,
+            subject=subject,
+            html_content=html_content
+        )
+        
+        if text_content:
+            message.add_content(Content("text/plain", text_content))
+        
+        sg = SendGridAPIClient(api_key)
+        response = sg.send(message)
+        
+        print(f"✅ Email enviado via SendGrid API. Status: {response.status_code}")
+        return response.status_code == 202
+        
+    except ImportError:
+        print("⚠️ Librería sendgrid no instalada, usando SMTP...")
+        return None
+    except Exception as e:
+        print(f"❌ Error SendGrid API: {str(e)}")
+        return False
 
 
 def send_welcome_email(user):
@@ -498,6 +538,19 @@ def send_verification_code_email(email, codigo):
         El equipo de {settings.STORE_NAME}
         """
         
+        print(f"📤 Preparando email para {email}...")
+        print(f"📤 FROM: {settings.DEFAULT_FROM_EMAIL}")
+        
+        # Intentar primero con SendGrid API (más rápido)
+        result = send_email_sendgrid(email, subject, html_content, text_content)
+        if result is True:
+            logger.info(f"✅ Código de verificación enviado a {email} via SendGrid API")
+            return True
+        elif result is False:
+            raise Exception("Error al enviar via SendGrid API")
+        
+        # Fallback a SMTP si SendGrid API no está disponible
+        print(f"📤 Enviando via SMTP...")
         msg = EmailMultiAlternatives(
             subject=subject,
             body=text_content,
@@ -505,11 +558,17 @@ def send_verification_code_email(email, codigo):
             to=[email]
         )
         msg.attach_alternative(html_content, "text/html")
-        msg.send(fail_silently=False)
+        
+        result = msg.send(fail_silently=False)
+        print(f"📤 Resultado del envío SMTP: {result}")
         
         logger.info(f"✅ Código de verificación enviado a {email}")
+        print(f"✅ Código de verificación enviado exitosamente a {email}")
         return True
         
     except Exception as e:
+        import traceback
         logger.error(f"❌ Error al enviar código de verificación a {email}: {str(e)}")
+        print(f"❌ Error al enviar código: {str(e)}")
+        print(f"❌ Traceback completo: {traceback.format_exc()}")
         raise e
