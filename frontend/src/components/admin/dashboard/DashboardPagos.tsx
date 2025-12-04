@@ -14,6 +14,7 @@ import {
   Switch,
   FormControlLabel,
   CircularProgress,
+  Pagination,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import {
@@ -111,6 +112,10 @@ const DashboardPagos: React.FC = () => {
   const [activePaymentMethod, setActivePaymentMethod] = useState<string>('todas');
   const [showNewPaymentForm, setShowNewPaymentForm] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
+  
+  // Paginación
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 8;
 
   // Función para generar y descargar boleta PDF
   const descargarBoleta = (pedido: Pedido) => {
@@ -498,6 +503,22 @@ const DashboardPagos: React.FC = () => {
     ? pedidos 
     : pedidos.filter(p => p.metodo_pago === activePaymentMethod);
 
+  // Calcular paginación
+  const totalPages = Math.ceil(pedidosFiltrados.length / ITEMS_PER_PAGE);
+  const paginatedPedidos = pedidosFiltrados.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  const handlePageChange = (_event: React.ChangeEvent<unknown>, page: number) => {
+    setCurrentPage(page);
+  };
+
+  // Resetear página cuando cambia el filtro
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activePaymentMethod]);
+
   const getStatusColor = (pagado: boolean, estado: string) => {
     if (estado === 'cancelado') return '#d32f2f';
     return pagado ? '#2e7d32' : '#ff8f00';
@@ -701,7 +722,7 @@ const DashboardPagos: React.FC = () => {
           </Button>
         </Box>
 
-        {pedidosFiltrados.map((pedido) => (
+        {paginatedPedidos.map((pedido) => (
             <PaymentCard key={pedido.id}>
               <CardContent sx={{ padding: '20px' }}>
                 <Box display="flex" justifyContent="space-between" alignItems="center">
@@ -763,6 +784,33 @@ const DashboardPagos: React.FC = () => {
               </CardContent>
             </PaymentCard>
           ))}
+
+        {/* Paginación */}
+        {pedidosFiltrados.length > ITEMS_PER_PAGE && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 3, gap: 2 }}>
+            <Typography variant="body2" color="textSecondary">
+              Mostrando {((currentPage - 1) * ITEMS_PER_PAGE) + 1} - {Math.min(currentPage * ITEMS_PER_PAGE, pedidosFiltrados.length)} de {pedidosFiltrados.length} transacciones
+            </Typography>
+            <Pagination
+              count={totalPages}
+              page={currentPage}
+              onChange={handlePageChange}
+              color="primary"
+              size="large"
+              showFirstButton
+              showLastButton
+              sx={{
+                '& .MuiPaginationItem-root': {
+                  fontWeight: 500,
+                  '&.Mui-selected': {
+                    background: 'linear-gradient(135deg, #2e5a33 0%, #3d7342 100%)',
+                    color: 'white',
+                  },
+                },
+              }}
+            />
+          </Box>
+        )}
 
         {pedidosFiltrados.length === 0 && (
           <Box p={6} textAlign="center">

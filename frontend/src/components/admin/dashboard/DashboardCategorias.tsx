@@ -24,6 +24,7 @@ import {
   Snackbar,
   Alert,
   CircularProgress,
+  Pagination,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import {
@@ -136,6 +137,11 @@ const DashboardCategorias: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [editingCategoria, setEditingCategoria] = useState<CategoriaDisplay | null>(null);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' as 'success' | 'error' });
+  
+  // Paginación
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 8;
+  
   const [formData, setFormData] = useState({
     nombre: '',
     descripcion: '',
@@ -177,7 +183,19 @@ const DashboardCategorias: React.FC = () => {
       categoria.descripcion?.toLowerCase().includes(searchTerm.toLowerCase())
     );
     setFilteredCategorias(filtered);
+    setCurrentPage(1); // Resetear a página 1 al buscar
   }, [searchTerm, categorias]);
+
+  // Calcular categorías paginadas
+  const totalPages = Math.ceil(filteredCategorias.length / ITEMS_PER_PAGE);
+  const paginatedCategorias = filteredCategorias.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  const handlePageChange = (_event: React.ChangeEvent<unknown>, page: number) => {
+    setCurrentPage(page);
+  };
 
   const handleOpenDialog = (categoria?: CategoriaDisplay) => {
     if (categoria) {
@@ -382,7 +400,7 @@ const DashboardCategorias: React.FC = () => {
               </TableRow>
             </TableHead>
             <TableBody>
-              {Array.isArray(filteredCategorias) && filteredCategorias.map((categoria) => (
+              {Array.isArray(paginatedCategorias) && paginatedCategorias.map((categoria) => (
                 <TableRow key={categoria.id} hover>
                   <TableCell>
                     <Box display="flex" alignItems="center" gap={2}>
@@ -441,6 +459,33 @@ const DashboardCategorias: React.FC = () => {
             </TableBody>
           </Table>
         </TableContainer>
+
+        {/* Paginación */}
+        {filteredCategorias.length > ITEMS_PER_PAGE && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 3, gap: 2 }}>
+            <Typography variant="body2" color="textSecondary">
+              Mostrando {((currentPage - 1) * ITEMS_PER_PAGE) + 1} - {Math.min(currentPage * ITEMS_PER_PAGE, filteredCategorias.length)} de {filteredCategorias.length} categorías
+            </Typography>
+            <Pagination
+              count={totalPages}
+              page={currentPage}
+              onChange={handlePageChange}
+              color="primary"
+              size="large"
+              showFirstButton
+              showLastButton
+              sx={{
+                '& .MuiPaginationItem-root': {
+                  fontWeight: 500,
+                  '&.Mui-selected': {
+                    background: 'linear-gradient(135deg, #2e5a33 0%, #3d7342 100%)',
+                    color: 'white',
+                  },
+                },
+              }}
+            />
+          </Box>
+        )}
       </Paper>
 
       {/* Dialog */}

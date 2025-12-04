@@ -35,6 +35,7 @@ import {
   DialogContentText,
   Tabs,
   Tab,
+  Pagination,
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import PersonOffIcon from '@mui/icons-material/PersonOff';
@@ -72,6 +73,11 @@ export default function DashboardUsuarios() {
   const [selectedUsuario, setSelectedUsuario] = useState<Usuario | null>(null);
   const [tabValue, setTabValue] = useState(0); // 0 = activos, 1 = inactivos
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  
+  // Paginación
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 8;
+  
   const [editForm, setEditForm] = useState({
     rol: '',
     username: '',
@@ -289,6 +295,22 @@ export default function DashboardUsuarios() {
   const usuariosInactivos = usuarios.filter(u => !isUserActive(u));
   const usuariosFiltrados = tabValue === 0 ? usuariosActivos : usuariosInactivos;
 
+  // Calcular paginación
+  const totalPages = Math.ceil(usuariosFiltrados.length / ITEMS_PER_PAGE);
+  const paginatedUsuarios = usuariosFiltrados.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  const handlePageChange = (_event: React.ChangeEvent<unknown>, page: number) => {
+    setCurrentPage(page);
+  };
+
+  // Resetear página cuando cambia la pestaña
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [tabValue]);
+
   if (loading) {
     return (
       <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
@@ -348,7 +370,7 @@ export default function DashboardUsuarios() {
                 </TableCell>
               </TableRow>
             ) : (
-              usuariosFiltrados.map((usuario) => (
+              paginatedUsuarios.map((usuario) => (
                 <TableRow 
                   key={usuario.id}
                   sx={{ 
@@ -427,6 +449,33 @@ export default function DashboardUsuarios() {
           </TableBody>
         </Table>
       </TableContainer>
+
+      {/* Paginación */}
+      {usuariosFiltrados.length > ITEMS_PER_PAGE && (
+        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 3, gap: 2 }}>
+          <Typography variant="body2" color="textSecondary">
+            Mostrando {((currentPage - 1) * ITEMS_PER_PAGE) + 1} - {Math.min(currentPage * ITEMS_PER_PAGE, usuariosFiltrados.length)} de {usuariosFiltrados.length} usuarios
+          </Typography>
+          <Pagination
+            count={totalPages}
+            page={currentPage}
+            onChange={handlePageChange}
+            color="primary"
+            size="large"
+            showFirstButton
+            showLastButton
+            sx={{
+              '& .MuiPaginationItem-root': {
+                fontWeight: 500,
+                '&.Mui-selected': {
+                  background: 'linear-gradient(135deg, #2e5a33 0%, #3d7342 100%)',
+                  color: 'white',
+                },
+              },
+            }}
+          />
+        </Box>
+      )}
 
       {/* Dialog para editar usuario */}
       <Dialog open={openDialog} onClose={handleCloseDialog} maxWidth="sm" fullWidth>

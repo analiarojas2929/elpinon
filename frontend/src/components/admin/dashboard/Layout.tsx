@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   AppBar,
   Toolbar,
@@ -21,6 +21,10 @@ import {
   useTheme,
   useMediaQuery,
   alpha,
+  Popover,
+  Paper,
+  Button,
+  Chip,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import {
@@ -38,9 +42,13 @@ import {
   ManageAccounts,
   Home,
   Notifications,
+  CheckCircle,
+  AccessTime,
+  Warning,
 } from '@mui/icons-material';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
+import { getPedidos, Pedido } from '../../../services/pedidos';
 
 const drawerWidth = 280;
 
@@ -134,11 +142,43 @@ const menuItems: MenuItemType[] = [
 const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const [notificationsAnchor, setNotificationsAnchor] = useState<null | HTMLElement>(null);
+  const [pedidosPendientes, setPedidosPendientes] = useState<Pedido[]>([]);
+  const [notificationCount, setNotificationCount] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+
+  // Cargar pedidos pendientes para notificaciones
+  useEffect(() => {
+    const cargarPedidosPendientes = async () => {
+      try {
+        const pedidos = await getPedidos();
+        const pendientes = pedidos.filter(p => 
+          p.estado === 'pendiente' || p.estado === 'confirmado' || p.estado === 'preparando'
+        );
+        setPedidosPendientes(pendientes.slice(0, 5)); // Solo mostrar últimos 5
+        setNotificationCount(pendientes.length);
+      } catch (error) {
+        console.error('Error al cargar notificaciones:', error);
+      }
+    };
+
+    cargarPedidosPendientes();
+    // Actualizar cada 30 segundos
+    const interval = setInterval(cargarPedidosPendientes, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleNotificationsClick = (event: React.MouseEvent<HTMLElement>) => {
+    setNotificationsAnchor(event.currentTarget);
+  };
+
+  const handleNotificationsClose = () => {
+    setNotificationsAnchor(null);
+  };
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
@@ -169,6 +209,24 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       .join('')
       .toUpperCase()
       .slice(0, 2);
+  };
+
+  const getEstadoColor = (estado: string) => {
+    switch (estado) {
+      case 'pendiente': return '#ff8f00';
+      case 'confirmado': return '#1976d2';
+      case 'preparando': return '#9c27b0';
+      default: return '#757575';
+    }
+  };
+
+  const getEstadoIcon = (estado: string) => {
+    switch (estado) {
+      case 'pendiente': return <Warning sx={{ fontSize: 18, color: '#ff8f00' }} />;
+      case 'confirmado': return <CheckCircle sx={{ fontSize: 18, color: '#1976d2' }} />;
+      case 'preparando': return <AccessTime sx={{ fontSize: 18, color: '#9c27b0' }} />;
+      default: return <LocalShipping sx={{ fontSize: 18 }} />;
+    }
   };
 
   const drawer = (
@@ -337,8 +395,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           {/* Right Actions */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Tooltip title="Notificaciones">
-              <IconButton color="inherit">
-                <Badge badgeContent={4} color="error">
+              <IconButton color="inherit" onClick={handleNotificationsClick}>
+                <Badge badgeContent={notificationCount} color="error">
                   <Notifications />
                 </Badge>
               </IconButton>
@@ -403,6 +461,121 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                 Cerrar Sesión
               </MenuItem>
             </Menu>
+
+            {/* Popover de Notificaciones */}
+            <Popover
+              open={Boolean(notificationsAnchor)}
+              anchorEl={notificationsAnchor}
+              onClose={handleNotificationsClose}
+              anchorOrigin={{
+                vertical: 'bottom',
+                horizontal: 'right',
+              }}
+              transformOrigin={{
+                vertical: 'top',
+                horizontal: 'right',
+              }}
+              PaperProps={{
+                sx: {
+                  mt: 1.5,
+                  width: 360,
+                  maxHeight: 450,
+                  borderRadius: 3,
+                  boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
+                },
+              }}
+            >
+              <Box sx={{ p: 2, borderBottom: '1px solid rgba(0,0,0,0.08)', background: 'linear-gradient(135deg, #2e5a33 0%, #3d7342 100%)' }}>
+                <Typography variant="h6" sx={{ fontWeight: 600, color: 'white' }}>
+                  Notificaciones
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.8)' }}>
+                  {notificationCount} pedidos requieren atención
+                </Typography>
+              </Box>
+              
+              <Box sx={{ maxHeight: 320, overflow: 'auto' }}>
+                {pedidosPendientes.length === 0 ? (
+                  <Box sx={{ p: 4, textAlign: 'center' }}>
+                    <CheckCircle sx={{ fontSize: 48, color: '#4caf50', mb: 1 }} />
+                    <Typography variant="body2" color="text.secondary">
+                      No hay pedidos pendientes
+                    </Typography>
+                  </Box>
+                ) : (
+                  pedidosPendientes.map((pedido) => (
+                    <Paper
+                      key={pedido.id}
+                      sx={{
+                        m: 1,
+                        p: 2,
+                        cursor: 'pointer',
+                        borderRadius: 2,
+                        border: '1px solid rgba(0,0,0,0.05)',
+                        transition: 'all 0.2s ease',
+                        '&:hover': {
+                          background: 'rgba(46, 90, 51, 0.05)',
+                          transform: 'translateX(4px)',
+                        },
+                      }}
+                      onClick={() => {
+                        handleNotificationsClose();
+                        navigate('/dashboard/pedidos-online');
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                        <Avatar
+                          sx={{
+                            width: 40,
+                            height: 40,
+                            bgcolor: `${getEstadoColor(pedido.estado)}20`,
+                          }}
+                        >
+                          {getEstadoIcon(pedido.estado)}
+                        </Avatar>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 600 }} noWrap>
+                            Pedido #{pedido.numero_pedido}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
+                            {pedido.cliente_detalle?.nombre || 'Cliente'} • ${parseFloat(pedido.total).toLocaleString('es-CL')}
+                          </Typography>
+                        </Box>
+                        <Chip
+                          label={pedido.estado}
+                          size="small"
+                          sx={{
+                            bgcolor: `${getEstadoColor(pedido.estado)}15`,
+                            color: getEstadoColor(pedido.estado),
+                            fontWeight: 600,
+                            fontSize: '0.7rem',
+                          }}
+                        />
+                      </Box>
+                    </Paper>
+                  ))
+                )}
+              </Box>
+              
+              <Box sx={{ p: 1.5, borderTop: '1px solid rgba(0,0,0,0.08)' }}>
+                <Button
+                  fullWidth
+                  variant="contained"
+                  onClick={() => {
+                    handleNotificationsClose();
+                    navigate('/dashboard/pedidos-online');
+                  }}
+                  sx={{
+                    background: 'linear-gradient(135deg, #2e5a33 0%, #3d7342 100%)',
+                    borderRadius: 2,
+                    textTransform: 'none',
+                    fontWeight: 600,
+                  }}
+                >
+                  Ver todos los pedidos
+                </Button>
+              </Box>
+            </Popover>
           </Box>
         </Toolbar>
       </StyledAppBar>
