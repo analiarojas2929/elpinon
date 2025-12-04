@@ -40,6 +40,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import PersonOffIcon from '@mui/icons-material/PersonOff';
 import PersonIcon from '@mui/icons-material/Person';
 import RestoreIcon from '@mui/icons-material/Restore';
+import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
 import axios from 'axios';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL || 'http://127.0.0.1:8001/api';
@@ -67,8 +68,10 @@ export default function DashboardUsuarios() {
   const [loading, setLoading] = useState(true);
   const [openDialog, setOpenDialog] = useState(false);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
+  const [openPermanentDeleteDialog, setOpenPermanentDeleteDialog] = useState(false);
   const [selectedUsuario, setSelectedUsuario] = useState<Usuario | null>(null);
   const [tabValue, setTabValue] = useState(0); // 0 = activos, 1 = inactivos
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [editForm, setEditForm] = useState({
     rol: '',
     username: '',
@@ -137,6 +140,48 @@ export default function DashboardUsuarios() {
   const handleCloseDeleteDialog = () => {
     setOpenDeleteDialog(false);
     setSelectedUsuario(null);
+  };
+
+  // Abrir diálogo de confirmación para eliminar permanentemente
+  const handleOpenPermanentDeleteDialog = (usuario: Usuario) => {
+    setSelectedUsuario(usuario);
+    setDeleteConfirmText('');
+    setOpenPermanentDeleteDialog(true);
+  };
+
+  const handleClosePermanentDeleteDialog = () => {
+    setOpenPermanentDeleteDialog(false);
+    setSelectedUsuario(null);
+    setDeleteConfirmText('');
+  };
+
+  // Eliminar usuario permanentemente
+  const handlePermanentDelete = async () => {
+    if (!selectedUsuario || deleteConfirmText !== selectedUsuario.username) return;
+
+    try {
+      const token = localStorage.getItem('access_token');
+      
+      await axios.delete(
+        `${API_URL}/auth/usuarios/${selectedUsuario.id}/`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      showSnackbar(
+        `Usuario "${selectedUsuario.username}" eliminado permanentemente`,
+        'success'
+      );
+      handleClosePermanentDeleteDialog();
+      loadData();
+    } catch (error: any) {
+      console.error('Error al eliminar usuario:', error);
+      const errorMsg = error.response?.data?.detail || 'Error al eliminar usuario';
+      showSnackbar(errorMsg, 'error');
+    }
   };
 
   // Desactivar o reactivar usuario (eliminación lógica)
@@ -366,6 +411,15 @@ export default function DashboardUsuarios() {
                         </IconButton>
                       </Tooltip>
                     )}
+                    <Tooltip title="Eliminar permanentemente">
+                      <IconButton
+                        size="small"
+                        color="error"
+                        onClick={() => handleOpenPermanentDeleteDialog(usuario)}
+                      >
+                        <DeleteForeverIcon />
+                      </IconButton>
+                    </Tooltip>
                   </TableCell>
                 </TableRow>
               ))
@@ -461,6 +515,57 @@ export default function DashboardUsuarios() {
             startIcon={selectedUsuario && isUserActive(selectedUsuario) ? <PersonOffIcon /> : <RestoreIcon />}
           >
             {selectedUsuario && isUserActive(selectedUsuario) ? 'Desactivar' : 'Reactivar'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Dialog de confirmación para eliminar permanentemente */}
+      <Dialog open={openPermanentDeleteDialog} onClose={handleClosePermanentDeleteDialog} maxWidth="sm" fullWidth>
+        <DialogTitle sx={{ backgroundColor: 'error.main', color: 'white' }}>
+          🗑️ Eliminar Usuario Permanentemente
+        </DialogTitle>
+        <DialogContent sx={{ mt: 2 }}>
+          <DialogContentText>
+            <Box sx={{ mb: 2 }}>
+              <strong style={{ color: 'red' }}>⚠️ ADVERTENCIA: Esta acción es irreversible.</strong>
+            </Box>
+            Estás a punto de eliminar permanentemente al usuario{' '}
+            <strong>"{selectedUsuario?.username}"</strong>.
+            <Box component="ul" sx={{ mt: 2, pl: 2 }}>
+              <li>Se eliminarán todos los datos del usuario</li>
+              <li>Se eliminarán sus pedidos y registros asociados</li>
+              <li><strong>No se podrá recuperar esta información</strong></li>
+            </Box>
+            <Box sx={{ mt: 3, p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+              Para confirmar, escribe el nombre de usuario: <strong>{selectedUsuario?.username}</strong>
+            </Box>
+          </DialogContentText>
+          <TextField
+            fullWidth
+            placeholder={`Escribe "${selectedUsuario?.username}" para confirmar`}
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            sx={{ mt: 2 }}
+            error={deleteConfirmText.length > 0 && deleteConfirmText !== selectedUsuario?.username}
+            helperText={
+              deleteConfirmText.length > 0 && deleteConfirmText !== selectedUsuario?.username
+                ? 'El nombre no coincide'
+                : ''
+            }
+          />
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={handleClosePermanentDeleteDialog} variant="outlined">
+            Cancelar
+          </Button>
+          <Button 
+            onClick={handlePermanentDelete} 
+            variant="contained" 
+            color="error"
+            disabled={deleteConfirmText !== selectedUsuario?.username}
+            startIcon={<DeleteForeverIcon />}
+          >
+            Eliminar Permanentemente
           </Button>
         </DialogActions>
       </Dialog>

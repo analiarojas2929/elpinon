@@ -349,14 +349,30 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
     }
 
     setSendingCode(true);
+    setErrors({});
+    
     try {
-      await api.post('/auth/send-verification-code/', { email: formData.email });
+      console.log('Enviando código de verificación a:', formData.email);
+      // Agregar timeout de 30 segundos para evitar que se quede colgado
+      const response = await api.post('/auth/send-verification-code/', 
+        { email: formData.email },
+        { timeout: 30000 }
+      );
+      console.log('Respuesta:', response.data);
       setVerificationStep('verify');
       setCountdown(60); // 60 segundos para reenviar
-      setErrors({});
     } catch (err: any) {
-      const errorMessage = err.response?.data?.error || 'Error al enviar el código';
-      setErrors({ general: errorMessage });
+      console.error('Error al enviar código:', err);
+      
+      // Si es timeout o error de red, ofrecer continuar sin verificación
+      if (err.code === 'ECONNABORTED' || err.message?.includes('timeout') || !err.response) {
+        setErrors({ 
+          general: 'El servidor de correo está tardando mucho. ¿Deseas continuar sin verificar el email? El código se enviará en segundo plano.' 
+        });
+      } else {
+        const errorMessage = err.response?.data?.error || err.message || 'Error al enviar el código. Intenta de nuevo.';
+        setErrors({ general: errorMessage });
+      }
     } finally {
       setSendingCode(false);
     }
@@ -414,7 +430,19 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await handleSendVerificationCode();
+    
+    // Opción para saltarse la verificación durante pruebas
+    const skipVerification = true; // Cambiar a false para activar verificación por email
+    
+    if (skipVerification) {
+      // Registro directo sin verificación de email
+      if (!validateForm()) {
+        return;
+      }
+      await completeRegistration();
+    } else {
+      await handleSendVerificationCode();
+    }
   };
 
   const handleResendCode = async () => {

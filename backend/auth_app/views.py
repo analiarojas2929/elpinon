@@ -359,10 +359,10 @@ def usuarios_list(request):
     return Response(serializer.data)
 
 
-@api_view(['PATCH'])
+@api_view(['PATCH', 'DELETE'])
 @permission_classes([IsAuthenticated])
 def usuario_update(request, user_id):
-    """Actualizar información de un usuario (solo admins)"""
+    """Actualizar o eliminar un usuario (solo admins)"""
     if not request.user.profile.es_admin:
         return Response({
             'error': 'No tienes permisos para realizar esta acción'
@@ -375,7 +375,21 @@ def usuario_update(request, user_id):
             'error': 'Usuario no encontrado'
         }, status=status.HTTP_404_NOT_FOUND)
     
-    # Actualizar datos del usuario
+    # Manejar eliminación permanente
+    if request.method == 'DELETE':
+        # No permitir eliminar el propio usuario
+        if usuario.id == request.user.id:
+            return Response({
+                'error': 'No puedes eliminarte a ti mismo'
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        username = usuario.username
+        usuario.delete()
+        return Response({
+            'message': f'Usuario "{username}" eliminado permanentemente'
+        }, status=status.HTTP_200_OK)
+    
+    # Actualizar datos del usuario (PATCH)
     if 'username' in request.data:
         usuario.username = request.data['username']
     if 'email' in request.data:
