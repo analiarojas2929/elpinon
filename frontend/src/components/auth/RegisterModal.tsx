@@ -26,6 +26,7 @@ import {
   Close,
   BadgeOutlined,
   CheckCircle,
+  Check,
   Error as ErrorIcon,
   Send,
 } from '@mui/icons-material';
@@ -173,7 +174,7 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
   // Estados para verificación de email
   const [emailStatus, setEmailStatus] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle');
   const [emailVerified, setEmailVerified] = useState(false);
-  const [verificationStep, setVerificationStep] = useState<'form' | 'verify'>('form');
+  const [verificationStep, setVerificationStep] = useState<'form' | 'verify' | 'success'>('form');
   const [verificationCode, setVerificationCode] = useState('');
   const [sendingCode, setSendingCode] = useState(false);
   const [verifyingCode, setVerifyingCode] = useState(false);
@@ -363,11 +364,16 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
       setCountdown(60); // 60 segundos para reenviar
     } catch (err: any) {
       console.error('Error al enviar código:', err);
+      console.error('Respuesta del servidor:', err.response?.data);
       
       // Si es timeout o error de red, ofrecer continuar sin verificación
       if (err.code === 'ECONNABORTED' || err.message?.includes('timeout') || !err.response) {
         setErrors({ 
           general: 'El servidor de correo está tardando mucho. ¿Deseas continuar sin verificar el email? El código se enviará en segundo plano.' 
+        });
+      } else if (err.response?.data?.error?.includes('ya está registrado')) {
+        setErrors({ 
+          email: 'Este correo electrónico ya está registrado. ¿Ya tienes una cuenta? Intenta iniciar sesión.' 
         });
       } else {
         const errorMessage = err.response?.data?.error || err.message || 'Error al enviar el código. Intenta de nuevo.';
@@ -418,8 +424,14 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
         rut: formData.rut,
         rol: 'cliente',
       });
-      onClose();
+      // Mostrar pantalla de éxito
+      setVerificationStep('success');
+      // Cerrar después de 3 segundos
+      setTimeout(() => {
+        onClose();
+      }, 3000);
     } catch (err: any) {
+      console.error('Error en registro:', err);
       const errorMessage = err.message || 'Error al crear la cuenta';
       setErrors({ general: errorMessage });
       setVerificationStep('form');
@@ -583,6 +595,76 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
               >
                 ← Volver al formulario
               </Button>
+            </Box>
+          </CardContent>
+        </RegisterCard>
+      </RegisterContainer>
+    );
+  }
+
+  // Vista de éxito - registro completado
+  if (verificationStep === 'success') {
+    return (
+      <RegisterContainer onClick={(e) => e.target === e.currentTarget && onClose()}>
+        <RegisterCard>
+          <CardContent sx={{ padding: '40px', textAlign: 'center' }}>
+            <LogoContainer>
+              <LogoImage
+                src="/assets/logos/logo-el-pinon-nuevo.png"
+                alt="El Piñón - Hacienda Las Araucarias"
+              />
+            </LogoContainer>
+
+            <Box sx={{ 
+              display: 'flex', 
+              flexDirection: 'column', 
+              alignItems: 'center',
+              gap: 2 
+            }}>
+              <Box sx={{ 
+                width: 80, 
+                height: 80, 
+                borderRadius: '50%', 
+                backgroundColor: '#e8f5e9',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                mb: 2
+              }}>
+                <Check sx={{ fontSize: 50, color: '#2e5a33' }} />
+              </Box>
+              
+              <Typography
+                variant="h4"
+                sx={{
+                  color: '#2e5a33',
+                  fontFamily: "'Playfair Display', serif",
+                  fontWeight: 700,
+                }}
+              >
+                ¡Bienvenido/a!
+              </Typography>
+              
+              <Typography variant="h6" sx={{ color: '#4a7c59' }}>
+                Tu cuenta ha sido creada exitosamente
+              </Typography>
+              
+              <Typography variant="body1" color="textSecondary" sx={{ mt: 1 }}>
+                Ya puedes comenzar a comprar en El Piñón
+              </Typography>
+              
+              <Alert 
+                severity="success" 
+                sx={{ 
+                  mt: 3, 
+                  borderRadius: '12px',
+                  width: '100%' 
+                }}
+              >
+                Has iniciado sesión automáticamente. Redirigiendo...
+              </Alert>
+              
+              <CircularProgress size={24} sx={{ mt: 2, color: '#2e5a33' }} />
             </Box>
           </CardContent>
         </RegisterCard>
