@@ -266,6 +266,7 @@ export type MetodoPago =
   | 'mercadopago'
   | 'webpay'
   | 'khipu'
+  | 'flow'
   | 'yape' 
   | 'plin' 
   | 'digital';

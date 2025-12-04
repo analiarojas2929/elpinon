@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Button, CircularProgress, Alert, Box, Typography } from '@mui/material';
-import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
+import CreditCardIcon from '@mui/icons-material/CreditCard';
 import SecurityIcon from '@mui/icons-material/Security';
 import { CartItem } from '../../context/CartContext';
 import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api';
 
-interface KhipuButtonProps {
+interface FlowButtonProps {
   amount: number;
   items: CartItem[];
   disabled?: boolean;
@@ -15,7 +15,7 @@ interface KhipuButtonProps {
   onSuccess?: () => void;
 }
 
-const KhipuButton: React.FC<KhipuButtonProps> = ({
+const FlowButton: React.FC<FlowButtonProps> = ({
   amount,
   items,
   disabled = false,
@@ -43,39 +43,38 @@ const KhipuButton: React.FC<KhipuButtonProps> = ({
       let orderId: string | number | undefined;
       if (onBeforePayment) {
         orderId = await onBeforePayment();
-        console.log('📝 Pedido creado para Khipu:', orderId);
+        console.log('📝 Pedido creado para Flow:', orderId);
       }
 
       // Preparar descripción del pedido
       const subject = `Pedido #${orderId} - El Piñón`;
       
-      // Llamar al backend para crear el pago en Khipu
-      const response = await api.post('/pagos/khipu/crear/', {
+      // Llamar al backend para crear el pago en Flow
+      const response = await api.post('/pagos/flow/crear/', {
         amount: Math.round(amount),
         subject: subject,
         order_id: orderId,
         payer_email: user.email,
-        return_url: `${window.location.origin}/checkout/khipu/resultado`,
-        cancel_url: `${window.location.origin}/checkout`,
+        return_url: `${window.location.origin}/checkout/flow/resultado`,
       });
 
-      console.log('✅ Pago Khipu creado:', response.data);
+      console.log('✅ Pago Flow creado:', response.data);
 
-      // Redirigir al formulario de pago de Khipu
-      if (response.data.payment_url) {
+      // Redirigir al formulario de pago de Flow
+      if (response.data.url && response.data.token) {
         // Guardar datos en localStorage para recuperar después
-        localStorage.setItem('khipu_payment_id', response.data.payment_id);
-        localStorage.setItem('khipu_order_id', String(orderId));
+        localStorage.setItem('flow_token', response.data.token);
+        localStorage.setItem('flow_order_id', String(orderId));
         
-        // Redirigir a Khipu
-        window.location.href = response.data.payment_url;
+        // Redirigir a Flow (GET con token)
+        window.location.href = `${response.data.url}?token=${response.data.token}`;
       } else {
-        throw new Error('No se recibió la URL de pago de Khipu');
+        throw new Error('No se recibió la URL de pago de Flow');
       }
       
     } catch (error: any) {
-      console.error('Error al procesar pago Khipu:', error);
-      const errorMsg = error.response?.data?.error || error.message || 'Error al procesar el pago con Khipu';
+      console.error('Error al procesar pago Flow:', error);
+      const errorMsg = error.response?.data?.error || error.message || 'Error al procesar el pago con Flow';
       setError(errorMsg);
       if (onError) {
         onError(errorMsg);
@@ -93,19 +92,19 @@ const KhipuButton: React.FC<KhipuButtonProps> = ({
         size="large"
         onClick={handlePayment}
         disabled={loading || disabled}
-        startIcon={loading ? <CircularProgress size={20} color="inherit" /> : <AccountBalanceIcon />}
+        startIcon={loading ? <CircularProgress size={20} color="inherit" /> : <CreditCardIcon />}
         sx={{
-          background: 'linear-gradient(135deg, #8347AD 0%, #A855F7 100%)',
+          background: 'linear-gradient(135deg, #00D1B2 0%, #00B89C 100%)',
           color: 'white',
           py: 1.5,
           fontWeight: 700,
           fontSize: '1.1rem',
           textTransform: 'none',
-          boxShadow: '0 4px 12px rgba(131, 71, 173, 0.3)',
+          boxShadow: '0 4px 12px rgba(0, 209, 178, 0.3)',
           borderRadius: '12px',
           '&:hover': {
-            background: 'linear-gradient(135deg, #6B2D99 0%, #8347AD 100%)',
-            boxShadow: '0 6px 16px rgba(131, 71, 173, 0.4)',
+            background: 'linear-gradient(135deg, #00B89C 0%, #009B84 100%)',
+            boxShadow: '0 6px 16px rgba(0, 209, 178, 0.4)',
             transform: 'translateY(-2px)',
           },
           '&:disabled': {
@@ -115,7 +114,7 @@ const KhipuButton: React.FC<KhipuButtonProps> = ({
           transition: 'all 0.3s ease'
         }}
       >
-        {loading ? 'Procesando...' : 'Pagar con Khipu'}
+        {loading ? 'Procesando...' : 'Pagar con Flow'}
       </Button>
       
       {error && (
@@ -132,18 +131,18 @@ const KhipuButton: React.FC<KhipuButtonProps> = ({
           justifyContent: 'center',
           gap: 1,
           p: 1.5,
-          bgcolor: '#f3e8ff',
+          bgcolor: '#e6faf7',
           borderRadius: '10px',
-          border: '1px solid #e9d5ff'
+          border: '1px solid #b3f0e8'
         }}
       >
-        <SecurityIcon sx={{ color: '#8347AD', fontSize: 20 }} />
+        <SecurityIcon sx={{ color: '#00D1B2', fontSize: 20 }} />
         <Typography variant="caption" sx={{ color: '#666' }}>
-          Transferencia bancaria segura - Todos los bancos chilenos
+          Pago seguro con Flow.cl - Todas las tarjetas
         </Typography>
       </Box>
 
-      {/* Logos de bancos */}
+      {/* Logos de métodos de pago */}
       <Box sx={{ 
         display: 'flex', 
         justifyContent: 'center', 
@@ -151,65 +150,80 @@ const KhipuButton: React.FC<KhipuButtonProps> = ({
         mt: 2,
         flexWrap: 'wrap'
       }}>
-        {/* Banco Estado */}
+        {/* Visa */}
         <Box sx={{
-          px: 1.5,
-          py: 0.5,
+          width: 45,
+          height: 28,
           borderRadius: '4px',
-          bgcolor: '#1E3A8A',
+          bgcolor: '#1A1F71',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
           color: 'white',
           fontWeight: 'bold',
           fontSize: '0.6rem'
         }}>
-          BancoEstado
+          VISA
         </Box>
-        {/* Banco de Chile */}
+        {/* Mastercard */}
         <Box sx={{
-          px: 1.5,
-          py: 0.5,
+          width: 45,
+          height: 28,
           borderRadius: '4px',
-          bgcolor: '#DC2626',
-          color: 'white',
-          fontWeight: 'bold',
-          fontSize: '0.6rem'
+          background: 'linear-gradient(135deg, #EB001B 0%, #F79E1B 100%)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
         }}>
-          Bco Chile
+          <Box sx={{ display: 'flex', alignItems: 'center' }}>
+            <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: '#EB001B', mr: '-3px' }} />
+            <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: '#F79E1B' }} />
+          </Box>
         </Box>
-        {/* Santander */}
+        {/* Redcompra */}
         <Box sx={{
-          px: 1.5,
-          py: 0.5,
+          width: 45,
+          height: 28,
           borderRadius: '4px',
-          bgcolor: '#EF4444',
+          bgcolor: '#E31837',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
           color: 'white',
           fontWeight: 'bold',
-          fontSize: '0.6rem'
+          fontSize: '0.5rem'
         }}>
-          Santander
+          Débito
         </Box>
-        {/* BCI */}
+        {/* Amex */}
         <Box sx={{
-          px: 1.5,
-          py: 0.5,
+          width: 45,
+          height: 28,
           borderRadius: '4px',
-          bgcolor: '#1D4ED8',
+          bgcolor: '#006FCF',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
           color: 'white',
           fontWeight: 'bold',
-          fontSize: '0.6rem'
+          fontSize: '0.55rem'
         }}>
-          BCI
+          AMEX
         </Box>
-        {/* Más bancos */}
+        {/* Mach */}
         <Box sx={{
-          px: 1.5,
-          py: 0.5,
+          width: 45,
+          height: 28,
           borderRadius: '4px',
-          bgcolor: '#6B7280',
+          bgcolor: '#FF6B00',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
           color: 'white',
           fontWeight: 'bold',
-          fontSize: '0.6rem'
+          fontSize: '0.55rem'
         }}>
-          + Bancos
+          MACH
         </Box>
       </Box>
 
@@ -224,10 +238,10 @@ const KhipuButton: React.FC<KhipuButtonProps> = ({
           fontSize: '0.7rem'
         }}
       >
-        Sin necesidad de tarjeta • Pago directo desde tu cuenta bancaria
+        Tarjetas de crédito, débito, Mach, Fpay, Chek y más
       </Typography>
     </Box>
   );
 };
 
-export default KhipuButton;
+export default FlowButton;

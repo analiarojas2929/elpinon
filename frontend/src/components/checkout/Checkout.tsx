@@ -51,7 +51,7 @@ import { Producto } from '../../services/productos';
 import { useAuth } from '../../hooks/useAuth';
 import { WHATSAPP_BUSINESS_NUMBER } from '../../config/whatsapp';
 import MercadoPagoButton from './MercadoPagoButton';
-import KhipuButton from './KhipuButton';
+import FlowButton from './FlowButton';
 import { 
   getDirecciones,
   createDireccion,
@@ -806,7 +806,7 @@ const Checkout: React.FC = () => {
   };
 
   // Función genérica para crear pedido antes de pagar con pasarela
-  const createPedidoForPaymentGateway = async (paymentType: 'mercadopago' | 'webpay' | 'khipu'): Promise<string | number> => {
+  const createPedidoForPaymentGateway = async (paymentType: 'mercadopago' | 'webpay' | 'khipu' | 'flow'): Promise<string | number> => {
     // Validar que se haya seleccionado dirección
     if (!selectedAddress) {
       throw new Error('Por favor selecciona una dirección de envío');
@@ -843,9 +843,9 @@ const Checkout: React.FC = () => {
     return createPedidoForPaymentGateway('mercadopago');
   };
 
-  // Función para crear pedido antes de pagar con Khipu
-  const createPedidoForKhipu = async (): Promise<string | number> => {
-    return createPedidoForPaymentGateway('khipu');
+  // Función para crear pedido antes de pagar con Flow
+  const createPedidoForFlow = async (): Promise<string | number> => {
+    return createPedidoForPaymentGateway('flow');
   };
 
   const handleCompletePurchase = async () => {
@@ -1529,12 +1529,12 @@ const Checkout: React.FC = () => {
                   <Box sx={{ flex: 1, height: '1px', bgcolor: 'divider' }} />
                 </Box>
 
-                {/* Botón de Khipu (Transferencia bancaria) */}
-                <KhipuButton
+                {/* Botón de Flow (Pasarela de pago chilena) */}
+                <FlowButton
                   amount={getTotalPrice()}
                   items={items}
                   disabled={!selectedAddress}
-                  onBeforePayment={createPedidoForKhipu}
+                  onBeforePayment={createPedidoForFlow}
                   onError={(error) => {
                     setSnackbar({
                       open: true,

@@ -8,9 +8,9 @@ urlpatterns = [
     path('mercadopago/payment/<str:payment_id>/', views.get_payment, name='mercadopago-get-payment'),
     path('mercadopago/webhook/', views.mercadopago_webhook, name='mercadopago-webhook'),
     
-    # Khipu (Transferencia bancaria)
-    path('khipu/crear/', views.khipu_create_payment, name='khipu-create'),
-    path('khipu/verificar/<str:payment_id>/', views.khipu_verify_payment, name='khipu-verify'),
-    path('khipu/webhook/', views.khipu_webhook, name='khipu-webhook'),
-    path('khipu/estado/', views.khipu_status, name='khipu-status'),
+    # Flow.cl (Pasarela de pago chilena)
+    path('flow/crear/', views.flow_create_payment, name='flow-create'),
+    path('flow/confirmar/', views.flow_confirm_payment, name='flow-confirm'),
+    path('flow/webhook/', views.flow_webhook, name='flow-webhook'),
+    path('flow/estado/', views.flow_status, name='flow-status'),
 ]

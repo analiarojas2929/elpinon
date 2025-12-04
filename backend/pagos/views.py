@@ -1,5 +1,7 @@
 import os
 import logging
+import hashlib
+import hmac
 import mercadopago
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -290,235 +292,47 @@ def diagnostico_mercadopago(request):
 
 
 # ============================================================
-# WEBPAY (TRANSBANK) - Integración para Chile
+# FLOW.CL - Pasarela de Pagos para Chile
 # ============================================================
-# Para producción necesitas:
-# 1. Registrarte en https://www.transbankdevelopers.cl/
-# 2. Obtener credenciales de producción
-# 3. Configurar WEBPAY_COMMERCE_CODE y WEBPAY_API_KEY en .env
+# Credenciales configuradas - Para producción usar https://www.flow.cl/api
 
-WEBPAY_COMMERCE_CODE = os.getenv('WEBPAY_COMMERCE_CODE', '597055555532')  # Código de integración por defecto
-WEBPAY_API_KEY = os.getenv('WEBPAY_API_KEY', '579B532A7440BB0C9079DED94D31EA1615BACEB56610332264630D42D0A36B1C')  # API Key de integración
-WEBPAY_ENVIRONMENT = os.getenv('WEBPAY_ENVIRONMENT', 'integration')  # 'integration' o 'production'
+FLOW_API_KEY = os.getenv('FLOW_API_KEY', '27F181CB-6BE4-4F07-A76E-1L83D7FC953E')
+FLOW_SECRET_KEY = os.getenv('FLOW_SECRET_KEY', '165fc0d9f6087802272f1b8300fbeb11745cf3b2')
+FLOW_API_URL = os.getenv('FLOW_API_URL', 'https://www.flow.cl/api')  # Producción
 
 
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def webpay_create_transaction(request):
-    """
-    Crea una transacción de pago en Webpay Plus.
-    Requiere instalar: pip install transbank-sdk
-    """
-    try:
-        # Intentar importar transbank-sdk
-        try:
-            from transbank.webpay.webpay_plus.transaction import Transaction
-            from transbank.common.integration_type import IntegrationType
-            from transbank.common.options import WebpayOptions
-        except ImportError:
-            # Si no está instalado, simular para desarrollo
-            logger.warning("transbank-sdk no instalado. Usando modo simulado.")
-            
-            data = request.data
-            amount = data.get('amount', 0)
-            order_id = data.get('order_id', f'order-{os.urandom(4).hex()}')
-            return_url = data.get('return_url', '')
-            
-            # En modo desarrollo sin SDK, retornar URL simulada
-            # En producción DEBES instalar: pip install transbank-sdk
-            return Response({
-                'url': 'https://webpay3gint.transbank.cl/webpayserver/initTransaction',
-                'token': f'SIMULATED_TOKEN_{order_id}',
-                'message': 'Webpay en modo desarrollo. Instala transbank-sdk para producción.',
-                'simulated': True
-            })
-        
-        data = request.data
-        amount = int(data.get('amount', 0))
-        order_id = str(data.get('order_id', f'order-{os.urandom(4).hex()}'))
-        return_url = data.get('return_url', '')
-        
-        if amount <= 0:
-            return Response({'error': 'El monto debe ser mayor a 0'}, status=400)
-        
-        if not return_url:
-            return Response({'error': 'Se requiere return_url'}, status=400)
-        
-        # Configurar Webpay según ambiente
-        if WEBPAY_ENVIRONMENT == 'production':
-            options = WebpayOptions(WEBPAY_COMMERCE_CODE, WEBPAY_API_KEY, IntegrationType.LIVE)
-        else:
-            # Modo integración (testing)
-            options = WebpayOptions(WEBPAY_COMMERCE_CODE, WEBPAY_API_KEY, IntegrationType.TEST)
-        
-        # Crear transacción
-        tx = Transaction(options)
-        session_id = f'session-{request.user.id}-{os.urandom(4).hex()}'
-        
-        response = tx.create(
-            buy_order=order_id,
-            session_id=session_id,
-            amount=amount,
-            return_url=return_url
-        )
-        
-        logger.info(f"Transacción Webpay creada: order={order_id}, token={response.token[:20]}...")
-        
-        return Response({
-            'url': response.url,
-            'token': response.token
-        })
-        
-    except Exception as e:
-        logger.error(f"Error al crear transacción Webpay: {str(e)}")
-        return Response({'error': str(e)}, status=500)
-
-
-@api_view(['POST', 'GET'])
-@permission_classes([AllowAny])
-def webpay_confirm_transaction(request):
-    """
-    Confirma una transacción de Webpay después del retorno del usuario.
-    """
-    try:
-        # Obtener token de la respuesta
-        token = request.data.get('token_ws') or request.GET.get('token_ws')
-        
-        if not token:
-            return Response({'error': 'Token no proporcionado', 'status': 'error'}, status=400)
-        
-        try:
-            from transbank.webpay.webpay_plus.transaction import Transaction
-            from transbank.common.integration_type import IntegrationType
-            from transbank.common.options import WebpayOptions
-        except ImportError:
-            # Modo simulado
-            if token.startswith('SIMULATED_TOKEN_'):
-                order_id = token.replace('SIMULATED_TOKEN_', '')
-                return Response({
-                    'status': 'AUTHORIZED',
-                    'amount': 0,
-                    'buy_order': order_id,
-                    'authorization_code': 'SIMULATED',
-                    'payment_type_code': 'VD',
-                    'simulated': True
-                })
-            return Response({'error': 'Token inválido'}, status=400)
-        
-        # Configurar Webpay
-        if WEBPAY_ENVIRONMENT == 'production':
-            options = WebpayOptions(WEBPAY_COMMERCE_CODE, WEBPAY_API_KEY, IntegrationType.LIVE)
-        else:
-            options = WebpayOptions(WEBPAY_COMMERCE_CODE, WEBPAY_API_KEY, IntegrationType.TEST)
-        
-        tx = Transaction(options)
-        response = tx.commit(token)
-        
-        logger.info(f"Transacción Webpay confirmada: {response.buy_order}, status={response.status}")
-        
-        # Actualizar pedido si la transacción fue exitosa
-        if response.status == 'AUTHORIZED':
-            try:
-                from pedidos.models import PedidoOnline
-                pedido = PedidoOnline.objects.get(id=int(response.buy_order.replace('order-', '')))
-                pedido.pagado = True
-                pedido.metodo_pago = 'webpay'
-                pedido.save()
-                logger.info(f"Pedido {pedido.id} marcado como pagado via Webpay")
-            except Exception as e:
-                logger.error(f"Error al actualizar pedido: {str(e)}")
-        
-        return Response({
-            'status': response.status,
-            'amount': response.amount,
-            'buy_order': response.buy_order,
-            'authorization_code': response.authorization_code,
-            'payment_type_code': response.payment_type_code,
-            'response_code': response.response_code,
-            'installments_number': response.installments_number,
-            'card_number': response.card_detail.get('card_number', '') if hasattr(response, 'card_detail') else '',
-        })
-        
-    except Exception as e:
-        logger.error(f"Error al confirmar transacción Webpay: {str(e)}")
-        return Response({'error': str(e), 'status': 'error'}, status=500)
-
-
-@api_view(['GET'])
-@permission_classes([AllowAny])
-def webpay_status(request):
-    """Verifica el estado de configuración de Webpay"""
-    try:
-        from transbank.webpay.webpay_plus.transaction import Transaction
-        sdk_installed = True
-    except ImportError:
-        sdk_installed = False
-    
-    return Response({
-        'sdk_installed': sdk_installed,
-        'environment': WEBPAY_ENVIRONMENT,
-        'commerce_code_configured': bool(os.getenv('WEBPAY_COMMERCE_CODE')),
-        'api_key_configured': bool(os.getenv('WEBPAY_API_KEY')),
-        'message': 'Para producción, registra tu comercio en transbankdevelopers.cl' if not sdk_installed else 'Webpay configurado correctamente'
-    })
-
-
-# ============================================================
-# KHIPU - Transferencia Bancaria para Chile
-# ============================================================
-# Para producción:
-# 1. Registrarte en https://khipu.com/
-# 2. Crear una cuenta de cobrador
-# 3. Obtener KHIPU_RECEIVER_ID y KHIPU_SECRET
-# 4. Configurar las variables de entorno
-
-import hashlib
-import hmac
-import json
-from urllib.parse import urlencode
-
-KHIPU_RECEIVER_ID = os.getenv('KHIPU_RECEIVER_ID', '')
-KHIPU_SECRET = os.getenv('KHIPU_SECRET', '')
-KHIPU_API_URL = 'https://khipu.com/api/2.0'
-
-
-def khipu_sign(method, url, params, secret):
-    """Genera la firma HMAC-SHA256 para las peticiones a Khipu"""
+def flow_sign(params, secret_key):
+    """Genera la firma para las peticiones a Flow"""
     # Ordenar parámetros alfabéticamente
     sorted_params = sorted(params.items())
-    query_string = '&'.join([f"{k}={v}" for k, v in sorted_params])
-    
     # Crear string para firmar
-    to_sign = f"{method}&{url}&{query_string}"
-    
-    # Generar firma
+    to_sign = ''.join([f"{k}{v}" for k, v in sorted_params])
+    # Generar firma HMAC-SHA256
     signature = hmac.new(
-        secret.encode('utf-8'),
+        secret_key.encode('utf-8'),
         to_sign.encode('utf-8'),
         hashlib.sha256
     ).hexdigest()
-    
     return signature
 
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
-def khipu_create_payment(request):
+def flow_create_payment(request):
     """
-    Crea un pago en Khipu.
-    Documentación: https://khipu.com/page/api
+    Crea un pago en Flow.cl
+    Documentación: https://www.flow.cl/docs/api.html
     """
     import requests as http_requests
     
-    if not KHIPU_RECEIVER_ID or not KHIPU_SECRET:
+    if not FLOW_API_KEY or not FLOW_SECRET_KEY:
         return Response({
-            'error': 'Khipu no está configurado. Configura KHIPU_RECEIVER_ID y KHIPU_SECRET',
+            'error': 'Flow no está configurado. Configura FLOW_API_KEY y FLOW_SECRET_KEY',
             'demo_mode': True,
             # En modo demo, simular una respuesta exitosa
-            'payment_id': f'demo-{os.urandom(8).hex()}',
-            'payment_url': 'https://khipu.com/payment/info/demo',
-            'simplified_transfer_url': None,
-            'transfer_url': None,
+            'token': f'demo-{os.urandom(8).hex()}',
+            'url': 'https://sandbox.flow.cl/app/web/pay.php',
+            'flowOrder': 0,
         }, status=200)
     
     try:
@@ -528,191 +342,205 @@ def khipu_create_payment(request):
         order_id = str(data.get('order_id', ''))
         payer_email = data.get('payer_email', request.user.email)
         return_url = data.get('return_url', '')
-        cancel_url = data.get('cancel_url', '')
         
         if amount <= 0:
             return Response({'error': 'El monto debe ser mayor a 0'}, status=400)
         
+        # Construir URL de confirmación
+        backend_url = os.getenv('BACKEND_URL', 'https://elpinon-production-f267.up.railway.app')
+        
         # Parámetros para crear el pago
         params = {
-            'receiver_id': KHIPU_RECEIVER_ID,
+            'apiKey': FLOW_API_KEY,
+            'commerceOrder': order_id,
             'subject': subject,
-            'body': f'Pedido #{order_id}',
-            'amount': str(amount),
             'currency': 'CLP',
-            'transaction_id': order_id,
-            'payer_email': payer_email,
-            'return_url': return_url,
-            'cancel_url': cancel_url,
-            'notify_url': f'{os.getenv("BACKEND_URL", "https://elpinon-production-f267.up.railway.app")}/api/pagos/khipu/webhook/',
-            'notify_api_version': '1.3',
+            'amount': str(amount),
+            'email': payer_email,
+            'urlConfirmation': f'{backend_url}/api/pagos/flow/webhook/',
+            'urlReturn': return_url,
         }
         
-        # Crear la petición a Khipu
-        url = f'{KHIPU_API_URL}/payments'
+        # Generar firma
+        params['s'] = flow_sign(params, FLOW_SECRET_KEY)
         
-        headers = {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'Authorization': f'Bearer {KHIPU_SECRET}',
-        }
+        # Crear la petición a Flow
+        url = f'{FLOW_API_URL}/payment/create'
         
-        response = http_requests.post(url, data=params, headers=headers)
+        response = http_requests.post(url, data=params)
         
         if response.status_code in [200, 201]:
             result = response.json()
-            logger.info(f"Pago Khipu creado: {result.get('payment_id')}")
+            logger.info(f"Pago Flow creado: {result.get('flowOrder')}")
             
             return Response({
-                'payment_id': result.get('payment_id'),
-                'payment_url': result.get('payment_url'),
-                'simplified_transfer_url': result.get('simplified_transfer_url'),
-                'transfer_url': result.get('transfer_url'),
-                'app_url': result.get('app_url'),
+                'token': result.get('token'),
+                'url': result.get('url'),
+                'flowOrder': result.get('flowOrder'),
             })
         else:
-            logger.error(f"Error Khipu: {response.status_code} - {response.text}")
+            logger.error(f"Error Flow: {response.status_code} - {response.text}")
             return Response({
-                'error': f'Error al crear pago en Khipu: {response.text}'
+                'error': f'Error al crear pago en Flow: {response.text}'
             }, status=response.status_code)
             
     except Exception as e:
-        logger.error(f"Error creando pago Khipu: {str(e)}")
+        logger.error(f"Error creando pago Flow: {str(e)}")
         return Response({'error': str(e)}, status=500)
 
 
-@api_view(['GET'])
+@api_view(['POST'])
 @permission_classes([AllowAny])
-def khipu_verify_payment(request, payment_id):
-    """Verifica el estado de un pago en Khipu"""
+def flow_confirm_payment(request):
+    """
+    Confirma y obtiene el estado de un pago en Flow
+    """
     import requests as http_requests
     
-    if not KHIPU_RECEIVER_ID or not KHIPU_SECRET:
-        # Modo demo
-        if payment_id.startswith('demo-'):
-            return Response({
-                'status': 'done',
-                'status_detail': 'Pago simulado completado',
-                'amount': 0,
-                'payment_id': payment_id,
-                'demo_mode': True,
-            })
-        return Response({'error': 'Khipu no está configurado'}, status=500)
+    token = request.data.get('token', '')
+    
+    if not token:
+        return Response({'error': 'Token no proporcionado'}, status=400)
+    
+    # Modo demo
+    if token.startswith('demo-') or not FLOW_API_KEY:
+        return Response({
+            'status': 2,  # Pagado
+            'status_text': 'Pago simulado completado',
+            'amount': 0,
+            'flowOrder': 0,
+            'commerceOrder': token.replace('demo-', ''),
+            'paymentMethod': '1',
+            'payer': 'demo@example.com',
+            'demo_mode': True,
+        })
     
     try:
-        url = f'{KHIPU_API_URL}/payments/{payment_id}'
-        headers = {
-            'Authorization': f'Bearer {KHIPU_SECRET}',
+        params = {
+            'apiKey': FLOW_API_KEY,
+            'token': token,
         }
+        params['s'] = flow_sign(params, FLOW_SECRET_KEY)
         
-        response = http_requests.get(url, headers=headers)
+        url = f'{FLOW_API_URL}/payment/getStatus'
+        response = http_requests.post(url, data=params)
         
         if response.status_code == 200:
             result = response.json()
+            logger.info(f"Estado pago Flow: order={result.get('commerceOrder')}, status={result.get('status')}")
             
-            # Mapear estado de Khipu
-            status = result.get('status', '')
-            status_detail = result.get('status_detail', '')
-            
+            # Flow status: 1=pendiente, 2=pagado, 3=rechazado, 4=anulado
             return Response({
-                'status': status,
-                'status_detail': status_detail,
+                'status': result.get('status'),
+                'status_text': result.get('statusDescription', ''),
                 'amount': result.get('amount'),
-                'payment_id': result.get('payment_id'),
-                'transaction_id': result.get('transaction_id'),
-                'payer_email': result.get('payer_email'),
-                'bank': result.get('bank'),
-                'bank_id': result.get('bank_id'),
+                'flowOrder': result.get('flowOrder'),
+                'commerceOrder': result.get('commerceOrder'),
+                'paymentMethod': result.get('paymentData', {}).get('media', ''),
+                'payer': result.get('payer', ''),
             })
         else:
             return Response({
                 'error': f'Error al verificar pago: {response.text}',
-                'status': 'error'
+                'status': 0
             }, status=response.status_code)
             
     except Exception as e:
-        logger.error(f"Error verificando pago Khipu: {str(e)}")
-        return Response({'error': str(e), 'status': 'error'}, status=500)
+        logger.error(f"Error verificando pago Flow: {str(e)}")
+        return Response({'error': str(e), 'status': 0}, status=500)
 
 
 @csrf_exempt
 @api_view(['POST'])
 @permission_classes([AllowAny])
-def khipu_webhook(request):
+def flow_webhook(request):
     """
-    Webhook para recibir notificaciones de Khipu.
-    Khipu envía notificaciones cuando el pago cambia de estado.
+    Webhook para recibir notificaciones de Flow.
+    Flow envía notificaciones cuando el pago cambia de estado.
     """
     from pedidos.models import PedidoOnline, SeguimientoPedido
+    import requests as http_requests
     
     try:
-        data = request.data
-        logger.info(f"Webhook Khipu recibido: {data}")
+        # Flow envía el token en el webhook
+        token = request.data.get('token', '') or request.POST.get('token', '')
         
-        notification_token = data.get('notification_token')
+        logger.info(f"Webhook Flow recibido con token: {token[:20] if token else 'none'}...")
         
-        if not notification_token and not KHIPU_SECRET:
-            # Modo demo
+        if not token:
+            return Response({'error': 'Token no recibido'}, status=400)
+        
+        if not FLOW_API_KEY or not FLOW_SECRET_KEY:
+            logger.warning("Flow no configurado, ignorando webhook")
             return Response({'status': 'ok', 'demo_mode': True})
         
-        # Verificar el pago con el token de notificación
-        import requests as http_requests
-        
-        url = f'{KHIPU_API_URL}/payments'
-        headers = {
-            'Authorization': f'Bearer {KHIPU_SECRET}',
-        }
+        # Obtener estado del pago
         params = {
-            'notification_token': notification_token
+            'apiKey': FLOW_API_KEY,
+            'token': token,
         }
+        params['s'] = flow_sign(params, FLOW_SECRET_KEY)
         
-        response = http_requests.get(url, params=params, headers=headers)
+        url = f'{FLOW_API_URL}/payment/getStatus'
+        response = http_requests.post(url, data=params)
         
         if response.status_code == 200:
-            payment = response.json()
-            status = payment.get('status')
-            transaction_id = payment.get('transaction_id')  # Este es nuestro order_id
-            amount = payment.get('amount')
+            result = response.json()
+            status = result.get('status')
+            commerce_order = result.get('commerceOrder')
+            amount = result.get('amount')
             
-            logger.info(f"Pago Khipu verificado: order={transaction_id}, status={status}, amount={amount}")
+            logger.info(f"Pago Flow: order={commerce_order}, status={status}, amount={amount}")
             
-            if transaction_id:
+            if commerce_order:
                 try:
-                    pedido = PedidoOnline.objects.get(id=int(transaction_id))
+                    pedido = PedidoOnline.objects.get(id=int(commerce_order))
                     estado_anterior = pedido.estado
                     
-                    if status == 'done':
+                    if status == 2:  # Pagado
                         pedido.pagado = True
                         pedido.estado = 'confirmado'
-                        pedido.metodo_pago = 'khipu'
+                        pedido.metodo_pago = 'flow'
                         pedido.save()
                         
                         SeguimientoPedido.objects.create(
                             pedido=pedido,
                             estado_anterior=estado_anterior,
                             estado_nuevo='confirmado',
-                            notas=f"Pago confirmado via Khipu. Monto: ${amount}"
+                            notas=f"Pago confirmado via Flow.cl. Monto: ${amount}"
                         )
-                        logger.info(f"Pedido {pedido.numero_pedido} pagado con Khipu")
+                        logger.info(f"Pedido {pedido.numero_pedido} pagado con Flow")
+                        
+                    elif status == 3:  # Rechazado
+                        SeguimientoPedido.objects.create(
+                            pedido=pedido,
+                            estado_anterior=estado_anterior,
+                            estado_nuevo=estado_anterior,
+                            notas=f"Pago rechazado via Flow.cl"
+                        )
+                        logger.info(f"Pago rechazado para pedido {pedido.numero_pedido}")
                         
                 except PedidoOnline.DoesNotExist:
-                    logger.warning(f"Pedido no encontrado: {transaction_id}")
+                    logger.warning(f"Pedido no encontrado: {commerce_order}")
                 except Exception as e:
                     logger.error(f"Error actualizando pedido: {str(e)}")
         
         return Response({'status': 'ok'})
         
     except Exception as e:
-        logger.error(f"Error en webhook Khipu: {str(e)}")
+        logger.error(f"Error en webhook Flow: {str(e)}")
         return Response({'error': str(e)}, status=500)
 
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
-def khipu_status(request):
-    """Verifica el estado de configuración de Khipu"""
+def flow_status(request):
+    """Verifica el estado de configuración de Flow"""
+    is_sandbox = 'sandbox' in FLOW_API_URL
     return Response({
-        'configured': bool(KHIPU_RECEIVER_ID and KHIPU_SECRET),
-        'receiver_id_set': bool(KHIPU_RECEIVER_ID),
-        'secret_set': bool(KHIPU_SECRET),
-        'message': 'Khipu configurado correctamente' if (KHIPU_RECEIVER_ID and KHIPU_SECRET) else 'Configura KHIPU_RECEIVER_ID y KHIPU_SECRET para habilitar pagos con Khipu'
+        'configured': bool(FLOW_API_KEY and FLOW_SECRET_KEY),
+        'api_key_set': bool(FLOW_API_KEY),
+        'secret_key_set': bool(FLOW_SECRET_KEY),
+        'environment': 'sandbox' if is_sandbox else 'production',
+        'message': 'Flow configurado correctamente' if (FLOW_API_KEY and FLOW_SECRET_KEY) else 'Configura FLOW_API_KEY y FLOW_SECRET_KEY para habilitar pagos con Flow'
     })
