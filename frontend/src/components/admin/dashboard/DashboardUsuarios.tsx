@@ -1,6 +1,6 @@
 /**
  * Dashboard de Gestión de Usuarios
- * Permite ver y editar los roles de usuarios
+ * Permite ver, editar y desactivar/activar usuarios (eliminación lógica)
  */
 
 import React, { useState, useEffect } from 'react';
@@ -29,8 +29,17 @@ import {
   Select,
   MenuItem,
   TextField,
+  Tooltip,
+  Switch,
+  FormControlLabel,
+  DialogContentText,
+  Tabs,
+  Tab,
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
+import PersonOffIcon from '@mui/icons-material/PersonOff';
+import PersonIcon from '@mui/icons-material/Person';
+import RestoreIcon from '@mui/icons-material/Restore';
 import axios from 'axios';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL || 'http://127.0.0.1:8001/api';
@@ -39,12 +48,15 @@ interface Usuario {
   id: number;
   username: string;
   email: string;
+  first_name?: string;
+  last_name?: string;
   rol?: string;
   profile?: {
     rol?: string;
     es_admin?: boolean;
     es_cliente?: boolean;
     es_repartidor?: boolean;
+    activo?: boolean;
   };
   fecha_registro?: string;
   esta_activo?: boolean;
@@ -54,7 +66,9 @@ export default function DashboardUsuarios() {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [loading, setLoading] = useState(true);
   const [openDialog, setOpenDialog] = useState(false);
+  const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedUsuario, setSelectedUsuario] = useState<Usuario | null>(null);
+  const [tabValue, setTabValue] = useState(0); // 0 = activos, 1 = inactivos
   const [editForm, setEditForm] = useState({
     rol: '',
     username: '',
@@ -114,6 +128,58 @@ export default function DashboardUsuarios() {
     setEditForm({ rol: '', username: '', email: '' });
   };
 
+  // Abrir diálogo de confirmación para desactivar/activar
+  const handleOpenDeleteDialog = (usuario: Usuario) => {
+    setSelectedUsuario(usuario);
+    setOpenDeleteDialog(true);
+  };
+
+  const handleCloseDeleteDialog = () => {
+    setOpenDeleteDialog(false);
+    setSelectedUsuario(null);
+  };
+
+  // Desactivar o reactivar usuario (eliminación lógica)
+  const handleToggleUserStatus = async () => {
+    if (!selectedUsuario) return;
+
+    const isCurrentlyActive = selectedUsuario.profile?.activo !== false && selectedUsuario.esta_activo !== false;
+    const newStatus = !isCurrentlyActive;
+
+    try {
+      const token = localStorage.getItem('access_token');
+      
+      await axios.patch(
+        `${API_URL}/auth/usuarios/${selectedUsuario.id}/`,
+        {
+          activo: newStatus,
+          profile: {
+            activo: newStatus,
+          },
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+
+      showSnackbar(
+        newStatus 
+          ? `Usuario "${selectedUsuario.username}" reactivado correctamente` 
+          : `Usuario "${selectedUsuario.username}" desactivado correctamente`,
+        'success'
+      );
+      handleCloseDeleteDialog();
+      loadData();
+    } catch (error: any) {
+      console.error('Error al cambiar estado del usuario:', error);
+      const errorMsg = error.response?.data?.detail || 'Error al cambiar estado del usuario';
+      showSnackbar(errorMsg, 'error');
+    }
+  };
+
   const handleSaveChanges = async () => {
     if (!selectedUsuario) return;
 
@@ -165,6 +231,19 @@ export default function DashboardUsuarios() {
     return 'default';
   };
 
+  // Verificar si el usuario está activo
+  const isUserActive = (usuario: Usuario): boolean => {
+    // Verificar profile.activo primero, luego esta_activo
+    if (usuario.profile?.activo !== undefined) return usuario.profile.activo;
+    if (usuario.esta_activo !== undefined) return usuario.esta_activo;
+    return true; // Por defecto activo
+  };
+
+  // Filtrar usuarios según la pestaña
+  const usuariosActivos = usuarios.filter(u => isUserActive(u));
+  const usuariosInactivos = usuarios.filter(u => !isUserActive(u));
+  const usuariosFiltrados = tabValue === 0 ? usuariosActivos : usuariosInactivos;
+
   if (loading) {
     return (
       <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
@@ -178,6 +257,28 @@ export default function DashboardUsuarios() {
       <Typography variant="h4" component="h1" sx={{ mb: 3 }}>
         Gestión de Usuarios
       </Typography>
+
+      {/* Pestañas para filtrar activos/inactivos */}
+      <Paper sx={{ mb: 2 }}>
+        <Tabs 
+          value={tabValue} 
+          onChange={(_, newValue) => setTabValue(newValue)}
+          indicatorColor="primary"
+          textColor="primary"
+        >
+          <Tab 
+            icon={<PersonIcon />} 
+            iconPosition="start" 
+            label={`Activos (${usuariosActivos.length})`} 
+          />
+          <Tab 
+            icon={<PersonOffIcon />} 
+            iconPosition="start" 
+            label={`Inactivos (${usuariosInactivos.length})`} 
+            sx={{ color: usuariosInactivos.length > 0 ? 'warning.main' : 'inherit' }}
+          />
+        </Tabs>
+      </Paper>
 
       <TableContainer component={Paper}>
         <Table>
@@ -193,19 +294,32 @@ export default function DashboardUsuarios() {
             </TableRow>
           </TableHead>
           <TableBody>
-            {usuarios.length === 0 ? (
+            {usuariosFiltrados.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} align="center">
                   <Typography variant="body2" color="textSecondary" sx={{ py: 3 }}>
-                    No hay usuarios registrados
+                    {tabValue === 0 ? 'No hay usuarios activos' : 'No hay usuarios inactivos'}
                   </Typography>
                 </TableCell>
               </TableRow>
             ) : (
-              usuarios.map((usuario) => (
-                <TableRow key={usuario.id}>
+              usuariosFiltrados.map((usuario) => (
+                <TableRow 
+                  key={usuario.id}
+                  sx={{ 
+                    opacity: isUserActive(usuario) ? 1 : 0.7,
+                    backgroundColor: isUserActive(usuario) ? 'inherit' : 'action.hover',
+                  }}
+                >
                   <TableCell>{usuario.id}</TableCell>
-                  <TableCell>{usuario.username}</TableCell>
+                  <TableCell>
+                    {usuario.username}
+                    {usuario.first_name && usuario.last_name && (
+                      <Typography variant="caption" display="block" color="textSecondary">
+                        {usuario.first_name} {usuario.last_name}
+                      </Typography>
+                    )}
+                  </TableCell>
                   <TableCell>{usuario.email}</TableCell>
                   <TableCell>
                     <Chip label={getRolNombre(usuario)} color={getRolColor(usuario)} size="small" />
@@ -215,20 +329,43 @@ export default function DashboardUsuarios() {
                   </TableCell>
                   <TableCell>
                     <Chip
-                      label={usuario.esta_activo ? 'Activo' : 'Inactivo'}
-                      color={usuario.esta_activo ? 'success' : 'default'}
+                      label={isUserActive(usuario) ? 'Activo' : 'Inactivo'}
+                      color={isUserActive(usuario) ? 'success' : 'default'}
                       size="small"
+                      variant={isUserActive(usuario) ? 'filled' : 'outlined'}
                     />
                   </TableCell>
                   <TableCell align="center">
-                    <IconButton
-                      size="small"
-                      color="primary"
-                      onClick={() => handleOpenDialog(usuario)}
-                      title="Editar usuario"
-                    >
-                      <EditIcon />
-                    </IconButton>
+                    <Tooltip title="Editar usuario">
+                      <IconButton
+                        size="small"
+                        color="primary"
+                        onClick={() => handleOpenDialog(usuario)}
+                      >
+                        <EditIcon />
+                      </IconButton>
+                    </Tooltip>
+                    {isUserActive(usuario) ? (
+                      <Tooltip title="Desactivar usuario">
+                        <IconButton
+                          size="small"
+                          color="warning"
+                          onClick={() => handleOpenDeleteDialog(usuario)}
+                        >
+                          <PersonOffIcon />
+                        </IconButton>
+                      </Tooltip>
+                    ) : (
+                      <Tooltip title="Reactivar usuario">
+                        <IconButton
+                          size="small"
+                          color="success"
+                          onClick={() => handleOpenDeleteDialog(usuario)}
+                        >
+                          <RestoreIcon />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                   </TableCell>
                 </TableRow>
               ))
@@ -275,6 +412,55 @@ export default function DashboardUsuarios() {
           <Button onClick={handleCloseDialog}>Cancelar</Button>
           <Button onClick={handleSaveChanges} variant="contained" color="primary">
             Guardar Cambios
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Dialog de confirmación para desactivar/reactivar usuario */}
+      <Dialog open={openDeleteDialog} onClose={handleCloseDeleteDialog} maxWidth="sm" fullWidth>
+        <DialogTitle sx={{ 
+          backgroundColor: selectedUsuario && isUserActive(selectedUsuario) ? 'warning.light' : 'success.light',
+          color: 'white'
+        }}>
+          {selectedUsuario && isUserActive(selectedUsuario) 
+            ? '⚠️ Desactivar Usuario' 
+            : '✅ Reactivar Usuario'}
+        </DialogTitle>
+        <DialogContent sx={{ mt: 2 }}>
+          <DialogContentText>
+            {selectedUsuario && isUserActive(selectedUsuario) ? (
+              <>
+                ¿Estás seguro de que deseas <strong>desactivar</strong> al usuario{' '}
+                <strong>"{selectedUsuario?.username}"</strong>?
+                <Box component="ul" sx={{ mt: 2, pl: 2 }}>
+                  <li>El usuario no podrá iniciar sesión</li>
+                  <li>No podrá realizar compras ni acceder a su cuenta</li>
+                  <li>Sus datos se conservarán y podrás reactivarlo cuando quieras</li>
+                </Box>
+              </>
+            ) : (
+              <>
+                ¿Deseas <strong>reactivar</strong> al usuario{' '}
+                <strong>"{selectedUsuario?.username}"</strong>?
+                <Box component="ul" sx={{ mt: 2, pl: 2 }}>
+                  <li>El usuario podrá volver a iniciar sesión</li>
+                  <li>Recuperará acceso a su cuenta y funcionalidades</li>
+                </Box>
+              </>
+            )}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={handleCloseDeleteDialog} variant="outlined">
+            Cancelar
+          </Button>
+          <Button 
+            onClick={handleToggleUserStatus} 
+            variant="contained" 
+            color={selectedUsuario && isUserActive(selectedUsuario) ? 'warning' : 'success'}
+            startIcon={selectedUsuario && isUserActive(selectedUsuario) ? <PersonOffIcon /> : <RestoreIcon />}
+          >
+            {selectedUsuario && isUserActive(selectedUsuario) ? 'Desactivar' : 'Reactivar'}
           </Button>
         </DialogActions>
       </Dialog>
