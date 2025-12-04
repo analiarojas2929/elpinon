@@ -380,3 +380,136 @@ def send_order_confirmation_email(user, order):
     except Exception as e:
         logger.error(f"❌ Error al enviar correo de pedido a {user.email}: {str(e)}")
         return False
+
+
+def send_verification_code_email(email, codigo):
+    """
+    Envía un correo con el código de verificación para registro
+    """
+    try:
+        subject = f'Tu código de verificación - {settings.STORE_NAME}'
+        
+        html_content = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <style>
+                body {{
+                    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                    line-height: 1.6;
+                    color: #333;
+                    max-width: 600px;
+                    margin: 0 auto;
+                    padding: 20px;
+                    background-color: #f5f5f5;
+                }}
+                .container {{
+                    background: #fff;
+                    border-radius: 12px;
+                    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+                    overflow: hidden;
+                }}
+                .header {{
+                    background: linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%);
+                    color: white;
+                    padding: 30px;
+                    text-align: center;
+                }}
+                .header h1 {{
+                    margin: 0;
+                    font-size: 24px;
+                }}
+                .content {{
+                    padding: 30px;
+                    text-align: center;
+                }}
+                .code-box {{
+                    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+                    border: 2px dashed #2e5a33;
+                    border-radius: 12px;
+                    padding: 25px;
+                    margin: 25px 0;
+                }}
+                .code {{
+                    font-size: 36px;
+                    font-weight: bold;
+                    color: #2e5a33;
+                    letter-spacing: 8px;
+                    font-family: 'Courier New', monospace;
+                }}
+                .warning {{
+                    background: #fff3cd;
+                    border-left: 4px solid #ffc107;
+                    padding: 12px 15px;
+                    margin: 20px 0;
+                    text-align: left;
+                    border-radius: 0 8px 8px 0;
+                    font-size: 14px;
+                }}
+                .footer {{
+                    background: #f8f9fa;
+                    padding: 20px;
+                    text-align: center;
+                    font-size: 12px;
+                    color: #666;
+                }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h1>🔐 Código de Verificación</h1>
+                </div>
+                <div class="content">
+                    <p>Hola,</p>
+                    <p>Has solicitado crear una cuenta en <strong>{settings.STORE_NAME}</strong>.</p>
+                    <p>Tu código de verificación es:</p>
+                    
+                    <div class="code-box">
+                        <div class="code">{codigo}</div>
+                    </div>
+                    
+                    <div class="warning">
+                        ⏱️ <strong>Este código expira en 10 minutos.</strong><br>
+                        Si no solicitaste este código, ignora este correo.
+                    </div>
+                    
+                    <p>Ingresa este código en el formulario de registro para verificar tu email.</p>
+                </div>
+                <div class="footer">
+                    <p>© {settings.STORE_NAME} - Hacienda Las Araucarias</p>
+                    <p>Este es un correo automático, por favor no respondas.</p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        
+        text_content = f"""
+        Tu código de verificación para {settings.STORE_NAME}
+        
+        Código: {codigo}
+        
+        Este código expira en 10 minutos.
+        Si no solicitaste este código, ignora este correo.
+        
+        Saludos,
+        El equipo de {settings.STORE_NAME}
+        """
+        
+        msg = EmailMultiAlternatives(
+            subject=subject,
+            body=text_content,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[email]
+        )
+        msg.attach_alternative(html_content, "text/html")
+        msg.send(fail_silently=False)
+        
+        logger.info(f"✅ Código de verificación enviado a {email}")
+        return True
+        
+    except Exception as e:
+        logger.error(f"❌ Error al enviar código de verificación a {email}: {str(e)}")
+        raise e

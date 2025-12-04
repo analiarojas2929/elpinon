@@ -4,6 +4,7 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     LoginView, RegisterView, UserProfileView,
     ChangePasswordView, LogoutView, check_auth, check_username, check_email,
+    send_verification_code, verify_code,
     repartidores_disponibles, todos_repartidores, 
     actualizar_ubicacion_repartidor, usuarios_list, usuario_update,
     DireccionViewSet, MetodoPagoViewSet, RegionViewSet, ComunaViewSet
@@ -36,6 +37,8 @@ urlpatterns = [
     path('check-auth/', check_auth, name='check-auth'),
     path('check-username/', check_username, name='check-username'),
     path('check-email/', check_email, name='check-email'),
+    path('send-verification-code/', send_verification_code, name='send-verification-code'),
+    path('verify-code/', verify_code, name='verify-code'),
     
     # Gestión de repartidores
     path('repartidores/disponibles/', repartidores_disponibles, name='repartidores-disponibles'),

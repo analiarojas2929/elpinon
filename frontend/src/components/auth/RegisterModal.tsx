@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Card,
@@ -12,6 +12,7 @@ import {
   Divider,
   Link,
   Paper,
+  CircularProgress,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import {
@@ -21,14 +22,17 @@ import {
   Lock,
   Person,
   Phone,
-  Google,
   Facebook,
   Close,
   BadgeOutlined,
+  CheckCircle,
+  Error as ErrorIcon,
+  Send,
 } from '@mui/icons-material';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../../context/AuthContext';
 import { validateEmail, validateTelefonoChileno, validateRUT, formatRUT } from '../../utils/validations';
+import api from '../../services/api';
 
 // Reutilizar los estilos del LoginModal
 const RegisterContainer = styled(Paper)({
@@ -131,6 +135,19 @@ const CloseButton = styled(IconButton)({
   },
 });
 
+const VerificationCodeInput = styled(TextField)({
+  '& .MuiOutlinedInput-root': {
+    borderRadius: '12px',
+    backgroundColor: '#fafafa',
+    '& input': {
+      textAlign: 'center',
+      fontSize: '24px',
+      fontWeight: 'bold',
+      letterSpacing: '8px',
+    },
+  },
+});
+
 interface RegisterModalProps {
   open: boolean;
   onClose: () => void;
@@ -152,8 +169,61 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
+  
+  // Estados para verificación de email
+  const [emailStatus, setEmailStatus] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle');
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [verificationStep, setVerificationStep] = useState<'form' | 'verify'>('form');
+  const [verificationCode, setVerificationCode] = useState('');
+  const [sendingCode, setSendingCode] = useState(false);
+  const [verifyingCode, setVerifyingCode] = useState(false);
+  const [countdown, setCountdown] = useState(0);
 
   const { register, loginWithGoogle } = useAuth();
+
+  // Verificar disponibilidad del email en tiempo real
+  const checkEmailAvailability = useCallback(async (email: string) => {
+    const emailError = validateEmail(email);
+    if (emailError) {
+      setEmailStatus('idle');
+      return;
+    }
+    
+    setEmailStatus('checking');
+    try {
+      const response = await api.get(`/auth/check-email/?email=${encodeURIComponent(email)}`);
+      setEmailStatus(response.data.available ? 'available' : 'taken');
+      if (!response.data.available) {
+        setErrors(prev => ({
+          ...prev,
+          email: 'Este correo ya está registrado'
+        }));
+      }
+    } catch (error) {
+      setEmailStatus('idle');
+    }
+  }, []);
+
+  // Debounce para verificación de email
+  useEffect(() => {
+    const emailError = validateEmail(formData.email);
+    if (formData.email && !emailError) {
+      const timer = setTimeout(() => {
+        checkEmailAvailability(formData.email);
+      }, 500);
+      return () => clearTimeout(timer);
+    } else {
+      setEmailStatus('idle');
+    }
+  }, [formData.email, checkEmailAvailability]);
+
+  // Countdown para reenvío de código
+  useEffect(() => {
+    if (countdown > 0) {
+      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [countdown]);
 
   const handleInputChange = (field: keyof typeof formData, value: string) => {
     // Para el campo teléfono, asegurar que siempre empiece con +56
@@ -183,6 +253,11 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
         ...prev,
         [field]: ''
       }));
+    }
+    
+    // Reset email verification si cambia el email
+    if (field === 'email') {
+      setEmailVerified(false);
     }
     
     // Validación en tiempo real para confirmación de contraseña
@@ -233,6 +308,8 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
     const emailError = validateEmail(formData.email);
     if (emailError) {
       newErrors.email = emailError;
+    } else if (emailStatus === 'taken') {
+      newErrors.email = 'Este correo ya está registrado';
     }
 
     // Validar teléfono
@@ -266,33 +343,83 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSendVerificationCode = async () => {
     if (!validateForm()) {
       return;
     }
 
+    setSendingCode(true);
+    try {
+      await api.post('/auth/send-verification-code/', { email: formData.email });
+      setVerificationStep('verify');
+      setCountdown(60); // 60 segundos para reenviar
+      setErrors({});
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.error || 'Error al enviar el código';
+      setErrors({ general: errorMessage });
+    } finally {
+      setSendingCode(false);
+    }
+  };
+
+  const handleVerifyCode = async () => {
+    if (verificationCode.length !== 6) {
+      setErrors({ code: 'Ingresa el código de 6 dígitos' });
+      return;
+    }
+
+    setVerifyingCode(true);
+    try {
+      const response = await api.post('/auth/verify-code/', {
+        email: formData.email,
+        codigo: verificationCode
+      });
+      
+      if (response.data.valid) {
+        setEmailVerified(true);
+        // Proceder con el registro
+        await completeRegistration();
+      }
+    } catch (err: any) {
+      const errorMessage = err.response?.data?.error || 'Código inválido';
+      setErrors({ code: errorMessage });
+    } finally {
+      setVerifyingCode(false);
+    }
+  };
+
+  const completeRegistration = async () => {
     setLoading(true);
     try {
-      // Registrar con el backend de Django
       await register({
-        username: formData.email, // Usar email como username
+        username: formData.email,
         email: formData.email,
         password: formData.password,
-        password2: formData.confirmPassword, // Corregido: usar confirmPassword
+        password2: formData.confirmPassword,
         first_name: formData.nombre,
         last_name: formData.apellido,
         telefono: formData.telefono,
-        rut: formData.rut, // Agregar RUT
+        rut: formData.rut,
         rol: 'cliente',
       });
       onClose();
     } catch (err: any) {
       const errorMessage = err.message || 'Error al crear la cuenta';
       setErrors({ general: errorMessage });
+      setVerificationStep('form');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await handleSendVerificationCode();
+  };
+
+  const handleResendCode = async () => {
+    if (countdown > 0) return;
+    await handleSendVerificationCode();
   };
 
   const handleGoogleSuccess = async (credentialResponse: any) => {
@@ -318,7 +445,127 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
     setErrors({ general: 'Error al registrar con Google. Por favor intenta de nuevo.' });
   };
 
+  const getEmailAdornment = () => {
+    if (emailStatus === 'checking') {
+      return <CircularProgress size={20} />;
+    }
+    if (emailStatus === 'available') {
+      return <CheckCircle sx={{ color: '#4caf50' }} />;
+    }
+    if (emailStatus === 'taken') {
+      return <ErrorIcon sx={{ color: '#f44336' }} />;
+    }
+    return null;
+  };
+
   if (!open) return null;
+
+  // Vista de verificación de código
+  if (verificationStep === 'verify') {
+    return (
+      <RegisterContainer onClick={(e) => e.target === e.currentTarget && onClose()}>
+        <RegisterCard>
+          <CloseButton onClick={onClose}>
+            <Close />
+          </CloseButton>
+          
+          <CardContent sx={{ padding: '40px', paddingTop: '30px' }}>
+            <LogoContainer>
+              <LogoImage
+                src="/assets/logos/logo-el-pinon-nuevo.png"
+                alt="El Piñón - Hacienda Las Araucarias"
+              />
+              <Typography
+                variant="h4"
+                component="h2"
+                sx={{
+                  color: '#2e5a33',
+                  fontFamily: "'Playfair Display', serif",
+                  fontWeight: 700,
+                  marginTop: '15px',
+                  textAlign: 'center',
+                }}
+              >
+                Verifica tu Email
+              </Typography>
+            </LogoContainer>
+
+            <Box sx={{ textAlign: 'center', mb: 3 }}>
+              <Send sx={{ fontSize: 60, color: '#2e5a33', mb: 2 }} />
+              <Typography variant="body1" sx={{ mb: 1 }}>
+                Enviamos un código de 6 dígitos a:
+              </Typography>
+              <Typography variant="body1" sx={{ fontWeight: 'bold', color: '#2e5a33' }}>
+                {formData.email}
+              </Typography>
+            </Box>
+
+            {errors.general && (
+              <Alert severity="error" sx={{ marginBottom: '20px', borderRadius: '12px' }}>
+                {errors.general}
+              </Alert>
+            )}
+
+            {errors.code && (
+              <Alert severity="error" sx={{ marginBottom: '20px', borderRadius: '12px' }}>
+                {errors.code}
+              </Alert>
+            )}
+
+            <VerificationCodeInput
+              fullWidth
+              placeholder="000000"
+              value={verificationCode}
+              onChange={(e) => {
+                const value = e.target.value.replace(/\D/g, '').slice(0, 6);
+                setVerificationCode(value);
+                setErrors({ ...errors, code: '' });
+              }}
+              sx={{ mb: 3 }}
+              inputProps={{ maxLength: 6 }}
+            />
+
+            <RegisterButton
+              fullWidth
+              variant="contained"
+              onClick={handleVerifyCode}
+              disabled={verifyingCode || verificationCode.length !== 6}
+              sx={{ mb: 2 }}
+            >
+              {verifyingCode ? 'Verificando...' : 'Verificar y Crear Cuenta'}
+            </RegisterButton>
+
+            <Box sx={{ textAlign: 'center' }}>
+              <Typography variant="body2" color="textSecondary">
+                ¿No recibiste el código?{' '}
+                {countdown > 0 ? (
+                  <span>Reenviar en {countdown}s</span>
+                ) : (
+                  <Link
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleResendCode();
+                    }}
+                    sx={{ color: '#2e5a33', fontWeight: 600 }}
+                  >
+                    Reenviar código
+                  </Link>
+                )}
+              </Typography>
+              
+              <Button
+                onClick={() => setVerificationStep('form')}
+                sx={{ mt: 2, color: '#666' }}
+              >
+                ← Volver al formulario
+              </Button>
+            </Box>
+          </CardContent>
+        </RegisterCard>
+      </RegisterContainer>
+    );
+  }
 
   return (
     <RegisterContainer onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -404,12 +651,24 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
               label="Correo electrónico"
               value={formData.email}
               onChange={(e) => handleInputChange('email', e.target.value)}
-              error={!!errors.email}
-              helperText={errors.email}
+              error={!!errors.email || emailStatus === 'taken'}
+              helperText={
+                errors.email || 
+                (emailStatus === 'taken' ? 'Este correo ya está registrado' : '') ||
+                (emailStatus === 'available' ? '✓ Email disponible' : '')
+              }
+              FormHelperTextProps={{
+                sx: { color: emailStatus === 'available' ? '#4caf50' : undefined }
+              }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
                     <Email sx={{ color: '#666' }} />
+                  </InputAdornment>
+                ),
+                endAdornment: (
+                  <InputAdornment position="end">
+                    {getEmailAdornment()}
                   </InputAdornment>
                 ),
               }}
@@ -507,10 +766,10 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
               type="submit"
               fullWidth
               variant="contained"
-              disabled={loading}
+              disabled={loading || sendingCode || emailStatus === 'taken'}
               sx={{ marginBottom: '20px' }}
             >
-              {loading ? 'Creando cuenta...' : 'Crear Cuenta'}
+              {sendingCode ? 'Enviando código...' : 'Continuar'}
             </RegisterButton>
           </form>
 

@@ -220,3 +220,26 @@ class MetodoPago(models.Model):
         if self.es_principal:
             MetodoPago.objects.filter(user=self.user, es_principal=True).update(es_principal=False)
         super().save(*args, **kwargs)
+
+
+class CodigoVerificacion(models.Model):
+    """Códigos de verificación para registro de usuarios"""
+    email = models.EmailField()
+    codigo = models.CharField(max_length=6)
+    creado = models.DateTimeField(auto_now_add=True)
+    expira = models.DateTimeField()
+    usado = models.BooleanField(default=False)
+    intentos = models.IntegerField(default=0)
+    
+    class Meta:
+        verbose_name = "Código de Verificación"
+        verbose_name_plural = "Códigos de Verificación"
+        ordering = ['-creado']
+    
+    def __str__(self):
+        return f"{self.email} - {self.codigo}"
+    
+    @property
+    def es_valido(self):
+        from django.utils import timezone
+        return not self.usado and self.expira > timezone.now() and self.intentos < 5

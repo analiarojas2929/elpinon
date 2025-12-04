@@ -6,7 +6,11 @@ from rest_framework.permissions import IsAuthenticated, AllowAny, IsAdminUser
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
-from .models import UserProfile, Direccion, MetodoPago, Region, Comuna
+from django.utils import timezone
+from datetime import timedelta
+import random
+import string
+from .models import UserProfile, Direccion, MetodoPago, Region, Comuna, CodigoVerificacion
 from .serializers import (
     UserSerializer, UserRegistrationSerializer, LoginSerializer,
     ChangePasswordSerializer, UserProfileSerializer, RepartidorSerializer,
@@ -161,6 +165,115 @@ def check_email(request):
         'email': email,
         'available': not exists
     })
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def send_verification_code(request):
+    """Enviar código de verificación al email"""
+    from .emails import send_verification_code_email
+    
+    email = request.data.get('email', '')
+    
+    if not email:
+        return Response({
+            'error': 'Email requerido'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Verificar si el email ya está registrado
+    if User.objects.filter(email=email).exists():
+        return Response({
+            'error': 'Este email ya está registrado'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Generar código de 6 dígitos
+    codigo = ''.join(random.choices(string.digits, k=6))
+    
+    # Invalidar códigos anteriores para este email
+    CodigoVerificacion.objects.filter(email=email, usado=False).update(usado=True)
+    
+    # Crear nuevo código (expira en 10 minutos)
+    expiracion = timezone.now() + timedelta(minutes=10)
+    CodigoVerificacion.objects.create(
+        email=email,
+        codigo=codigo,
+        expira=expiracion
+    )
+    
+    # Enviar email con el código
+    try:
+        send_verification_code_email(email, codigo)
+        return Response({
+            'message': 'Código enviado correctamente',
+            'email': email
+        })
+    except Exception as e:
+        return Response({
+            'error': f'Error al enviar el código: {str(e)}'
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def verify_code(request):
+    """Verificar código de verificación"""
+    email = request.data.get('email', '')
+    codigo = request.data.get('codigo', '')
+    
+    if not email or not codigo:
+        return Response({
+            'error': 'Email y código son requeridos'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Buscar código válido
+    try:
+        verificacion = CodigoVerificacion.objects.filter(
+            email=email,
+            usado=False
+        ).latest('creado')
+    except CodigoVerificacion.DoesNotExist:
+        return Response({
+            'error': 'No hay código de verificación pendiente para este email',
+            'valid': False
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Verificar si expiró
+    if timezone.now() > verificacion.expira:
+        return Response({
+            'error': 'El código ha expirado. Solicita uno nuevo.',
+            'valid': False,
+            'expired': True
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Verificar intentos
+    if verificacion.intentos >= 5:
+        return Response({
+            'error': 'Demasiados intentos fallidos. Solicita un nuevo código.',
+            'valid': False,
+            'too_many_attempts': True
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Verificar código
+    if verificacion.codigo != codigo:
+        verificacion.intentos += 1
+        verificacion.save()
+        intentos_restantes = 5 - verificacion.intentos
+        return Response({
+            'error': f'Código incorrecto. Te quedan {intentos_restantes} intentos.',
+            'valid': False,
+            'attempts_remaining': intentos_restantes
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Código correcto - marcar como usado
+    verificacion.usado = True
+    verificacion.save()
+    
+    return Response({
+        'message': 'Email verificado correctamente',
+        'valid': True,
+        'email': email
+    })
+
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
