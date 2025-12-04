@@ -92,12 +92,20 @@ class AuthService {
 
   async register(data: RegisterData): Promise<AuthResponse> {
     try {
-      const response = await apiClient.post<AuthResponse>('/auth/register/', data);
+      // Usar timeout más largo para registro (60 segundos)
+      const response = await apiClient.post<AuthResponse>('/auth/register/', data, {
+        timeout: 60000
+      });
       localStorage.setItem('access_token', response.data.access);
       localStorage.setItem('refresh_token', response.data.refresh);
       localStorage.setItem('user', JSON.stringify(response.data.user));
       return response.data;
-    } catch (error) {
+    } catch (error: any) {
+      console.error('Error en authService.register:', error);
+      // Si es error de red/timeout, dar mensaje más claro
+      if (error.code === 'ECONNABORTED' || !error.response) {
+        throw new Error('El servidor tardó demasiado en responder. Por favor intenta de nuevo.');
+      }
       throw new Error(handleApiError(error));
     }
   }

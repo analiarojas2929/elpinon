@@ -135,13 +135,18 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
             user.profile.rol = rol
             user.profile.save()
         
-        # Enviar correo de bienvenida (en segundo plano para no bloquear)
-        try:
-            send_welcome_email(user)
-            logger.info(f"📧 Correo de bienvenida enviado a {user.email}")
-        except Exception as e:
-            # No fallar el registro si el correo no se envía
-            logger.error(f"❌ Error al enviar correo de bienvenida: {str(e)}")
+        # Enviar correo de bienvenida en segundo plano para no bloquear
+        import threading
+        def send_email_async():
+            try:
+                send_welcome_email(user)
+                logger.info(f"📧 Correo de bienvenida enviado a {user.email}")
+            except Exception as e:
+                logger.error(f"❌ Error al enviar correo de bienvenida: {str(e)}")
+        
+        email_thread = threading.Thread(target=send_email_async)
+        email_thread.daemon = True
+        email_thread.start()
         
         return user
 
