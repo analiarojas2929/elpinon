@@ -2,7 +2,7 @@ import api from './api';
 
 export interface MetodoPago {
   id: number;
-  tipo: 'tarjeta_credito' | 'tarjeta_debito' | 'mercado_pago' | 'google_pay';
+  tipo: 'tarjeta_credito' | 'tarjeta_debito' | 'mercado_pago' | 'google_pay' | 'webpay' | 'khipu';
   apodo?: string;
   banco?: string;
   ultimos_digitos?: string;
@@ -17,7 +17,7 @@ export interface MetodoPago {
 }
 
 export interface MetodoPagoFormData {
-  tipo: 'tarjeta_credito' | 'tarjeta_debito' | 'mercado_pago' | 'google_pay';
+  tipo: 'tarjeta_credito' | 'tarjeta_debito' | 'mercado_pago' | 'google_pay' | 'webpay' | 'khipu';
   apodo?: string;
   banco?: string;
   ultimos_digitos?: string;

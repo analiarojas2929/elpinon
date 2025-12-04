@@ -1,7 +1,7 @@
 import api from './api';
 
 export type EstadoPedido = 'pendiente' | 'confirmado' | 'preparando' | 'listo' | 'en_camino' | 'entregado' | 'cancelado' | 'devuelto';
-export type MetodoPago = 'efectivo' | 'tarjeta' | 'transferencia' | 'mercadopago' | 'whatsapp' | 'yape' | 'plin' | 'digital';
+export type MetodoPago = 'efectivo' | 'tarjeta' | 'transferencia' | 'mercadopago' | 'webpay' | 'khipu' | 'whatsapp' | 'yape' | 'plin' | 'digital';
 
 export interface ProductoPedido {
   id: number;

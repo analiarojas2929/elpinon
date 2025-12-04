@@ -263,6 +263,9 @@ export type MetodoPago =
   | 'efectivo' 
   | 'tarjeta' 
   | 'transferencia' 
+  | 'mercadopago'
+  | 'webpay'
+  | 'khipu'
   | 'yape' 
   | 'plin' 
   | 'digital';

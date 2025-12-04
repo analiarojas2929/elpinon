@@ -51,7 +51,7 @@ import { Producto } from '../../services/productos';
 import { useAuth } from '../../hooks/useAuth';
 import { WHATSAPP_BUSINESS_NUMBER } from '../../config/whatsapp';
 import MercadoPagoButton from './MercadoPagoButton';
-import GooglePayButton from './GooglePayButton';
+import KhipuButton from './KhipuButton';
 import { 
   getDirecciones,
   createDireccion,
@@ -805,8 +805,8 @@ const Checkout: React.FC = () => {
     setActiveStep((prevStep) => prevStep - 1);
   };
 
-  // Función para crear pedido antes de pagar con MercadoPago
-  const createPedidoForMercadoPago = async (): Promise<string | number> => {
+  // Función genérica para crear pedido antes de pagar con pasarela
+  const createPedidoForPaymentGateway = async (paymentType: 'mercadopago' | 'webpay' | 'khipu'): Promise<string | number> => {
     // Validar que se haya seleccionado dirección
     if (!selectedAddress) {
       throw new Error('Por favor selecciona una dirección de envío');
@@ -819,23 +819,33 @@ const Checkout: React.FC = () => {
       precio_unitario: parseFloat(item.product.precio_venta.toString())
     }));
 
-    // Crear datos del pedido con método de pago MercadoPago
+    // Crear datos del pedido con el método de pago correspondiente
     const pedidoData: CrearPedidoData = {
       direccion_id: selectedAddress,
-      metodo_pago: 'mercadopago',
+      metodo_pago: paymentType,
       notas_cliente: '',
       items: itemsData,
     };
 
-    console.log('📝 Creando pedido para MercadoPago:', pedidoData);
+    console.log(`📝 Creando pedido para ${paymentType}:`, pedidoData);
 
     // Crear el pedido en Django (se crea con estado 'pendiente' y pagado=false)
     const pedido = await createPedido(pedidoData);
     
     console.log('✅ Pedido creado:', pedido);
 
-    // Retornar el ID del pedido para usar como external_reference en MercadoPago
+    // Retornar el ID del pedido para usar como referencia
     return pedido.id;
+  };
+
+  // Función para crear pedido antes de pagar con MercadoPago
+  const createPedidoForMercadoPago = async (): Promise<string | number> => {
+    return createPedidoForPaymentGateway('mercadopago');
+  };
+
+  // Función para crear pedido antes de pagar con Khipu
+  const createPedidoForKhipu = async (): Promise<string | number> => {
+    return createPedidoForPaymentGateway('khipu');
   };
 
   const handleCompletePurchase = async () => {
@@ -863,6 +873,30 @@ const Checkout: React.FC = () => {
       return;
     }
 
+    // Obtener el método de pago seleccionado para determinar el tipo
+    const metodoPagoSeleccionado = metodosPago.find(m => m.id === selectedPaymentMethod);
+    
+    // Determinar el método de pago correcto según el tipo de tarjeta/método
+    let metodoPagoString: string = 'efectivo';
+    if (metodoPagoSeleccionado) {
+      switch (metodoPagoSeleccionado.tipo) {
+        case 'tarjeta_credito':
+          metodoPagoString = 'tarjeta_credito';
+          break;
+        case 'tarjeta_debito':
+          metodoPagoString = 'tarjeta_debito';
+          break;
+        case 'mercado_pago':
+          metodoPagoString = 'mercadopago';
+          break;
+        case 'webpay':
+          metodoPagoString = 'webpay';
+          break;
+        default:
+          metodoPagoString = 'efectivo';
+      }
+    }
+
     setProcessing(true);
 
     try {
@@ -873,13 +907,15 @@ const Checkout: React.FC = () => {
         precio_unitario: parseFloat(item.product.precio_venta.toString())
       }));
 
-      // Crear datos del pedido
+      // Crear datos del pedido con el método de pago correcto
       const pedidoData: CrearPedidoData = {
         items: itemsData,
         direccion_id: selectedAddress,
-        metodo_pago: 'efectivo', // Por defecto si no es MercadoPago
+        metodo_pago: metodoPagoString as any,
         notas_cliente: '',
       };
+
+      console.log('📝 Creando pedido con método de pago:', metodoPagoString);
 
       // Crear el pedido en Django
       const pedido = await createPedido(pedidoData);
@@ -1493,11 +1529,12 @@ const Checkout: React.FC = () => {
                   <Box sx={{ flex: 1, height: '1px', bgcolor: 'divider' }} />
                 </Box>
 
-                {/* Botón de Google Pay */}
-                <GooglePayButton
-                  orderId={`ORD-${Date.now()}`}
+                {/* Botón de Khipu (Transferencia bancaria) */}
+                <KhipuButton
                   amount={getTotalPrice()}
                   items={items}
+                  disabled={!selectedAddress}
+                  onBeforePayment={createPedidoForKhipu}
                   onError={(error) => {
                     setSnackbar({
                       open: true,
@@ -1512,14 +1549,14 @@ const Checkout: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   gap: 1,
-                  mt: 2,
+                  mt: 3,
                   p: 2,
                   bgcolor: '#f5f5f5',
                   borderRadius: 2
                 }}>
-                  <SecurityIcon sx={{ color: '#4285F4' }} />
+                  <SecurityIcon sx={{ color: '#2e5a33' }} />
                   <Typography variant="caption" color="textSecondary">
-                    Pago 100% seguro procesado por Transbank. Tus datos están protegidos.
+                    Todos los pagos son 100% seguros. Tus datos están protegidos.
                   </Typography>
                 </Box>
               </Box>

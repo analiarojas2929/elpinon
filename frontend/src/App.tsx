@@ -23,6 +23,7 @@ import RegisterPage from './components/auth/RegisterPage';
 import Checkout from './components/checkout/Checkout';
 import CheckoutSuccess from './components/checkout/CheckoutSuccess';
 import MercadoPagoResult from './pages/checkout/MercadoPagoResult';
+import KhipuResult from './pages/checkout/KhipuResult';
 
 import CustomerDashboard from './components/customer/CustomerDashboard';
 
@@ -85,6 +86,7 @@ function App() {
             <Route path="/checkout/success" element={<MainLayout><MercadoPagoResult /></MainLayout>} />
             <Route path="/checkout/failure" element={<MainLayout><MercadoPagoResult /></MainLayout>} />
             <Route path="/checkout/pending" element={<MainLayout><MercadoPagoResult /></MainLayout>} />
+            <Route path="/checkout/khipu/resultado" element={<MainLayout><KhipuResult /></MainLayout>} />
     
             {/* Rutas de Mi Cuenta - Protegidas */}
             <Route path="/mi-cuenta" element={
