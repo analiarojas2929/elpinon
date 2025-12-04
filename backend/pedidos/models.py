@@ -89,6 +89,7 @@ class PedidoOnline(models.Model):
         ('tarjeta', 'Tarjeta de Crédito/Débito'),
         ('transferencia', 'Transferencia Bancaria'),
         ('mercadopago', 'MercadoPago'),
+        ('flow', 'Flow.cl'),
         ('yape', 'Yape'),
         ('plin', 'Plin'),
         ('digital', 'Billetera Digital'),
