@@ -431,18 +431,13 @@ const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchTo
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Opción para saltarse la verificación durante pruebas
-    const skipVerification = true; // Cambiar a false para activar verificación por email
-    
-    if (skipVerification) {
-      // Registro directo sin verificación de email
-      if (!validateForm()) {
-        return;
-      }
-      await completeRegistration();
-    } else {
-      await handleSendVerificationCode();
+    // Validar formulario primero
+    if (!validateForm()) {
+      return;
     }
+    
+    // Enviar código de verificación al email ANTES de registrar
+    await handleSendVerificationCode();
   };
 
   const handleResendCode = async () => {
