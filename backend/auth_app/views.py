@@ -172,6 +172,7 @@ def check_email(request):
 def send_verification_code(request):
     """Enviar código de verificación al email"""
     from .emails import send_verification_code_email
+    from django.conf import settings
     import threading
     
     email = request.data.get('email', '')
@@ -201,22 +202,34 @@ def send_verification_code(request):
         expira=expiracion
     )
     
+    # Log de configuración de email para debugging
+    print(f"📧 Intentando enviar código a {email}")
+    print(f"📧 EMAIL_HOST: {getattr(settings, 'EMAIL_HOST', 'no configurado')}")
+    print(f"📧 EMAIL_PORT: {getattr(settings, 'EMAIL_PORT', 'no configurado')}")
+    print(f"📧 EMAIL_HOST_USER: {getattr(settings, 'EMAIL_HOST_USER', 'no configurado')}")
+    print(f"📧 EMAIL_BACKEND: {getattr(settings, 'EMAIL_BACKEND', 'no configurado')}")
+    
     # Enviar email en un thread separado para no bloquear la respuesta
     def send_email_async():
         try:
+            print(f"🔄 Iniciando envío de código a {email}...")
             send_verification_code_email(email, codigo)
-            print(f"✅ Código enviado a {email}")
+            print(f"✅ Código {codigo} enviado exitosamente a {email}")
         except Exception as e:
+            import traceback
             print(f"❌ Error al enviar código a {email}: {str(e)}")
+            print(f"❌ Traceback: {traceback.format_exc()}")
     
     # Iniciar el envío en segundo plano
     email_thread = threading.Thread(target=send_email_async)
+    email_thread.daemon = True
     email_thread.start()
     
     # Responder inmediatamente
     return Response({
         'message': 'Código enviado correctamente',
-        'email': email
+        'email': email,
+        'debug_code': codigo if settings.DEBUG else None  # Solo en desarrollo
     })
 
 
