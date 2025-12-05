@@ -133,9 +133,7 @@ const menuItems: MenuItemType[] = [
   { divider: true },
   { text: 'Productos', icon: <Inventory />, path: '/dashboard/productos' },
   { text: 'Categorías', icon: <Category />, path: '/dashboard/categorias' },
-  { text: 'Inventario', icon: <Assessment />, path: '/dashboard/inventario' },
   { divider: true },
-  { text: 'Ventas', icon: <ShoppingCart />, path: '/dashboard/ventas' },
   { text: 'Usuarios', icon: <ManageAccounts />, path: '/dashboard/usuarios' },
 ];
 
