@@ -88,6 +88,11 @@ const PaymentCard = styled(Card)({
     transform: 'translateY(-2px)',
     boxShadow: '0 6px 25px rgba(46, 90, 51, 0.15)',
   },
+  '@media (max-width: 600px)': {
+    '& .MuiCardContent-root': {
+      padding: '16px',
+    },
+  },
 });
 
 const ActionButton = styled(Button)({
@@ -724,21 +729,27 @@ const DashboardPagos: React.FC = () => {
 
         {paginatedPedidos.map((pedido) => (
             <PaymentCard key={pedido.id}>
-              <CardContent sx={{ padding: '20px' }}>
-                <Box display="flex" justifyContent="space-between" alignItems="center">
+              <CardContent sx={{ padding: { xs: '16px', md: '20px' } }}>
+                <Box 
+                  display="flex" 
+                  justifyContent="space-between" 
+                  alignItems={{ xs: 'flex-start', sm: 'center' }}
+                  flexDirection={{ xs: 'column', sm: 'row' }}
+                  gap={{ xs: 2, sm: 0 }}
+                >
                   <Box display="flex" alignItems="center" gap={2}>
                     <Avatar
                       sx={{
                         backgroundColor: '#e8f5e8',
                         color: '#2e5a33',
-                        width: 48,
-                        height: 48,
+                        width: { xs: 40, md: 48 },
+                        height: { xs: 40, md: 48 },
                       }}
                     >
                       {getMethodIcon(pedido.metodo_pago)}
                     </Avatar>
                     <Box>
-                      <Typography variant="h6" fontWeight={600}>
+                      <Typography variant="h6" fontWeight={600} sx={{ fontSize: { xs: '1rem', md: '1.25rem' } }}>
                         {pedido.cliente_detalle?.nombre || 'Cliente'}
                       </Typography>
                       <Typography variant="body2" color="text.secondary">
@@ -750,9 +761,21 @@ const DashboardPagos: React.FC = () => {
                     </Box>
                   </Box>
 
-                  <Box textAlign="right" display="flex" alignItems="center" gap={2}>
+                  <Box 
+                    textAlign={{ xs: 'left', sm: 'right' }} 
+                    display="flex" 
+                    alignItems="center" 
+                    gap={2}
+                    width={{ xs: '100%', sm: 'auto' }}
+                    justifyContent={{ xs: 'space-between', sm: 'flex-end' }}
+                    sx={{
+                      borderTop: { xs: '1px solid rgba(46, 90, 51, 0.1)', sm: 'none' },
+                      paddingTop: { xs: 2, sm: 0 },
+                      marginLeft: { xs: 0, sm: 0 },
+                    }}
+                  >
                     <Box>
-                      <Typography variant="h6" fontWeight={700} color="#2e5a33">
+                      <Typography variant="h6" fontWeight={700} color="#2e5a33" sx={{ fontSize: { xs: '1.1rem', md: '1.25rem' } }}>
                         {formatCurrency(pedido.total)}
                       </Typography>
                       <Chip
@@ -771,8 +794,9 @@ const DashboardPagos: React.FC = () => {
                       title="Descargar Boleta"
                       sx={{
                         color: '#2e5a33',
+                        bgcolor: 'rgba(46, 90, 51, 0.08)',
                         '&:hover': { 
-                          backgroundColor: 'rgba(46, 90, 51, 0.1)',
+                          backgroundColor: 'rgba(46, 90, 51, 0.15)',
                           transform: 'scale(1.1)',
                         },
                       }}

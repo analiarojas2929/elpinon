@@ -25,6 +25,8 @@ import {
   Alert,
   CircularProgress,
   Pagination,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import {
@@ -36,6 +38,9 @@ import {
   Inventory2,
   Visibility,
   VisibilityOff,
+  ExpandMore as ExpandMoreIcon,
+  CalendarToday,
+  Description,
 } from '@mui/icons-material';
 import { categoriasService, CategoriaResponse, CategoriaBase } from '../../../services/categorias';
 
@@ -44,6 +49,77 @@ const DashboardContainer = styled(Box)({
   background: 'linear-gradient(135deg, #f8fffe 0%, #e8f5e8 100%)',
   minHeight: '100vh',
   padding: '24px',
+  '@media (max-width: 768px)': {
+    padding: '16px',
+  },
+});
+
+// Componentes para vista móvil responsiva
+const MobileCard = styled(Box)({
+  background: 'linear-gradient(145deg, #ffffff 0%, #f8fffe 50%, #f0f9f0 100%)',
+  borderRadius: '16px',
+  marginBottom: '16px',
+  overflow: 'hidden',
+  boxShadow: '0 4px 15px rgba(46, 90, 51, 0.08)',
+  border: '1px solid rgba(46, 90, 51, 0.1)',
+  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+  '&:hover': {
+    transform: 'translateY(-2px)',
+    boxShadow: '0 8px 25px rgba(46, 90, 51, 0.15)',
+  },
+});
+
+const MobileCardHeader = styled(Box)({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  padding: '16px',
+  background: 'linear-gradient(135deg, rgba(46, 90, 51, 0.03) 0%, rgba(61, 115, 66, 0.06) 100%)',
+  borderBottom: '1px solid rgba(46, 90, 51, 0.08)',
+  cursor: 'pointer',
+});
+
+const ExpandIcon = styled(Box)<{ expanded: boolean }>(({ expanded }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '32px',
+  height: '32px',
+  borderRadius: '50%',
+  background: expanded ? 'linear-gradient(135deg, #2e5a33 0%, #3d7342 100%)' : 'rgba(46, 90, 51, 0.1)',
+  color: expanded ? '#fff' : '#2e5a33',
+  transition: 'all 0.3s ease',
+  transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
+}));
+
+const MobileCardContent = styled(Box)<{ expanded: boolean }>(({ expanded }) => ({
+  maxHeight: expanded ? '500px' : '0',
+  opacity: expanded ? 1 : 0,
+  overflow: 'hidden',
+  transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
+  padding: expanded ? '16px' : '0 16px',
+}));
+
+const DetailItem = styled(Box)({
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  padding: '12px 16px',
+  margin: '8px 0',
+  borderRadius: '12px',
+  background: 'linear-gradient(135deg, #f8fffe 0%, #f0f9f0 100%)',
+  border: '1px solid rgba(46, 90, 51, 0.06)',
+});
+
+const ActionsContainer = styled(Box)({
+  display: 'flex',
+  justifyContent: 'center',
+  gap: '12px',
+  padding: '16px',
+  marginTop: '8px',
+  borderTop: '1px solid rgba(46, 90, 51, 0.1)',
+  background: 'linear-gradient(135deg, rgba(46, 90, 51, 0.02) 0%, rgba(61, 115, 66, 0.04) 100%)',
+  flexWrap: 'wrap',
 });
 
 const HeaderSection = styled(Box)({
@@ -130,6 +206,9 @@ const StatCard: React.FC<StatCardProps> = ({ title, value, icon, color, subtitle
 );
 
 const DashboardCategorias: React.FC = () => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  
   const [categorias, setCategorias] = useState<CategoriaDisplay[]>([]);
   const [filteredCategorias, setFilteredCategorias] = useState<CategoriaDisplay[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -137,6 +216,7 @@ const DashboardCategorias: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [editingCategoria, setEditingCategoria] = useState<CategoriaDisplay | null>(null);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' as 'success' | 'error' });
+  const [expandedCard, setExpandedCard] = useState<number | null>(null);
   
   // Paginación
   const [currentPage, setCurrentPage] = useState(1);
@@ -360,7 +440,7 @@ const DashboardCategorias: React.FC = () => {
       </Box>
 
       {/* Search and Table */}
-      <Paper sx={{ p: 3, borderRadius: '16px', boxShadow: '0 4px 20px rgba(46, 90, 51, 0.1)' }}>
+      <Paper sx={{ p: { xs: 2, md: 3 }, borderRadius: '16px', boxShadow: '0 4px 20px rgba(46, 90, 51, 0.1)' }}>
         <Box mb={3}>
           <TextField
             fullWidth
@@ -388,77 +468,183 @@ const DashboardCategorias: React.FC = () => {
           />
         </Box>
 
-        <TableContainer>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Categoría</TableCell>
-                <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Descripción</TableCell>
-                <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Estado</TableCell>
-                <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Fecha Creación</TableCell>
-                <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Acciones</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {Array.isArray(paginatedCategorias) && paginatedCategorias.map((categoria) => (
-                <TableRow key={categoria.id} hover>
-                  <TableCell>
-                    <Box display="flex" alignItems="center" gap={2}>
+        {/* Vista Responsiva */}
+        {isMobile ? (
+          // Vista Móvil - Tarjetas con acordeón
+          <Box>
+            {paginatedCategorias.length === 0 ? (
+              <Box 
+                sx={{ 
+                  textAlign: 'center', 
+                  py: 6,
+                  background: 'linear-gradient(135deg, #fff 0%, #fdfaf4 100%)',
+                  borderRadius: '16px',
+                  border: '2px dashed rgba(46, 90, 51, 0.2)',
+                }}
+              >
+                <Category sx={{ fontSize: 64, color: 'rgba(46, 90, 51, 0.3)', mb: 2 }} />
+                <Typography variant="h6" color="textSecondary">
+                  No hay categorías disponibles
+                </Typography>
+              </Box>
+            ) : (
+              paginatedCategorias.map((categoria) => (
+                <MobileCard key={categoria.id}>
+                  <MobileCardHeader onClick={() => setExpandedCard(expandedCard === categoria.id ? null : categoria.id)}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1 }}>
                       <Avatar 
                         sx={{ 
-                          backgroundColor: '#2e5a33', 
-                          color: 'white',
-                          width: 40,
-                          height: 40 
+                          bgcolor: categoria.activo ? '#2e5a33' : '#9e9e9e',
+                          width: 48,
+                          height: 48,
                         }}
                       >
                         <Category />
                       </Avatar>
-                      <Typography fontWeight={600}>{categoria.nombre}</Typography>
+                      <Box flex={1}>
+                        <Typography variant="subtitle1" fontWeight={600} color="#2e5a33">
+                          {categoria.nombre}
+                        </Typography>
+                        <Box sx={{ display: 'flex', gap: 1, mt: 0.5 }}>
+                          <Chip
+                            label={categoria.activo ? 'Activa' : 'Inactiva'}
+                            color={categoria.activo ? 'success' : 'default'}
+                            size="small"
+                            onClick={(e) => { e.stopPropagation(); toggleEstado(categoria.id); }}
+                            sx={{ cursor: 'pointer' }}
+                          />
+                        </Box>
+                      </Box>
                     </Box>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2" color="text.secondary">
-                      {categoria.descripcion || 'Sin descripción'}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      label={categoria.activo ? 'Activa' : 'Inactiva'}
-                      color={categoria.activo ? 'success' : 'default'}
-                      size="small"
-                      onClick={() => toggleEstado(categoria.id)}
-                      sx={{ cursor: 'pointer' }}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    {categoria.fecha_creacion ? new Date(categoria.fecha_creacion).toLocaleDateString('es-CL') : 'N/A'}
-                  </TableCell>
-                  <TableCell>
-                    <Box display="flex" gap={1}>
+                    <ExpandIcon expanded={expandedCard === categoria.id}>
+                      <ExpandMoreIcon fontSize="small" />
+                    </ExpandIcon>
+                  </MobileCardHeader>
+                  
+                  <MobileCardContent expanded={expandedCard === categoria.id}>
+                    <DetailItem>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Description sx={{ color: '#2e5a33', fontSize: 20 }} />
+                        <Typography variant="body2" color="text.secondary" fontWeight={500}>Descripción</Typography>
+                      </Box>
+                      <Typography fontWeight={500} sx={{ textAlign: 'right', maxWidth: '60%' }}>
+                        {categoria.descripcion || 'Sin descripción'}
+                      </Typography>
+                    </DetailItem>
+                    
+                    <DetailItem>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <CalendarToday sx={{ color: '#2e5a33', fontSize: 20 }} />
+                        <Typography variant="body2" color="text.secondary" fontWeight={500}>Fecha creación</Typography>
+                      </Box>
+                      <Typography fontWeight={500}>
+                        {categoria.fecha_creacion ? new Date(categoria.fecha_creacion).toLocaleDateString('es-CL') : 'N/A'}
+                      </Typography>
+                    </DetailItem>
+                    
+                    <ActionsContainer>
                       <IconButton
-                        size="small"
+                        sx={{ 
+                          bgcolor: '#2e5a33', 
+                          color: 'white',
+                          '&:hover': { bgcolor: '#3d7342' }
+                        }}
                         onClick={() => handleOpenDialog(categoria)}
-                        sx={{ color: '#2e5a33' }}
                         title="Editar categoría"
                       >
                         <Edit />
                       </IconButton>
                       <IconButton
-                        size="small"
+                        sx={{ 
+                          bgcolor: '#d32f2f', 
+                          color: 'white',
+                          '&:hover': { bgcolor: '#b71c1c' }
+                        }}
                         onClick={() => eliminarCategoria(categoria.id)}
-                        sx={{ color: '#d32f2f' }}
                         title="Eliminar categoría"
                       >
                         <Delete />
                       </IconButton>
-                    </Box>
-                  </TableCell>
+                    </ActionsContainer>
+                  </MobileCardContent>
+                </MobileCard>
+              ))
+            )}
+          </Box>
+        ) : (
+          // Vista Desktop - Tabla tradicional
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Categoría</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Descripción</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Estado</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Fecha Creación</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Acciones</TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+              </TableHead>
+              <TableBody>
+                {Array.isArray(paginatedCategorias) && paginatedCategorias.map((categoria) => (
+                  <TableRow key={categoria.id} hover>
+                    <TableCell>
+                      <Box display="flex" alignItems="center" gap={2}>
+                        <Avatar 
+                          sx={{ 
+                            backgroundColor: '#2e5a33', 
+                            color: 'white',
+                            width: 40,
+                            height: 40 
+                          }}
+                        >
+                          <Category />
+                        </Avatar>
+                        <Typography fontWeight={600}>{categoria.nombre}</Typography>
+                      </Box>
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2" color="text.secondary">
+                        {categoria.descripcion || 'Sin descripción'}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        label={categoria.activo ? 'Activa' : 'Inactiva'}
+                        color={categoria.activo ? 'success' : 'default'}
+                        size="small"
+                        onClick={() => toggleEstado(categoria.id)}
+                        sx={{ cursor: 'pointer' }}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      {categoria.fecha_creacion ? new Date(categoria.fecha_creacion).toLocaleDateString('es-CL') : 'N/A'}
+                    </TableCell>
+                    <TableCell>
+                      <Box display="flex" gap={1}>
+                        <IconButton
+                          size="small"
+                          onClick={() => handleOpenDialog(categoria)}
+                          sx={{ color: '#2e5a33' }}
+                          title="Editar categoría"
+                        >
+                          <Edit />
+                        </IconButton>
+                        <IconButton
+                          size="small"
+                          onClick={() => eliminarCategoria(categoria.id)}
+                          sx={{ color: '#d32f2f' }}
+                          title="Eliminar categoría"
+                        >
+                          <Delete />
+                        </IconButton>
+                      </Box>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
 
         {/* Paginación */}
         {filteredCategorias.length > ITEMS_PER_PAGE && (

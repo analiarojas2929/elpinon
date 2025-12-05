@@ -36,15 +36,91 @@ import {
   Tabs,
   Tab,
   Pagination,
+  Avatar,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
+import { styled  } from '@mui/material/styles';
 import EditIcon from '@mui/icons-material/Edit';
 import PersonOffIcon from '@mui/icons-material/PersonOff';
 import PersonIcon from '@mui/icons-material/Person';
 import RestoreIcon from '@mui/icons-material/Restore';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
+import EmailIcon from '@mui/icons-material/Email';
+import BadgeIcon from '@mui/icons-material/Badge';
+import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import axios from 'axios';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL || 'http://127.0.0.1:8001/api';
+
+// Styled Components para diseño responsivo
+const MobileCard = styled(Box)(({ theme }) => ({
+  background: 'linear-gradient(145deg, #ffffff 0%, #f8fffe 50%, #f0f9f0 100%)',
+  borderRadius: '16px',
+  marginBottom: '16px',
+  overflow: 'hidden',
+  boxShadow: '0 4px 15px rgba(46, 90, 51, 0.08)',
+  border: '1px solid rgba(46, 90, 51, 0.1)',
+  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+  '&:hover': {
+    transform: 'translateY(-2px)',
+    boxShadow: '0 8px 25px rgba(46, 90, 51, 0.15)',
+  },
+}));
+
+const CardHeader = styled(Box)({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  padding: '16px',
+  background: 'linear-gradient(135deg, rgba(46, 90, 51, 0.03) 0%, rgba(61, 115, 66, 0.06) 100%)',
+  borderBottom: '1px solid rgba(46, 90, 51, 0.08)',
+  cursor: 'pointer',
+});
+
+const ExpandIcon = styled(Box)<{ expanded: boolean }>(({ expanded }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '32px',
+  height: '32px',
+  borderRadius: '50%',
+  background: expanded ? 'linear-gradient(135deg, #2e5a33 0%, #3d7342 100%)' : 'rgba(46, 90, 51, 0.1)',
+  color: expanded ? '#fff' : '#2e5a33',
+  transition: 'all 0.3s ease',
+  transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
+}));
+
+const CardContent = styled(Box)<{ expanded: boolean }>(({ expanded }) => ({
+  maxHeight: expanded ? '500px' : '0',
+  opacity: expanded ? 1 : 0,
+  overflow: 'hidden',
+  transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
+  padding: expanded ? '16px' : '0 16px',
+}));
+
+const DetailItem = styled(Box)({
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  padding: '12px 16px',
+  margin: '8px 0',
+  borderRadius: '12px',
+  background: 'linear-gradient(135deg, #f8fffe 0%, #f0f9f0 100%)',
+  border: '1px solid rgba(46, 90, 51, 0.06)',
+});
+
+const ActionsContainer = styled(Box)({
+  display: 'flex',
+  justifyContent: 'center',
+  gap: '12px',
+  padding: '16px',
+  marginTop: '8px',
+  borderTop: '1px solid rgba(46, 90, 51, 0.1)',
+  background: 'linear-gradient(135deg, rgba(46, 90, 51, 0.02) 0%, rgba(61, 115, 66, 0.04) 100%)',
+  flexWrap: 'wrap',
+});
 
 interface Usuario {
   id: number;
@@ -65,6 +141,9 @@ interface Usuario {
 }
 
 export default function DashboardUsuarios() {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [loading, setLoading] = useState(true);
   const [openDialog, setOpenDialog] = useState(false);
@@ -73,6 +152,7 @@ export default function DashboardUsuarios() {
   const [selectedUsuario, setSelectedUsuario] = useState<Usuario | null>(null);
   const [tabValue, setTabValue] = useState(0); // 0 = activos, 1 = inactivos
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [expandedCard, setExpandedCard] = useState<number | null>(null);
   
   // Paginación
   const [currentPage, setCurrentPage] = useState(1);
@@ -347,66 +427,99 @@ export default function DashboardUsuarios() {
         </Tabs>
       </Paper>
 
-      <TableContainer component={Paper}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>ID</TableCell>
-              <TableCell>Username</TableCell>
-              <TableCell>Email</TableCell>
-              <TableCell>Rol</TableCell>
-              <TableCell>Fecha Registro</TableCell>
-              <TableCell>Estado</TableCell>
-              <TableCell align="center">Acciones</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {usuariosFiltrados.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} align="center">
-                  <Typography variant="body2" color="textSecondary" sx={{ py: 3 }}>
-                    {tabValue === 0 ? 'No hay usuarios activos' : 'No hay usuarios inactivos'}
-                  </Typography>
-                </TableCell>
-              </TableRow>
-            ) : (
-              paginatedUsuarios.map((usuario) => (
-                <TableRow 
-                  key={usuario.id}
-                  sx={{ 
-                    opacity: isUserActive(usuario) ? 1 : 0.7,
-                    backgroundColor: isUserActive(usuario) ? 'inherit' : 'action.hover',
-                  }}
-                >
-                  <TableCell>{usuario.id}</TableCell>
-                  <TableCell>
-                    {usuario.username}
-                    {usuario.first_name && usuario.last_name && (
-                      <Typography variant="caption" display="block" color="textSecondary">
-                        {usuario.first_name} {usuario.last_name}
+      {/* Vista Responsiva */}
+      {isMobile ? (
+        // Vista Móvil - Tarjetas con acordeón
+        <Box>
+          {usuariosFiltrados.length === 0 ? (
+            <Box 
+              sx={{ 
+                textAlign: 'center', 
+                py: 6,
+                background: 'linear-gradient(135deg, #fff 0%, #fdfaf4 100%)',
+                borderRadius: '16px',
+                border: '2px dashed rgba(46, 90, 51, 0.2)',
+              }}
+            >
+              <PersonIcon sx={{ fontSize: 64, color: 'rgba(46, 90, 51, 0.3)', mb: 2 }} />
+              <Typography variant="h6" color="textSecondary">
+                {tabValue === 0 ? 'No hay usuarios activos' : 'No hay usuarios inactivos'}
+              </Typography>
+            </Box>
+          ) : (
+            paginatedUsuarios.map((usuario) => (
+              <MobileCard key={usuario.id}>
+                <CardHeader onClick={() => setExpandedCard(expandedCard === usuario.id ? null : usuario.id)}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1 }}>
+                    <Avatar 
+                      sx={{ 
+                        bgcolor: isUserActive(usuario) ? '#2e5a33' : '#9e9e9e',
+                        width: 48,
+                        height: 48,
+                      }}
+                    >
+                      {usuario.username.charAt(0).toUpperCase()}
+                    </Avatar>
+                    <Box flex={1}>
+                      <Typography variant="subtitle1" fontWeight={600} color="#2e5a33">
+                        {usuario.username}
                       </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell>{usuario.email}</TableCell>
-                  <TableCell>
-                    <Chip label={getRolNombre(usuario)} color={getRolColor(usuario)} size="small" />
-                  </TableCell>
-                  <TableCell>
-                    {usuario.fecha_registro ? new Date(usuario.fecha_registro).toLocaleDateString() : '-'}
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      label={isUserActive(usuario) ? 'Activo' : 'Inactivo'}
-                      color={isUserActive(usuario) ? 'success' : 'default'}
-                      size="small"
-                      variant={isUserActive(usuario) ? 'filled' : 'outlined'}
-                    />
-                  </TableCell>
-                  <TableCell align="center">
+                      <Typography variant="body2" color="text.secondary">
+                        {usuario.email}
+                      </Typography>
+                      <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
+                        <Chip label={getRolNombre(usuario)} color={getRolColor(usuario)} size="small" />
+                        <Chip
+                          label={isUserActive(usuario) ? 'Activo' : 'Inactivo'}
+                          color={isUserActive(usuario) ? 'success' : 'default'}
+                          size="small"
+                          variant={isUserActive(usuario) ? 'filled' : 'outlined'}
+                        />
+                      </Box>
+                    </Box>
+                  </Box>
+                  <ExpandIcon expanded={expandedCard === usuario.id}>
+                    <ExpandMoreIcon fontSize="small" />
+                  </ExpandIcon>
+                </CardHeader>
+                
+                <CardContent expanded={expandedCard === usuario.id}>
+                  <DetailItem>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <BadgeIcon sx={{ color: '#2e5a33', fontSize: 20 }} />
+                      <Typography variant="body2" color="text.secondary" fontWeight={500}>ID</Typography>
+                    </Box>
+                    <Typography fontWeight={500}>#{usuario.id}</Typography>
+                  </DetailItem>
+                  
+                  {usuario.first_name && usuario.last_name && (
+                    <DetailItem>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <PersonIcon sx={{ color: '#2e5a33', fontSize: 20 }} />
+                        <Typography variant="body2" color="text.secondary" fontWeight={500}>Nombre</Typography>
+                      </Box>
+                      <Typography fontWeight={500}>{usuario.first_name} {usuario.last_name}</Typography>
+                    </DetailItem>
+                  )}
+                  
+                  <DetailItem>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <CalendarTodayIcon sx={{ color: '#2e5a33', fontSize: 20 }} />
+                      <Typography variant="body2" color="text.secondary" fontWeight={500}>Registro</Typography>
+                    </Box>
+                    <Typography fontWeight={500}>
+                      {usuario.fecha_registro ? new Date(usuario.fecha_registro).toLocaleDateString() : '-'}
+                    </Typography>
+                  </DetailItem>
+                  
+                  <ActionsContainer>
                     <Tooltip title="Editar usuario">
                       <IconButton
-                        size="small"
-                        color="primary"
+                        sx={{ 
+                          bgcolor: 'primary.light', 
+                          color: 'white',
+                          '&:hover': { bgcolor: 'primary.main' }
+                        }}
                         onClick={() => handleOpenDialog(usuario)}
                       >
                         <EditIcon />
@@ -415,8 +528,11 @@ export default function DashboardUsuarios() {
                     {isUserActive(usuario) ? (
                       <Tooltip title="Desactivar usuario">
                         <IconButton
-                          size="small"
-                          color="warning"
+                          sx={{ 
+                            bgcolor: 'warning.light', 
+                            color: 'white',
+                            '&:hover': { bgcolor: 'warning.main' }
+                          }}
                           onClick={() => handleOpenDeleteDialog(usuario)}
                         >
                           <PersonOffIcon />
@@ -425,8 +541,11 @@ export default function DashboardUsuarios() {
                     ) : (
                       <Tooltip title="Reactivar usuario">
                         <IconButton
-                          size="small"
-                          color="success"
+                          sx={{ 
+                            bgcolor: 'success.light', 
+                            color: 'white',
+                            '&:hover': { bgcolor: 'success.main' }
+                          }}
                           onClick={() => handleOpenDeleteDialog(usuario)}
                         >
                           <RestoreIcon />
@@ -435,20 +554,127 @@ export default function DashboardUsuarios() {
                     )}
                     <Tooltip title="Eliminar permanentemente">
                       <IconButton
-                        size="small"
-                        color="error"
+                        sx={{ 
+                          bgcolor: 'error.light', 
+                          color: 'white',
+                          '&:hover': { bgcolor: 'error.main' }
+                        }}
                         onClick={() => handleOpenPermanentDeleteDialog(usuario)}
                       >
                         <DeleteForeverIcon />
                       </IconButton>
                     </Tooltip>
+                  </ActionsContainer>
+                </CardContent>
+              </MobileCard>
+            ))
+          )}
+        </Box>
+      ) : (
+        // Vista Desktop - Tabla tradicional
+        <TableContainer component={Paper}>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell>ID</TableCell>
+                <TableCell>Username</TableCell>
+                <TableCell>Email</TableCell>
+                <TableCell>Rol</TableCell>
+                <TableCell>Fecha Registro</TableCell>
+                <TableCell>Estado</TableCell>
+                <TableCell align="center">Acciones</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {usuariosFiltrados.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} align="center">
+                    <Typography variant="body2" color="textSecondary" sx={{ py: 3 }}>
+                      {tabValue === 0 ? 'No hay usuarios activos' : 'No hay usuarios inactivos'}
+                    </Typography>
                   </TableCell>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+              ) : (
+                paginatedUsuarios.map((usuario) => (
+                  <TableRow 
+                    key={usuario.id}
+                    sx={{ 
+                      opacity: isUserActive(usuario) ? 1 : 0.7,
+                      backgroundColor: isUserActive(usuario) ? 'inherit' : 'action.hover',
+                    }}
+                  >
+                    <TableCell>{usuario.id}</TableCell>
+                    <TableCell>
+                      {usuario.username}
+                      {usuario.first_name && usuario.last_name && (
+                        <Typography variant="caption" display="block" color="textSecondary">
+                          {usuario.first_name} {usuario.last_name}
+                        </Typography>
+                      )}
+                    </TableCell>
+                    <TableCell>{usuario.email}</TableCell>
+                    <TableCell>
+                      <Chip label={getRolNombre(usuario)} color={getRolColor(usuario)} size="small" />
+                    </TableCell>
+                    <TableCell>
+                      {usuario.fecha_registro ? new Date(usuario.fecha_registro).toLocaleDateString() : '-'}
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        label={isUserActive(usuario) ? 'Activo' : 'Inactivo'}
+                        color={isUserActive(usuario) ? 'success' : 'default'}
+                        size="small"
+                        variant={isUserActive(usuario) ? 'filled' : 'outlined'}
+                      />
+                    </TableCell>
+                    <TableCell align="center">
+                      <Tooltip title="Editar usuario">
+                        <IconButton
+                          size="small"
+                          color="primary"
+                          onClick={() => handleOpenDialog(usuario)}
+                        >
+                          <EditIcon />
+                        </IconButton>
+                      </Tooltip>
+                      {isUserActive(usuario) ? (
+                        <Tooltip title="Desactivar usuario">
+                          <IconButton
+                            size="small"
+                            color="warning"
+                            onClick={() => handleOpenDeleteDialog(usuario)}
+                          >
+                            <PersonOffIcon />
+                          </IconButton>
+                        </Tooltip>
+                      ) : (
+                        <Tooltip title="Reactivar usuario">
+                          <IconButton
+                            size="small"
+                            color="success"
+                            onClick={() => handleOpenDeleteDialog(usuario)}
+                          >
+                            <RestoreIcon />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                      <Tooltip title="Eliminar permanentemente">
+                        <IconButton
+                          size="small"
+                          color="error"
+                          onClick={() => handleOpenPermanentDeleteDialog(usuario)}
+                        >
+                          <DeleteForeverIcon />
+                        </IconButton>
+                      </Tooltip>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
 
       {/* Paginación */}
       {usuariosFiltrados.length > ITEMS_PER_PAGE && (
