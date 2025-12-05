@@ -14,15 +14,16 @@ import {
   IconButton,
   Avatar,
   Chip,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   InputAdornment,
   Alert,
   LinearProgress,
+  Pagination,
+  useMediaQuery,
+  useTheme,
+  Accordion,
+  AccordionSummary,
+  AccordionDetails,
+  Divider,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import {
@@ -37,6 +38,7 @@ import {
   ShoppingCart,
   LocalShipping,
   Archive,
+  ExpandMore,
 } from '@mui/icons-material';
 
 // Styled Components con diseño El Piñón
@@ -83,6 +85,54 @@ const ActionButton = styled(Button)({
     background: 'linear-gradient(135deg, #3d7342 0%, #2e5a33 100%)',
     transform: 'translateY(-2px)',
     boxShadow: '0 6px 20px rgba(46, 90, 51, 0.4)',
+  },
+});
+
+// Styled Accordion para móvil
+const StyledAccordion = styled(Accordion)({
+  background: 'linear-gradient(135deg, #fff 0%, #fdfaf4 100%)',
+  border: '1px solid #e8f5e8',
+  borderRadius: '12px !important',
+  marginBottom: '12px',
+  boxShadow: '0 2px 10px rgba(46, 90, 51, 0.08)',
+  '&:before': {
+    display: 'none',
+  },
+  '&.Mui-expanded': {
+    margin: '0 0 12px 0',
+    borderColor: '#2e5a33',
+    boxShadow: '0 4px 20px rgba(46, 90, 51, 0.15)',
+  },
+});
+
+const AccordionHeader = styled(AccordionSummary)({
+  minHeight: '72px',
+  padding: '8px 16px',
+  '&.Mui-expanded': {
+    minHeight: '72px',
+    backgroundColor: 'rgba(46, 90, 51, 0.03)',
+  },
+  '& .MuiAccordionSummary-content': {
+    margin: '12px 0',
+    '&.Mui-expanded': {
+      margin: '12px 0',
+    },
+  },
+});
+
+const AccordionBody = styled(AccordionDetails)({
+  padding: '0 16px 16px 16px',
+  backgroundColor: 'rgba(248, 255, 254, 0.5)',
+});
+
+const DetailRow = styled(Box)({
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'flex-start',
+  padding: '10px 0',
+  borderBottom: '1px solid rgba(46, 90, 51, 0.08)',
+  '&:last-child': {
+    borderBottom: 'none',
   },
 });
 
@@ -154,10 +204,16 @@ const StatCard: React.FC<StatCardProps> = ({ title, value, icon, color, subtitle
   </StatsCard>
 );
 
+const ITEMS_PER_PAGE = 8;
+
 const DashboardInventario: React.FC = () => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [productos, setProductos] = useState<ProductoInventario[]>([]);
   const [filteredProductos, setFilteredProductos] = useState<ProductoInventario[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [dialogMovimiento, setDialogMovimiento] = useState(false);
   const [selectedProducto, setSelectedProducto] = useState<ProductoInventario | null>(null);
   const [movimientoData, setMovimientoData] = useState({
@@ -248,7 +304,20 @@ const DashboardInventario: React.FC = () => {
       producto.proveedor.toLowerCase().includes(searchTerm.toLowerCase())
     );
     setFilteredProductos(filtered);
+    setCurrentPage(1); // Reset page when search changes
   }, [searchTerm, productos]);
+
+  // Pagination
+  const totalPages = Math.ceil(filteredProductos.length / ITEMS_PER_PAGE);
+  const paginatedProductos = filteredProductos.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  const handlePageChange = (_event: React.ChangeEvent<unknown>, page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const getStockStatus = (producto: ProductoInventario) => {
     if (producto.stockActual <= producto.stockMinimo) {
@@ -424,66 +493,225 @@ const DashboardInventario: React.FC = () => {
           />
         </Box>
 
-        <TableContainer>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Producto</TableCell>
-                <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Stock</TableCell>
-                <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Estado</TableCell>
-                <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Ubicación</TableCell>
-                <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Lote/Vencimiento</TableCell>
-                <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Valor</TableCell>
-                <TableCell sx={{ fontWeight: 600, color: '#2e5a33' }}>Acciones</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {filteredProductos.map((producto) => {
+        {/* Vista Móvil - Acordeón */}
+        {isMobile ? (
+          <Box>
+            {paginatedProductos.length === 0 ? (
+              <Box display="flex" justifyContent="center" py={4}>
+                <Typography color="text.secondary">No hay productos en inventario</Typography>
+              </Box>
+            ) : (
+              paginatedProductos.map((producto) => {
                 const stockStatus = getStockStatus(producto);
                 const stockPercentage = getStockPercentage(producto);
                 
                 return (
-                  <TableRow key={producto.id} hover>
-                    <TableCell>
-                      <Box display="flex" alignItems="center" gap={2}>
-                        <Avatar sx={{ backgroundColor: '#2e5a33', color: 'white' }}>
-                          <Inventory2 />
+                  <StyledAccordion
+                    key={producto.id}
+                    expanded={expandedId === producto.id}
+                    onChange={(_, isExpanded) => setExpandedId(isExpanded ? producto.id : null)}
+                  >
+                    <AccordionHeader expandIcon={<ExpandMore sx={{ color: '#2e5a33' }} />}>
+                      <Box display="flex" alignItems="center" gap={2} flex={1}>
+                        <Avatar sx={{ backgroundColor: '#2e5a33', color: 'white', width: 40, height: 40 }}>
+                          <Inventory2 fontSize="small" />
                         </Avatar>
-                        <Box>
-                          <Typography fontWeight={600}>{producto.nombre}</Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            {producto.codigo} • {producto.categoria}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            {producto.proveedor}
+                        <Box flex={1}>
+                          <Box display="flex" alignItems="center" gap={1} flexWrap="wrap">
+                            <Typography fontWeight={600} fontSize="0.95rem">{producto.nombre}</Typography>
+                            <Chip
+                              label={stockStatus.label}
+                              size="small"
+                              sx={{
+                                backgroundColor: `${stockStatus.color}15`,
+                                color: stockStatus.color,
+                                fontWeight: 600,
+                                fontSize: '0.7rem',
+                                height: '22px',
+                              }}
+                            />
+                          </Box>
+                          <Typography variant="body2" color="text.secondary" fontSize="0.8rem">
+                            {producto.codigo} • Stock: {producto.stockActual}
                           </Typography>
                         </Box>
                       </Box>
-                    </TableCell>
-                    <TableCell>
-                      <Box>
-                        <Typography variant="h6" fontWeight={600}>
-                          {producto.stockActual}
-                        </Typography>
-                        <LinearProgress
-                          variant="determinate"
-                          value={Math.min(stockPercentage, 100)}
-                          sx={{
-                            height: 6,
-                            borderRadius: 3,
-                            backgroundColor: '#f5f5f5',
-                            '& .MuiLinearProgress-bar': {
-                              backgroundColor: stockStatus.color,
+                    </AccordionHeader>
+                    <AccordionBody>
+                      <Divider sx={{ mb: 2, borderColor: 'rgba(46, 90, 51, 0.15)' }} />
+                      
+                      {/* Stock con barra de progreso */}
+                      <DetailRow>
+                        <Typography color="text.secondary" fontSize="0.85rem" fontWeight={500}>Stock</Typography>
+                        <Box textAlign="right" width="60%">
+                          <Typography variant="h6" fontWeight={600}>{producto.stockActual}</Typography>
+                          <LinearProgress
+                            variant="determinate"
+                            value={Math.min(stockPercentage, 100)}
+                            sx={{
+                              height: 6,
                               borderRadius: 3,
-                            },
+                              backgroundColor: '#f5f5f5',
+                              '& .MuiLinearProgress-bar': {
+                                backgroundColor: stockStatus.color,
+                                borderRadius: 3,
+                              },
+                            }}
+                          />
+                          <Typography variant="body2" color="text.secondary" fontSize="0.75rem">
+                            Min: {producto.stockMinimo} • Max: {producto.stockMaximo}
+                          </Typography>
+                        </Box>
+                      </DetailRow>
+
+                      <DetailRow>
+                        <Typography color="text.secondary" fontSize="0.85rem" fontWeight={500}>Categoría</Typography>
+                        <Typography textAlign="right">{producto.categoria}</Typography>
+                      </DetailRow>
+
+                      <DetailRow>
+                        <Typography color="text.secondary" fontSize="0.85rem" fontWeight={500}>Ubicación</Typography>
+                        <Typography textAlign="right">{producto.ubicacion}</Typography>
+                      </DetailRow>
+
+                      <DetailRow>
+                        <Typography color="text.secondary" fontSize="0.85rem" fontWeight={500}>Lote</Typography>
+                        <Box textAlign="right">
+                          <Typography>{producto.lote}</Typography>
+                          <Typography variant="body2" color="text.secondary" fontSize="0.75rem">
+                            Vence: {new Date(producto.fechaVencimiento).toLocaleDateString('es-CL')}
+                          </Typography>
+                        </Box>
+                      </DetailRow>
+
+                      <DetailRow>
+                        <Typography color="text.secondary" fontSize="0.85rem" fontWeight={500}>Proveedor</Typography>
+                        <Typography textAlign="right">{producto.proveedor}</Typography>
+                      </DetailRow>
+
+                      <DetailRow>
+                        <Typography color="text.secondary" fontSize="0.85rem" fontWeight={500}>Valor</Typography>
+                        <Box textAlign="right">
+                          <Typography fontWeight={600} color="#2e5a33">
+                            {formatCurrency(producto.valorInventario)}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary" fontSize="0.75rem">
+                            {formatCurrency(producto.costoUnitario)}/unidad
+                          </Typography>
+                        </Box>
+                      </DetailRow>
+
+                      {/* Acciones */}
+                      <Divider sx={{ my: 2, borderColor: 'rgba(46, 90, 51, 0.15)' }} />
+                      <Box display="flex" justifyContent="center" gap={2}>
+                        <Button
+                          variant="contained"
+                          size="small"
+                          startIcon={<TrendingUp />}
+                          onClick={() => handleMovimiento(producto)}
+                          sx={{
+                            backgroundColor: '#2e5a33',
+                            '&:hover': { backgroundColor: '#3d7342' },
                           }}
-                        />
+                        >
+                          Movimiento
+                        </Button>
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          startIcon={<Archive />}
+                          sx={{
+                            borderColor: '#2196f3',
+                            color: '#2196f3',
+                            '&:hover': { borderColor: '#1976d2', backgroundColor: 'rgba(33, 150, 243, 0.08)' },
+                          }}
+                        >
+                          Historial
+                        </Button>
+                      </Box>
+                    </AccordionBody>
+                  </StyledAccordion>
+                );
+              })
+            )}
+          </Box>
+        ) : (
+          /* Vista Desktop - Tabla */
+          <Box sx={{ overflowX: 'auto' }}>
+            <Box sx={{ minWidth: 900 }}>
+              <Box 
+                display="grid" 
+                gridTemplateColumns="2fr 1.2fr 1fr 1fr 1.2fr 1.2fr 0.8fr"
+                gap={2}
+                p={2}
+                sx={{ 
+                  backgroundColor: 'rgba(46, 90, 51, 0.03)',
+                  borderRadius: '12px 12px 0 0',
+                  borderBottom: '2px solid #e8f5e8',
+                }}
+              >
+                <Typography fontWeight={600} color="#2e5a33">Producto</Typography>
+                <Typography fontWeight={600} color="#2e5a33">Stock</Typography>
+                <Typography fontWeight={600} color="#2e5a33">Estado</Typography>
+                <Typography fontWeight={600} color="#2e5a33">Ubicación</Typography>
+                <Typography fontWeight={600} color="#2e5a33">Lote/Vencimiento</Typography>
+                <Typography fontWeight={600} color="#2e5a33">Valor</Typography>
+                <Typography fontWeight={600} color="#2e5a33">Acciones</Typography>
+              </Box>
+              
+              {paginatedProductos.map((producto) => {
+                const stockStatus = getStockStatus(producto);
+                const stockPercentage = getStockPercentage(producto);
+                
+                return (
+                  <Box 
+                    key={producto.id}
+                    display="grid" 
+                    gridTemplateColumns="2fr 1.2fr 1fr 1fr 1.2fr 1.2fr 0.8fr"
+                    gap={2}
+                    p={2}
+                    alignItems="center"
+                    sx={{ 
+                      borderBottom: '1px solid #e8f5e8',
+                      '&:hover': { backgroundColor: 'rgba(46, 90, 51, 0.02)' },
+                    }}
+                  >
+                    <Box display="flex" alignItems="center" gap={2}>
+                      <Avatar sx={{ backgroundColor: '#2e5a33', color: 'white' }}>
+                        <Inventory2 />
+                      </Avatar>
+                      <Box>
+                        <Typography fontWeight={600}>{producto.nombre}</Typography>
                         <Typography variant="body2" color="text.secondary">
-                          Min: {producto.stockMinimo} • Max: {producto.stockMaximo}
+                          {producto.codigo} • {producto.categoria}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {producto.proveedor}
                         </Typography>
                       </Box>
-                    </TableCell>
-                    <TableCell>
+                    </Box>
+                    <Box>
+                      <Typography variant="h6" fontWeight={600}>
+                        {producto.stockActual}
+                      </Typography>
+                      <LinearProgress
+                        variant="determinate"
+                        value={Math.min(stockPercentage, 100)}
+                        sx={{
+                          height: 6,
+                          borderRadius: 3,
+                          backgroundColor: '#f5f5f5',
+                          '& .MuiLinearProgress-bar': {
+                            backgroundColor: stockStatus.color,
+                            borderRadius: 3,
+                          },
+                        }}
+                      />
+                      <Typography variant="body2" color="text.secondary">
+                        Min: {producto.stockMinimo} • Max: {producto.stockMaximo}
+                      </Typography>
+                    </Box>
+                    <Box>
                       <Chip
                         label={stockStatus.label}
                         size="small"
@@ -493,54 +721,78 @@ const DashboardInventario: React.FC = () => {
                           fontWeight: 600,
                         }}
                       />
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2">{producto.ubicacion}</Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Box>
-                        <Typography variant="body2">{producto.lote}</Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          Vence: {new Date(producto.fechaVencimiento).toLocaleDateString('es-CL')}
-                        </Typography>
-                      </Box>
-                    </TableCell>
-                    <TableCell>
-                      <Box>
-                        <Typography fontWeight={600} color="#2e5a33">
-                          {formatCurrency(producto.valorInventario)}
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          {formatCurrency(producto.costoUnitario)}/unidad
-                        </Typography>
-                      </Box>
-                    </TableCell>
-                    <TableCell>
-                      <Box display="flex" gap={1}>
-                        <IconButton
-                          size="small"
-                          onClick={() => handleMovimiento(producto)}
-                          sx={{ color: '#2e5a33' }}
-                          title="Registrar movimiento"
-                        >
-                          <TrendingUp />
-                        </IconButton>
-                        <IconButton
-                          size="small"
-                          onClick={() => {}}
-                          sx={{ color: '#2196f3' }}
-                          title="Ver historial"
-                        >
-                          <Archive />
-                        </IconButton>
-                      </Box>
-                    </TableCell>
-                  </TableRow>
+                    </Box>
+                    <Typography variant="body2">{producto.ubicacion}</Typography>
+                    <Box>
+                      <Typography variant="body2">{producto.lote}</Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        Vence: {new Date(producto.fechaVencimiento).toLocaleDateString('es-CL')}
+                      </Typography>
+                    </Box>
+                    <Box>
+                      <Typography fontWeight={600} color="#2e5a33">
+                        {formatCurrency(producto.valorInventario)}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {formatCurrency(producto.costoUnitario)}/unidad
+                      </Typography>
+                    </Box>
+                    <Box display="flex" gap={1}>
+                      <IconButton
+                        size="small"
+                        onClick={() => handleMovimiento(producto)}
+                        sx={{ color: '#2e5a33' }}
+                        title="Registrar movimiento"
+                      >
+                        <TrendingUp />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        onClick={() => {}}
+                        sx={{ color: '#2196f3' }}
+                        title="Ver historial"
+                      >
+                        <Archive />
+                      </IconButton>
+                    </Box>
+                  </Box>
                 );
               })}
-            </TableBody>
-          </Table>
-        </TableContainer>
+            </Box>
+          </Box>
+        )}
+
+        {/* Paginación */}
+        {totalPages > 1 && (
+          <Box display="flex" justifyContent="center" alignItems="center" mt={3} gap={2}>
+            <Typography variant="body2" color="text.secondary">
+              Mostrando {((currentPage - 1) * ITEMS_PER_PAGE) + 1} - {Math.min(currentPage * ITEMS_PER_PAGE, filteredProductos.length)} de {filteredProductos.length} productos
+            </Typography>
+            <Pagination
+              count={totalPages}
+              page={currentPage}
+              onChange={handlePageChange}
+              color="primary"
+              showFirstButton
+              showLastButton
+              sx={{
+                '& .MuiPaginationItem-root': {
+                  color: '#2e5a33',
+                  '&.Mui-selected': {
+                    backgroundColor: '#2e5a33',
+                    color: 'white',
+                    '&:hover': {
+                      backgroundColor: '#3d7342',
+                    },
+                  },
+                  '&:hover': {
+                    backgroundColor: 'rgba(46, 90, 51, 0.1)',
+                  },
+                },
+              }}
+            />
+          </Box>
+        )}
       </Paper>
 
       {/* Dialog Movimiento */}
