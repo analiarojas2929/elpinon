@@ -114,11 +114,59 @@ const SearchCard = styled(Card)({
   marginBottom: '24px',
 });
 
-const StyledTableContainer = styled(TableContainer)({
+const StyledTableContainer = styled(Box)({
   borderRadius: '16px',
   border: '1px solid #e8f5e8',
   background: 'linear-gradient(135deg, #fff 0%, #fdfaf4 100%)',
   boxShadow: '0 4px 20px rgba(46, 90, 51, 0.1)',
+});
+
+// Styled Accordion para móvil
+const StyledAccordion = styled(Accordion)({
+  background: 'linear-gradient(135deg, #fff 0%, #fdfaf4 100%)',
+  border: '1px solid #e8f5e8',
+  borderRadius: '12px !important',
+  marginBottom: '12px',
+  boxShadow: '0 2px 10px rgba(46, 90, 51, 0.08)',
+  '&:before': {
+    display: 'none',
+  },
+  '&.Mui-expanded': {
+    margin: '0 0 12px 0',
+    borderColor: '#2e5a33',
+    boxShadow: '0 4px 20px rgba(46, 90, 51, 0.15)',
+  },
+});
+
+const AccordionHeader = styled(AccordionSummary)({
+  minHeight: '72px',
+  padding: '8px 16px',
+  '&.Mui-expanded': {
+    minHeight: '72px',
+    backgroundColor: 'rgba(46, 90, 51, 0.03)',
+  },
+  '& .MuiAccordionSummary-content': {
+    margin: '12px 0',
+    '&.Mui-expanded': {
+      margin: '12px 0',
+    },
+  },
+});
+
+const AccordionBody = styled(AccordionDetails)({
+  padding: '0 16px 16px 16px',
+  backgroundColor: 'rgba(248, 255, 254, 0.5)',
+});
+
+const DetailRow = styled(Box)({
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'flex-start',
+  padding: '10px 0',
+  borderBottom: '1px solid rgba(46, 90, 51, 0.08)',
+  '&:last-child': {
+    borderBottom: 'none',
+  },
 });
 
 // Función simple para formatear moneda
@@ -131,6 +179,9 @@ const formatCurrency = (amount: number): string => {
 };
 
 const DashboardProductosBasic: React.FC = () => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const [expandedId, setExpandedId] = useState<number | null>(null);
   const [productos, setProductos] = useState<Producto[]>([]);
   const [filteredProductos, setFilteredProductos] = useState<Producto[]>([]);
   const [categorias, setCategorias] = useState<CategoriaResponse[]>([]);
@@ -540,53 +591,181 @@ const DashboardProductosBasic: React.FC = () => {
         </Alert>
       )}
 
-      {/* Tabla de productos */}
-      <TableContainer component={Paper}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>Producto</TableCell>
-              <TableCell>Código</TableCell>
-              <TableCell>Precio Venta</TableCell>
-              <TableCell>Stock</TableCell>
-              <TableCell>Estado</TableCell>
-              <TableCell>Categoría</TableCell>
-              <TableCell align="right">Acciones</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {Array.isArray(paginatedProductos) && paginatedProductos.map((producto) => {
-              const stockStatus = getStockStatus(producto);
-              return (
-                <TableRow key={producto.id}>
-                  <TableCell>
-                    <Typography variant="subtitle2">
-                      {producto.nombre}
+      {/* Tabla/Acordeón de productos */}
+      {isMobile ? (
+        /* Vista Móvil - Acordeón */
+        <Box>
+          {Array.isArray(paginatedProductos) && paginatedProductos.map((producto) => {
+            const stockStatus = getStockStatus(producto);
+            return (
+              <StyledAccordion
+                key={producto.id}
+                expanded={expandedId === producto.id}
+                onChange={(_, isExpanded) => setExpandedId(isExpanded ? (producto.id || null) : null)}
+              >
+                <AccordionHeader expandIcon={<ExpandMore sx={{ color: '#2e5a33' }} />}>
+                  <Box flex={1}>
+                    <Box display="flex" alignItems="center" gap={1} flexWrap="wrap" mb={0.5}>
+                      <Typography fontWeight={600} fontSize="0.95rem">{producto.nombre}</Typography>
+                      <Chip
+                        label={stockStatus.label}
+                        color={stockStatus.color}
+                        size="small"
+                        sx={{ fontSize: '0.7rem', height: '22px' }}
+                      />
+                    </Box>
+                    <Typography variant="body2" color="text.secondary" fontSize="0.8rem">
+                      {producto.codigo} • {formatCurrency(producto.precio_venta)}
                     </Typography>
-                    <Typography variant="body2" color="textSecondary">
-                      {producto.descripcion}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2" color="textSecondary">
-                      {producto.codigo}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="subtitle2">
+                  </Box>
+                </AccordionHeader>
+                <AccordionBody>
+                  <Divider sx={{ mb: 2, borderColor: 'rgba(46, 90, 51, 0.15)' }} />
+                  
+                  <DetailRow>
+                    <Typography color="text.secondary" fontSize="0.85rem" fontWeight={500}>Código</Typography>
+                    <Typography textAlign="right">{producto.codigo || 'Sin código'}</Typography>
+                  </DetailRow>
+
+                  <DetailRow>
+                    <Typography color="text.secondary" fontSize="0.85rem" fontWeight={500}>Precio</Typography>
+                    <Typography textAlign="right" fontWeight={600} color="#2e5a33">
                       {formatCurrency(producto.precio_venta)}
                     </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="subtitle2">
-                      {producto.stock_actual}
+                  </DetailRow>
+
+                  <DetailRow>
+                    <Typography color="text.secondary" fontSize="0.85rem" fontWeight={500}>Stock</Typography>
+                    <Box textAlign="right">
+                      <Typography fontWeight={600}>{producto.stock_actual} unidades</Typography>
+                    </Box>
+                  </DetailRow>
+
+                  <DetailRow>
+                    <Typography color="text.secondary" fontSize="0.85rem" fontWeight={500}>Categoría</Typography>
+                    <Typography textAlign="right">{getCategoriaName(producto.categoria)}</Typography>
+                  </DetailRow>
+
+                  <DetailRow>
+                    <Typography color="text.secondary" fontSize="0.85rem" fontWeight={500}>Estado</Typography>
+                    <Box display="flex" gap={1} justifyContent="flex-end">
+                      <Chip
+                        label={producto.activo ? 'Activo' : 'Inactivo'}
+                        color={producto.activo ? 'success' : 'default'}
+                        size="small"
+                        variant="outlined"
+                      />
+                    </Box>
+                  </DetailRow>
+
+                  {producto.descripcion && (
+                    <DetailRow>
+                      <Typography color="text.secondary" fontSize="0.85rem" fontWeight={500}>Descripción</Typography>
+                      <Typography textAlign="right" fontSize="0.85rem" sx={{ maxWidth: '60%' }}>
+                        {producto.descripcion}
+                      </Typography>
+                    </DetailRow>
+                  )}
+
+                  {/* Acciones */}
+                  <Divider sx={{ my: 2, borderColor: 'rgba(46, 90, 51, 0.15)' }} />
+                  <Box display="flex" justifyContent="center" gap={1} flexWrap="wrap">
+                    <Button
+                      variant="contained"
+                      size="small"
+                      startIcon={<Edit />}
+                      onClick={() => handleOpenDialog(producto)}
+                      sx={{
+                        backgroundColor: '#2e5a33',
+                        '&:hover': { backgroundColor: '#3d7342' },
+                      }}
+                    >
+                      Editar
+                    </Button>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={producto.activo ? <Visibility /> : <CheckCircle />}
+                      color={producto.activo ? 'warning' : 'success'}
+                      onClick={() => handleToggleActivo(producto)}
+                    >
+                      {producto.activo ? 'Desactivar' : 'Activar'}
+                    </Button>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={<Delete />}
+                      color="error"
+                      onClick={() => producto.id && handleDelete(producto.id)}
+                    >
+                      Eliminar
+                    </Button>
+                  </Box>
+                </AccordionBody>
+              </StyledAccordion>
+            );
+          })}
+        </Box>
+      ) : (
+        /* Vista Desktop - Tabla */
+        <Paper sx={{ borderRadius: '16px', overflow: 'hidden' }}>
+          <Box sx={{ overflowX: 'auto' }}>
+            <Box sx={{ minWidth: 800 }}>
+              {/* Header de la tabla */}
+              <Box 
+                display="grid" 
+                gridTemplateColumns="2fr 1fr 1fr 1fr 1fr 1.2fr 1fr"
+                gap={2}
+                p={2}
+                sx={{ 
+                  backgroundColor: 'rgba(46, 90, 51, 0.05)',
+                  borderBottom: '2px solid #e8f5e8',
+                }}
+              >
+                <Typography fontWeight={600} color="#2e5a33">Producto</Typography>
+                <Typography fontWeight={600} color="#2e5a33">Código</Typography>
+                <Typography fontWeight={600} color="#2e5a33">Precio</Typography>
+                <Typography fontWeight={600} color="#2e5a33">Stock</Typography>
+                <Typography fontWeight={600} color="#2e5a33">Estado</Typography>
+                <Typography fontWeight={600} color="#2e5a33">Categoría</Typography>
+                <Typography fontWeight={600} color="#2e5a33" textAlign="right">Acciones</Typography>
+              </Box>
+              
+              {/* Filas de productos */}
+              {Array.isArray(paginatedProductos) && paginatedProductos.map((producto) => {
+                const stockStatus = getStockStatus(producto);
+                return (
+                  <Box 
+                    key={producto.id}
+                    display="grid" 
+                    gridTemplateColumns="2fr 1fr 1fr 1fr 1fr 1.2fr 1fr"
+                    gap={2}
+                    p={2}
+                    alignItems="center"
+                    sx={{ 
+                      borderBottom: '1px solid #e8f5e8',
+                      '&:hover': { backgroundColor: 'rgba(46, 90, 51, 0.02)' },
+                    }}
+                  >
+                    <Box>
+                      <Typography fontWeight={600}>{producto.nombre}</Typography>
+                      <Typography variant="body2" color="text.secondary" noWrap>
+                        {producto.descripcion}
+                      </Typography>
+                    </Box>
+                    <Typography variant="body2" color="text.secondary">
+                      {producto.codigo}
                     </Typography>
-                    <Typography variant="caption" color="textSecondary">
-                      Unidades disponibles
+                    <Typography fontWeight={600}>
+                      {formatCurrency(producto.precio_venta)}
                     </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Box display="flex" flexDirection="column" gap={1}>
+                    <Box>
+                      <Typography fontWeight={600}>{producto.stock_actual}</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        Unidades
+                      </Typography>
+                    </Box>
+                    <Box display="flex" flexDirection="column" gap={0.5}>
                       <Chip
                         label={stockStatus.label}
                         color={stockStatus.color}
@@ -599,13 +778,9 @@ const DashboardProductosBasic: React.FC = () => {
                         variant="outlined"
                       />
                     </Box>
-                  </TableCell>
-                  <TableCell>
                     <Typography variant="body2">
                       {getCategoriaName(producto.categoria)}
                     </Typography>
-                  </TableCell>
-                  <TableCell align="right">
                     <Box display="flex" gap={1} justifyContent="flex-end">
                       <IconButton
                         size="small"
@@ -632,13 +807,13 @@ const DashboardProductosBasic: React.FC = () => {
                         <Delete fontSize="small" />
                       </IconButton>
                     </Box>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </TableContainer>
+                  </Box>
+                );
+              })}
+            </Box>
+          </Box>
+        </Paper>
+      )}
 
       {/* Paginación */}
       {filteredProductos.length > ITEMS_PER_PAGE && (
