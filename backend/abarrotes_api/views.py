@@ -1,6 +1,7 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from django.http import JsonResponse, HttpResponse
+from django.utils import timezone
 
 @api_view(['GET'])
 def api_root(request):
@@ -10,8 +11,8 @@ def api_root(request):
     # Si es una petición JSON o API, devolver JSON
     if 'application/json' in request.META.get('HTTP_ACCEPT', ''):
         return Response({
-            'message': 'Bienvenido a la API del Sistema de Gestión de Abarrotes',
-            'version': '1.0.0',
+            'message': 'Bienvenido a la API de El Piñón - Hacienda Las Araucarias',
+            'version': '2.0.0',
             'endpoints': {
                 'productos': {
                     'categorias': '/api/productos/categorias/',
@@ -30,6 +31,48 @@ def api_root(request):
                     'reporte_diario': '/api/ventas/ventas/reporte_diario/',
                     'reporte_semanal': '/api/ventas/ventas/reporte_semanal/',
                 },
+                'pedidos': {
+                    'pedidos': '/api/pedidos/pedidos-online/',
+                    'direcciones': '/api/pedidos/direcciones-entrega/',
+                    'repartidores': '/api/pedidos/repartidores/',
+                    'detalles': '/api/pedidos/detalles-pedido/',
+                    'seguimiento': '/api/pedidos/seguimiento/',
+                    'configuracion_delivery': '/api/pedidos/configuracion-delivery/',
+                    'filtros': {
+                        'por_estado': '/api/pedidos/pedidos-online/?estado=confirmado',
+                        'por_estado_pago': '/api/pedidos/pedidos-online/?estado_pago=aprobado',
+                        'por_fecha': '/api/pedidos/pedidos-online/?fecha_desde=2024-12-01',
+                    },
+                    'acciones': {
+                        'cambiar_estado': '/api/pedidos/pedidos-online/{id}/cambiar_estado/',
+                        'asignar_repartidor': '/api/pedidos/pedidos-online/{id}/asignar_repartidor/',
+                        'calificar': '/api/pedidos/pedidos-online/{id}/calificar/',
+                        'cancelar': '/api/pedidos/pedidos-online/{id}/cancelar/',
+                    }
+                },
+                'pagos': {
+                    'mercadopago': {
+                        'crear_preferencia': '/api/pagos/mercadopago/create_preference/',
+                        'verificar_pago': '/api/pagos/mercadopago/payment/{payment_id}/',
+                        'verificar_pedido': '/api/pagos/mercadopago/verificar-pedido/{pedido_id}/',
+                        'webhook': '/api/pagos/mercadopago/webhook/',
+                        'diagnostico': '/api/pagos/mercadopago/diagnostico/',
+                    },
+                    'flow': {
+                        'crear_pago': '/api/pagos/flow/crear/',
+                        'confirmar_pago': '/api/pagos/flow/confirmar/',
+                        'verificar_pedido': '/api/pagos/flow/verificar-pedido/{pedido_id}/',
+                        'webhook': '/api/pagos/flow/webhook/',
+                        'estado': '/api/pagos/flow/estado/',
+                    }
+                },
+                'auth': {
+                    'login': '/api/auth/login/',
+                    'register': '/api/auth/register/',
+                    'google': '/api/auth/google/',
+                    'verify_email': '/api/auth/verificar-email/',
+                    'profile': '/api/auth/perfil/',
+                },
                 'dashboard': {
                     'stats': '/api/dashboard/stats/',
                     'productos': '/api/dashboard/productos/',
@@ -37,9 +80,26 @@ def api_root(request):
                     'usuarios': '/api/dashboard/usuarios/',
                 },
                 'admin': '/admin/',
-                'auth': '/api-auth/',
+            },
+            'features': {
+                'pagos': {
+                    'mercadopago': 'Integración completa con MercadoPago',
+                    'flow': 'Integración completa con Flow.cl (Chile)',
+                    'estados': ['pendiente', 'aprobado', 'rechazado', 'cancelado', 'reembolsado'],
+                },
+                'pedidos': {
+                    'estados': ['pendiente', 'confirmado', 'preparando', 'listo', 'en_camino', 'entregado', 'cancelado'],
+                    'seguimiento': 'Sistema completo de seguimiento de pedidos',
+                    'delivery': 'Gestión de repartidores y rutas',
+                },
+                'auth': {
+                    'email': 'Login con email y contraseña',
+                    'google': 'Login con Google OAuth',
+                    'perfiles': 'Gestión de perfiles de usuario',
+                }
             },
             'documentation': {
+                'sistema_pagos': 'Ver SISTEMA_PAGOS.md en la raíz del proyecto',
                 'swagger': 'Próximamente disponible',
                 'postman_collection': 'Próximamente disponible',
             }
@@ -104,16 +164,16 @@ def api_root(request):
         </style>
     </head>
     <body>
-        <h1>🏪 Sistema de Gestión de Abarrotes</h1>
+        <h1>🌲 El Piñón - Hacienda Las Araucarias</h1>
         
         <div class="status">
-            ✅ API funcionando correctamente
+            ✅ API funcionando correctamente - v2.0.0
         </div>
         
-        <h2>Endpoints Disponibles:</h2>
+        <h2>Endpoints Principales:</h2>
         
         <div class="section">
-            <strong>Productos:</strong> <a href="/api/productos/">/api/productos/</a>
+            <strong>🛒 Productos:</strong> <a href="/api/productos/">/api/productos/</a>
             <ul>
                 <li>Categorías: <a href="/api/productos/categorias/">/api/productos/categorias/</a></li>
                 <li>Proveedores: <a href="/api/productos/proveedores/">/api/productos/proveedores/</a></li>
@@ -122,7 +182,65 @@ def api_root(request):
         </div>
         
         <div class="section">
-            <strong>Dashboard:</strong> <a href="/api/dashboard/">/api/dashboard/</a>
+            <strong>📦 Pedidos Online:</strong> <a href="/api/pedidos/">/api/pedidos/</a>
+            <ul>
+                <li>Pedidos: <a href="/api/pedidos/pedidos-online/">/api/pedidos/pedidos-online/</a></li>
+                <li>Direcciones: <a href="/api/pedidos/direcciones-entrega/">/api/pedidos/direcciones-entrega/</a></li>
+                <li>Repartidores: <a href="/api/pedidos/repartidores/">/api/pedidos/repartidores/</a></li>
+                <li>Detalles: <a href="/api/pedidos/detalles-pedido/">/api/pedidos/detalles-pedido/</a></li>
+                <li>Seguimiento: <a href="/api/pedidos/seguimiento/">/api/pedidos/seguimiento/</a></li>
+                <li>Config Delivery: <a href="/api/pedidos/configuracion-delivery/">/api/pedidos/configuracion-delivery/</a></li>
+                <li>Filtros:
+                    <ul>
+                        <li>Por estado: <code>?estado=confirmado</code></li>
+                        <li>Por estado de pago: <code>?estado_pago=aprobado</code></li>
+                        <li>Por fecha: <code>?fecha_desde=2024-12-01</code></li>
+                    </ul>
+                </li>
+                <li>Acciones sobre pedidos:
+                    <ul>
+                        <li>Cambiar estado: <code>POST /api/pedidos/pedidos-online/{id}/cambiar_estado/</code></li>
+                        <li>Asignar repartidor: <code>POST /api/pedidos/pedidos-online/{id}/asignar_repartidor/</code></li>
+                        <li>Calificar: <code>POST /api/pedidos/pedidos-online/{id}/calificar/</code></li>
+                        <li>Cancelar: <code>POST /api/pedidos/pedidos-online/{id}/cancelar/</code></li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+        
+        <div class="section">
+            <strong>💳 Pagos:</strong> <a href="/api/pagos/">/api/pagos/</a>
+            <ul>
+                <li><strong>MercadoPago:</strong>
+                    <ul>
+                        <li>Crear preferencia: <code>/api/pagos/mercadopago/create_preference/</code></li>
+                        <li>Verificar pedido: <code>/api/pagos/mercadopago/verificar-pedido/{id}/</code></li>
+                        <li>Diagnóstico: <a href="/api/pagos/mercadopago/diagnostico/">/api/pagos/mercadopago/diagnostico/</a></li>
+                    </ul>
+                </li>
+                <li><strong>Flow.cl (Chile):</strong>
+                    <ul>
+                        <li>Crear pago: <code>/api/pagos/flow/crear/</code></li>
+                        <li>Verificar pedido: <code>/api/pagos/flow/verificar-pedido/{id}/</code></li>
+                        <li>Estado: <a href="/api/pagos/flow/estado/">/api/pagos/flow/estado/</a></li>
+                    </ul>
+                </li>
+                <li><strong>Estados de pago:</strong> pendiente, aprobado, rechazado, cancelado, reembolsado</li>
+            </ul>
+        </div>
+        
+        <div class="section">
+            <strong>🔐 Autenticación:</strong> <a href="/api/auth/">/api/auth/</a>
+            <ul>
+                <li>Login: <code>/api/auth/login/</code></li>
+                <li>Registro: <code>/api/auth/register/</code></li>
+                <li>Google OAuth: <code>/api/auth/google/</code></li>
+                <li>Perfil: <code>/api/auth/perfil/</code></li>
+            </ul>
+        </div>
+        
+        <div class="section">
+            <strong>📊 Dashboard:</strong> <a href="/api/dashboard/">/api/dashboard/</a>
             <ul>
                 <li>Estadísticas: <a href="/api/dashboard/stats/">/api/dashboard/stats/</a></li>
                 <li>Productos: <a href="/api/dashboard/productos/">/api/dashboard/productos/</a></li>
@@ -132,7 +250,7 @@ def api_root(request):
         </div>
         
         <div class="section">
-            <strong>Inventario:</strong> <a href="/api/inventario/">/api/inventario/</a>
+            <strong>📦 Inventario:</strong> <a href="/api/inventario/">/api/inventario/</a>
             <ul>
                 <li>Movimientos: <a href="/api/inventario/movimientos/">/api/inventario/movimientos/</a></li>
                 <li>Alertas: <a href="/api/inventario/alertas/">/api/inventario/alertas/</a></li>
@@ -140,7 +258,7 @@ def api_root(request):
         </div>
         
         <div class="section">
-            <strong>Ventas:</strong> <a href="/api/ventas/">/api/ventas/</a>
+            <strong>💰 Ventas:</strong> <a href="/api/ventas/">/api/ventas/</a>
             <ul>
                 <li>Clientes: <a href="/api/ventas/clientes/">/api/ventas/clientes/</a></li>
                 <li>Ventas: <a href="/api/ventas/ventas/">/api/ventas/ventas/</a></li>
@@ -148,8 +266,23 @@ def api_root(request):
         </div>
         
         <div class="section">
-            <strong>Admin:</strong> <a href="/admin/">/admin/</a>
+            <strong>⚙️ Admin:</strong> <a href="/admin/">/admin/</a>
             <p>Panel de administración de Django</p>
+        </div>
+        
+        <h2>🚀 Nuevas Funcionalidades:</h2>
+        <div class="section">
+            <ul>
+                <li>✅ Sistema completo de pedidos online con estados</li>
+                <li>✅ Integración con MercadoPago (Latinoamérica)</li>
+                <li>✅ Integración con Flow.cl (Chile)</li>
+                <li>✅ Gestión de estados de pago (aprobado/rechazado/cancelado)</li>
+                <li>✅ Seguimiento de pedidos en tiempo real</li>
+                <li>✅ Sistema de delivery con repartidores</li>
+                <li>✅ Autenticación con Google OAuth</li>
+                <li>✅ Webhooks para pagos automáticos</li>
+                <li>✅ Endpoints de verificación de pagos</li>
+            </ul>
         </div>
         
         <h2>Frontend React:</h2>
@@ -161,9 +294,21 @@ def api_root(request):
         <div class="section">
             <ul>
                 <li>✅ Django Backend: Activo</li>
-                <li>✅ Base de datos: SQLite configurada</li>
-                <li>✅ Datos de prueba: Cargados</li>
+                <li>✅ Base de datos: Configurada</li>
                 <li>✅ API REST: Disponible</li>
+                <li>✅ Pagos: MercadoPago + Flow</li>
+                <li>✅ Autenticación: Email + Google</li>
+                <li>✅ Pedidos Online: Activo</li>
+                <li>✅ Webhooks: Configurados</li>
+            </ul>
+        </div>
+        
+        <h2>📖 Documentación:</h2>
+        <div class="section">
+            <p>Para documentación completa del sistema de pagos, consulta:</p>
+            <ul>
+                <li><strong>SISTEMA_PAGOS.md</strong> - Documentación completa de MercadoPago y Flow</li>
+                <li><strong>API Endpoints</strong> - Accede a <a href="/api/">/api/</a> con <code>Accept: application/json</code></li>
             </ul>
         </div>
     </body>
@@ -176,10 +321,19 @@ def home(request):
     Vista simple para la raíz del sitio
     """
     return JsonResponse({
-        'message': 'Sistema de Gestión de Abarrotes',
+        'message': 'El Piñón - Hacienda Las Araucarias',
+        'description': 'Sistema de gestión y comercio electrónico',
+        'version': '2.0.0',
         'api': '/api/',
         'admin': '/admin/',
-        'status': 'active'
+        'status': 'active',
+        'features': [
+            'Pedidos Online',
+            'Pagos: MercadoPago + Flow.cl',
+            'Sistema de Delivery',
+            'Gestión de Inventario',
+            'Autenticación con Google'
+        ]
     })
 
 
@@ -189,6 +343,13 @@ def health_check(request):
     """
     return JsonResponse({
         'status': 'healthy',
-        'service': 'abarrotes-api',
-        'version': '1.0.0'
+        'service': 'elpinon-api',
+        'version': '2.0.0',
+        'timestamp': timezone.now().isoformat(),
+        'features': {
+            'pagos': True,
+            'pedidos': True,
+            'delivery': True,
+            'auth': True
+        }
     })
