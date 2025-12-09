@@ -877,20 +877,22 @@ const Checkout: React.FC = () => {
     const metodoPagoSeleccionado = metodosPago.find(m => m.id === selectedPaymentMethod);
     
     // Determinar el método de pago correcto según el tipo de tarjeta/método
+    // Mapear a los valores que acepta el backend
     let metodoPagoString: string = 'efectivo';
     if (metodoPagoSeleccionado) {
       switch (metodoPagoSeleccionado.tipo) {
         case 'tarjeta_credito':
-          metodoPagoString = 'tarjeta_credito';
-          break;
         case 'tarjeta_debito':
-          metodoPagoString = 'tarjeta_debito';
+          metodoPagoString = 'tarjeta'; // Backend solo acepta 'tarjeta'
           break;
         case 'mercado_pago':
           metodoPagoString = 'mercadopago';
           break;
         case 'webpay':
-          metodoPagoString = 'webpay';
+          metodoPagoString = 'flow'; // Flow es la pasarela chilena
+          break;
+        case 'google_pay':
+          metodoPagoString = 'digital'; // Billetera digital
           break;
         default:
           metodoPagoString = 'efectivo';
@@ -915,7 +917,12 @@ const Checkout: React.FC = () => {
         notas_cliente: '',
       };
 
-      console.log('📝 Creando pedido con método de pago:', metodoPagoString);
+      console.log('📝 Creando pedido con datos completos:', {
+        metodo_pago: metodoPagoString,
+        direccion_id: selectedAddress,
+        items_count: itemsData.length,
+        pedidoData
+      });
 
       // Crear el pedido en Django
       const pedido = await createPedido(pedidoData);
@@ -935,8 +942,33 @@ const Checkout: React.FC = () => {
       }, 2000);
 
     } catch (error: any) {
-      console.error('Error al procesar la compra:', error);
-      const errorMessage = error?.response?.data?.error || error?.message || 'Error al procesar la compra. Intenta nuevamente.';
+      console.error('❌ Error al procesar la compra:', error);
+      console.error('Response data:', error?.response?.data);
+      
+      // Extraer mensaje de error más específico
+      let errorMessage = 'Error al procesar la compra. Intenta nuevamente.';
+      
+      if (error?.response?.data) {
+        // Si hay un objeto de errores (validación de Django)
+        if (typeof error.response.data === 'object') {
+          const errores = Object.entries(error.response.data)
+            .map(([campo, mensajes]: [string, any]) => {
+              if (Array.isArray(mensajes)) {
+                return `${campo}: ${mensajes.join(', ')}`;
+              }
+              return `${campo}: ${mensajes}`;
+            })
+            .join(' | ');
+          errorMessage = errores || error?.response?.data?.error || errorMessage;
+        } else if (typeof error.response.data === 'string') {
+          errorMessage = error.response.data;
+        } else if (error.response.data.error) {
+          errorMessage = error.response.data.error;
+        }
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+      
       setSnackbar({
         open: true,
         message: errorMessage,
