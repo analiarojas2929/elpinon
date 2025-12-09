@@ -94,7 +94,7 @@ class PedidoOnlineSerializer(serializers.ModelSerializer):
             'cliente', 'cliente_detalle', 'direccion_entrega', 'direccion_entrega_detalle',
             'estado', 'estado_display', 'repartidor', 'repartidor_detalle',
             'subtotal', 'costo_delivery', 'descuento', 'total',
-            'metodo_pago', 'pagado',
+            'metodo_pago', 'estado_pago', 'pagado', 'referencia_pago',
             'fecha_pedido', 'fecha_entrega_estimada', 'fecha_entrega_real',
             'tiempo_preparacion_estimado',
             'notas_cliente', 'notas_internas',
@@ -122,7 +122,7 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
         model = PedidoOnline
         fields = [
             'id', 'numero_pedido', 'codigo_seguimiento', 'estado',
-            'direccion_entrega', 'direccion_id', 'metodo_pago',
+            'direccion_entrega', 'direccion_id', 'metodo_pago', 'estado_pago',
             'notas_cliente', 'items', 'subtotal', 'costo_delivery', 
             'descuento', 'total'
         ]
@@ -268,7 +268,7 @@ class PedidoOnlineListSerializer(serializers.ModelSerializer):
             'direccion_entrega', 'direccion_entrega_detalle',
             'estado', 'estado_display',
             'subtotal', 'costo_delivery', 'descuento', 'total', 
-            'metodo_pago', 'pagado', 'fecha_pedido',
+            'metodo_pago', 'estado_pago', 'pagado', 'referencia_pago', 'fecha_pedido',
             'repartidor_nombre', 'items_count', 'items'
         ]
     

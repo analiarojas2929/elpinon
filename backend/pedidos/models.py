@@ -96,6 +96,14 @@ class PedidoOnline(models.Model):
         ('whatsapp', 'WhatsApp'),
     ]
 
+    ESTADO_PAGO_CHOICES = [
+        ('pendiente', 'Pendiente'),
+        ('aprobado', 'Aprobado'),
+        ('rechazado', 'Rechazado'),
+        ('cancelado', 'Cancelado'),
+        ('reembolsado', 'Reembolsado'),
+    ]
+
     # Identificadores
     numero_pedido = models.CharField(max_length=20, unique=True, editable=False)
     codigo_seguimiento = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -114,7 +122,9 @@ class PedidoOnline(models.Model):
     descuento = models.DecimalField(max_digits=8, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     metodo_pago = models.CharField(max_length=20, choices=METODO_PAGO_CHOICES)
+    estado_pago = models.CharField(max_length=20, choices=ESTADO_PAGO_CHOICES, default='pendiente')
     pagado = models.BooleanField(default=False)
+    referencia_pago = models.CharField(max_length=200, blank=True, null=True, help_text="ID de transacción de la pasarela de pago")
     
     # Información de entrega
     fecha_pedido = models.DateTimeField(auto_now_add=True)

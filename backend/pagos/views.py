@@ -214,8 +214,10 @@ def mercadopago_webhook(request):
                         
                         if status == 'approved':
                             pedido.pagado = True
+                            pedido.estado_pago = 'aprobado'
                             pedido.estado = 'confirmado'
                             pedido.metodo_pago = 'mercadopago'
+                            pedido.referencia_pago = str(resource_id)
                             pedido.save()
                             
                             # Crear seguimiento
@@ -225,27 +227,64 @@ def mercadopago_webhook(request):
                                 estado_nuevo='confirmado',
                                 notas=f"Pago aprobado via MercadoPago. ID Pago: {resource_id}. Monto: ${transaction_amount}"
                             )
-                            logger.info(f"Pedido {pedido.numero_pedido} actualizado a confirmado y pagado")
+                            logger.info(f"Pedido {pedido.numero_pedido} actualizado a confirmado y pagado (estado_pago: aprobado)")
                             
                         elif status == 'rejected':
-                            # No cambiar estado, solo registrar el intento fallido
+                            # Marcar pago como rechazado pero mantener pedido
+                            pedido.estado_pago = 'rechazado'
+                            pedido.referencia_pago = str(resource_id)
+                            pedido.save()
+                            
                             SeguimientoPedido.objects.create(
                                 pedido=pedido,
                                 estado_anterior=estado_anterior,
                                 estado_nuevo=estado_anterior,
                                 notas=f"Pago rechazado via MercadoPago. ID Pago: {resource_id}"
                             )
-                            logger.info(f"Pago rechazado para pedido {pedido.numero_pedido}")
+                            logger.info(f"Pago rechazado para pedido {pedido.numero_pedido} (estado_pago: rechazado)")
+                            
+                        elif status == 'cancelled':
+                            # Marcar pago como cancelado
+                            pedido.estado_pago = 'cancelado'
+                            pedido.referencia_pago = str(resource_id)
+                            pedido.save()
+                            
+                            SeguimientoPedido.objects.create(
+                                pedido=pedido,
+                                estado_anterior=estado_anterior,
+                                estado_nuevo=estado_anterior,
+                                notas=f"Pago cancelado via MercadoPago. ID Pago: {resource_id}"
+                            )
+                            logger.info(f"Pago cancelado para pedido {pedido.numero_pedido} (estado_pago: cancelado)")
+                            
+                        elif status == 'refunded':
+                            # Marcar pago como reembolsado
+                            pedido.estado_pago = 'reembolsado'
+                            pedido.pagado = False
+                            pedido.referencia_pago = str(resource_id)
+                            pedido.save()
+                            
+                            SeguimientoPedido.objects.create(
+                                pedido=pedido,
+                                estado_anterior=estado_anterior,
+                                estado_nuevo=estado_anterior,
+                                notas=f"Pago reembolsado via MercadoPago. ID Pago: {resource_id}"
+                            )
+                            logger.info(f"Pago reembolsado para pedido {pedido.numero_pedido} (estado_pago: reembolsado)")
                             
                         elif status in ['pending', 'in_process']:
-                            # Pago pendiente
+                            # Mantener pago pendiente
+                            pedido.estado_pago = 'pendiente'
+                            pedido.referencia_pago = str(resource_id)
+                            pedido.save()
+                            
                             SeguimientoPedido.objects.create(
                                 pedido=pedido,
                                 estado_anterior=estado_anterior,
                                 estado_nuevo=estado_anterior,
                                 notas=f"Pago pendiente via MercadoPago. ID Pago: {resource_id}. Estado: {status}"
                             )
-                            logger.info(f"Pago pendiente para pedido {pedido.numero_pedido}")
+                            logger.info(f"Pago pendiente para pedido {pedido.numero_pedido} (estado_pago: pendiente)")
                     else:
                         logger.warning(f"No se encontró pedido con referencia: {external_reference}")
         
