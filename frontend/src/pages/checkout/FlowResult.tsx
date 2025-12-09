@@ -133,10 +133,42 @@ const FlowResult: React.FC = () => {
         console.log('Error message:', errorMessage);
         console.log('Flow Order ID:', flowOrderId);
         
+        // "No services available" significa que el token ya fue usado
+        // Esto es NORMAL - el webhook ya procesó el pago
         if (errorMessage.includes('No services available') || errorMessage.includes('105')) {
-          // El pago probablemente ya fue procesado - mostrar como pendiente/éxito
-          setStatus('success');
-          setMessage('¡Tu pago ha sido recibido! El pedido está siendo procesado.');
+          // Intentar obtener el estado del pedido directamente desde el backend
+          if (flowOrderId) {
+            try {
+              const pedidoResponse = await api.get(`/pedidos/pedidos-online/${flowOrderId}/`);
+              const pedido = pedidoResponse.data;
+              
+              console.log('📦 Pedido obtenido:', pedido);
+              
+              // Verificar estado del pago del pedido
+              if (pedido.estado_pago === 'aprobado' || pedido.pagado) {
+                setStatus('success');
+                setMessage('¡Tu pago ha sido procesado exitosamente!');
+                clearCart();
+                localStorage.removeItem('flow_token');
+                localStorage.removeItem('flow_order_id');
+              } else if (pedido.estado_pago === 'pendiente') {
+                setStatus('pending');
+                setMessage('Tu pago está siendo procesado. Te notificaremos cuando se confirme.');
+              } else {
+                setStatus('error');
+                setMessage('El pago no pudo ser completado. Por favor contacta con soporte.');
+              }
+            } catch (pedidoError: any) {
+              console.error('Error obteniendo pedido:', pedidoError);
+              // Si no podemos obtener el pedido, asumir que está pendiente
+              setStatus('pending');
+              setMessage('Tu pago está siendo verificado. Revisa tu correo para más detalles.');
+            }
+          } else {
+            // No tenemos el ID del pedido, mostrar como pendiente
+            setStatus('pending');
+            setMessage('Tu pago está siendo verificado. Revisa tu correo para confirmación.');
+          }
           clearCart();
           localStorage.removeItem('flow_token');
           localStorage.removeItem('flow_order_id');
