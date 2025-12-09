@@ -161,6 +161,7 @@ class PedidoOnlineViewSet(viewsets.ModelViewSet):
         
         # Filtros
         estado = self.request.query_params.get('estado', None)
+        estado_pago = self.request.query_params.get('estado_pago', None)
         cliente_id = self.request.query_params.get('cliente', None)
         repartidor_id = self.request.query_params.get('repartidor', None)
         fecha_desde = self.request.query_params.get('fecha_desde', None)
@@ -168,6 +169,8 @@ class PedidoOnlineViewSet(viewsets.ModelViewSet):
         
         if estado:
             queryset = queryset.filter(estado=estado)
+        if estado_pago:
+            queryset = queryset.filter(estado_pago=estado_pago)
         if cliente_id:
             queryset = queryset.filter(cliente=cliente_id)
         if repartidor_id:

@@ -84,6 +84,7 @@ class PedidoOnlineSerializer(serializers.ModelSerializer):
     items = DetallePedidoOnlineSerializer(many=True, read_only=True)
     seguimiento = SeguimientoPedidoSerializer(many=True, read_only=True)
     estado_display = serializers.ReadOnlyField()
+    estado_pago_display = serializers.SerializerMethodField()
     puede_cancelar = serializers.ReadOnlyField()
     esta_en_proceso = serializers.ReadOnlyField()
     
@@ -94,7 +95,7 @@ class PedidoOnlineSerializer(serializers.ModelSerializer):
             'cliente', 'cliente_detalle', 'direccion_entrega', 'direccion_entrega_detalle',
             'estado', 'estado_display', 'repartidor', 'repartidor_detalle',
             'subtotal', 'costo_delivery', 'descuento', 'total',
-            'metodo_pago', 'estado_pago', 'pagado', 'referencia_pago',
+            'metodo_pago', 'estado_pago', 'estado_pago_display', 'pagado', 'referencia_pago',
             'fecha_pedido', 'fecha_entrega_estimada', 'fecha_entrega_real',
             'tiempo_preparacion_estimado',
             'notas_cliente', 'notas_internas',
@@ -103,6 +104,9 @@ class PedidoOnlineSerializer(serializers.ModelSerializer):
             'items', 'seguimiento',
             'fecha_creacion', 'fecha_actualizacion'
         ]
+    
+    def get_estado_pago_display(self, obj):
+        return dict(PedidoOnline.ESTADO_PAGO_CHOICES).get(obj.estado_pago, obj.estado_pago)
 
 class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
     items = DetallePedidoOnlineCreateSerializer(many=True)
@@ -257,6 +261,7 @@ class PedidoOnlineListSerializer(serializers.ModelSerializer):
     direccion_entrega_detalle = DireccionEntregaSerializer(source='direccion_entrega', read_only=True)
     repartidor_nombre = serializers.CharField(source='repartidor.nombre_completo', read_only=True)
     estado_display = serializers.ReadOnlyField()
+    estado_pago_display = serializers.SerializerMethodField()
     items_count = serializers.SerializerMethodField()
     items = DetallePedidoOnlineSerializer(many=True, read_only=True)
     
@@ -268,12 +273,15 @@ class PedidoOnlineListSerializer(serializers.ModelSerializer):
             'direccion_entrega', 'direccion_entrega_detalle',
             'estado', 'estado_display',
             'subtotal', 'costo_delivery', 'descuento', 'total', 
-            'metodo_pago', 'estado_pago', 'pagado', 'referencia_pago', 'fecha_pedido',
+            'metodo_pago', 'estado_pago', 'estado_pago_display', 'pagado', 'referencia_pago', 'fecha_pedido',
             'repartidor_nombre', 'items_count', 'items'
         ]
     
     def get_items_count(self, obj):
         return obj.items.count()
+    
+    def get_estado_pago_display(self, obj):
+        return dict(PedidoOnline.ESTADO_PAGO_CHOICES).get(obj.estado_pago, obj.estado_pago)
 
 class ConfiguracionDeliverySerializer(serializers.ModelSerializer):
     class Meta:

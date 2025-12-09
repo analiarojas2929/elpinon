@@ -136,7 +136,9 @@ def create_preference(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def get_payment(request, payment_id):
-    """Obtiene información de un pago específico"""
+    """Obtiene información de un pago específico y actualiza el pedido si es necesario"""
+    from pedidos.models import PedidoOnline, SeguimientoPedido
+    
     if not sdk:
         return Response({'error': 'MercadoPago no está configurado'}, status=500)
     
@@ -149,6 +151,38 @@ def get_payment(request, payment_id):
                 'error': 'Pago no encontrado',
                 'detail': payment_response
             }, status=404)
+        
+        # Datos del pago
+        payment_status = payment.get('status')
+        external_reference = payment.get('external_reference')
+        
+        # Intentar actualizar el pedido si existe
+        if external_reference:
+            try:
+                pedido_id = int(external_reference)
+                pedido = PedidoOnline.objects.filter(id=pedido_id).first()
+                
+                if pedido:
+                    # Actualizar estado del pago según lo que dice MercadoPago
+                    estado_pago_nuevo = None
+                    if payment_status == 'approved':
+                        estado_pago_nuevo = 'aprobado'
+                        pedido.pagado = True
+                        pedido.estado = 'confirmado'
+                    elif payment_status in ['rejected', 'cancelled']:
+                        estado_pago_nuevo = 'rechazado' if payment_status == 'rejected' else 'cancelado'
+                        pedido.pagado = False
+                    elif payment_status in ['in_process', 'pending']:
+                        estado_pago_nuevo = 'pendiente'
+                        pedido.pagado = False
+                    
+                    if estado_pago_nuevo and pedido.estado_pago != estado_pago_nuevo:
+                        pedido.estado_pago = estado_pago_nuevo
+                        pedido.referencia_pago = str(payment_id)
+                        pedido.save()
+                        logger.info(f"Pedido {pedido.numero_pedido} actualizado al verificar pago. Estado pago: {estado_pago_nuevo}")
+            except (ValueError, TypeError):
+                pass
         
         return Response({
             'id': payment.get('id'),
@@ -211,8 +245,10 @@ def mercadopago_webhook(request):
                     
                     if pedido:
                         estado_anterior = pedido.estado
+                        estado_pago_anterior = pedido.estado_pago
                         
                         if status == 'approved':
+                            # Pago aprobado - confirmar pedido
                             pedido.pagado = True
                             pedido.estado_pago = 'aprobado'
                             pedido.estado = 'confirmado'
@@ -225,55 +261,29 @@ def mercadopago_webhook(request):
                                 pedido=pedido,
                                 estado_anterior=estado_anterior,
                                 estado_nuevo='confirmado',
-                                notas=f"Pago aprobado via MercadoPago. ID Pago: {resource_id}. Monto: ${transaction_amount}"
+                                notas=f"Pago APROBADO via MercadoPago. ID Pago: {resource_id}. Monto: ${transaction_amount}"
                             )
-                            logger.info(f"Pedido {pedido.numero_pedido} actualizado a confirmado y pagado (estado_pago: aprobado)")
+                            logger.info(f"✅ Pedido {pedido.numero_pedido} - Pago APROBADO (estado_pago: aprobado, estado: confirmado)")
                             
-                        elif status == 'rejected':
-                            # Marcar pago como rechazado pero mantener pedido
-                            pedido.estado_pago = 'rechazado'
-                            pedido.referencia_pago = str(resource_id)
-                            pedido.save()
-                            
-                            SeguimientoPedido.objects.create(
-                                pedido=pedido,
-                                estado_anterior=estado_anterior,
-                                estado_nuevo=estado_anterior,
-                                notas=f"Pago rechazado via MercadoPago. ID Pago: {resource_id}"
-                            )
-                            logger.info(f"Pago rechazado para pedido {pedido.numero_pedido} (estado_pago: rechazado)")
-                            
-                        elif status == 'cancelled':
-                            # Marcar pago como cancelado
-                            pedido.estado_pago = 'cancelado'
-                            pedido.referencia_pago = str(resource_id)
-                            pedido.save()
-                            
-                            SeguimientoPedido.objects.create(
-                                pedido=pedido,
-                                estado_anterior=estado_anterior,
-                                estado_nuevo=estado_anterior,
-                                notas=f"Pago cancelado via MercadoPago. ID Pago: {resource_id}"
-                            )
-                            logger.info(f"Pago cancelado para pedido {pedido.numero_pedido} (estado_pago: cancelado)")
-                            
-                        elif status == 'refunded':
-                            # Marcar pago como reembolsado
-                            pedido.estado_pago = 'reembolsado'
+                        elif status == 'rejected' or status == 'cancelled':
+                            # Pago rechazado o cancelado - marcar como rechazado/cancelado pero NO eliminar pedido
                             pedido.pagado = False
+                            pedido.estado_pago = 'rechazado' if status == 'rejected' else 'cancelado'
                             pedido.referencia_pago = str(resource_id)
+                            # NO cambiar el estado del pedido, mantenerlo como estaba (probablemente 'pendiente')
                             pedido.save()
                             
                             SeguimientoPedido.objects.create(
                                 pedido=pedido,
                                 estado_anterior=estado_anterior,
-                                estado_nuevo=estado_anterior,
-                                notas=f"Pago reembolsado via MercadoPago. ID Pago: {resource_id}"
+                                estado_nuevo=estado_anterior,  # Estado del pedido no cambia
+                                notas=f"Pago {'RECHAZADO' if status == 'rejected' else 'CANCELADO'} via MercadoPago. ID Pago: {resource_id}. Detalle: {payment.get('status_detail', 'N/A')}"
                             )
-                            logger.info(f"Pago reembolsado para pedido {pedido.numero_pedido} (estado_pago: reembolsado)")
+                            logger.warning(f"❌ Pedido {pedido.numero_pedido} - Pago {'RECHAZADO' if status == 'rejected' else 'CANCELADO'} (estado_pago: {pedido.estado_pago})")
                             
-                        elif status in ['pending', 'in_process']:
-                            # Mantener pago pendiente
+                        elif status == 'in_process' or status == 'pending':
+                            # Pago en proceso o pendiente - mantener como pendiente
+                            pedido.pagado = False
                             pedido.estado_pago = 'pendiente'
                             pedido.referencia_pago = str(resource_id)
                             pedido.save()
@@ -282,9 +292,22 @@ def mercadopago_webhook(request):
                                 pedido=pedido,
                                 estado_anterior=estado_anterior,
                                 estado_nuevo=estado_anterior,
-                                notas=f"Pago pendiente via MercadoPago. ID Pago: {resource_id}. Estado: {status}"
+                                notas=f"Pago en proceso/pendiente via MercadoPago. ID Pago: {resource_id}. Estado: {status}. Detalle: {payment.get('status_detail', 'N/A')}"
                             )
-                            logger.info(f"Pago pendiente para pedido {pedido.numero_pedido} (estado_pago: pendiente)")
+                            logger.info(f"⏳ Pedido {pedido.numero_pedido} - Pago PENDIENTE (estado_pago: pendiente)")
+                        
+                        else:
+                            # Estado no reconocido - registrar en seguimiento
+                            pedido.referencia_pago = str(resource_id)
+                            pedido.save()
+                            
+                            SeguimientoPedido.objects.create(
+                                pedido=pedido,
+                                estado_anterior=estado_anterior,
+                                estado_nuevo=estado_anterior,
+                                notas=f"Estado de pago no reconocido: {status}. ID Pago: {resource_id}"
+                            )
+                            logger.warning(f"⚠️ Pedido {pedido.numero_pedido} - Estado de pago no reconocido: {status}")
                     else:
                         logger.warning(f"No se encontró pedido con referencia: {external_reference}")
         
@@ -328,6 +351,110 @@ def diagnostico_mercadopago(request):
         resultado['mensaje'] = 'Configura MERCADOPAGO_ACCESS_TOKEN en las variables de entorno'
     
     return Response(resultado)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def verificar_estado_pago_pedido(request, pedido_id):
+    """
+    Verifica el estado actual del pago de un pedido en MercadoPago.
+    Útil para sincronizar el estado cuando el webhook no llegó.
+    """
+    from pedidos.models import PedidoOnline, SeguimientoPedido
+    
+    if not sdk:
+        return Response({'error': 'MercadoPago no está configurado'}, status=500)
+    
+    try:
+        # Obtener el pedido
+        pedido = PedidoOnline.objects.filter(id=pedido_id).first()
+        
+        if not pedido:
+            return Response({'error': 'Pedido no encontrado'}, status=404)
+        
+        # Verificar permisos - solo el dueño o admin puede verificar
+        if hasattr(request.user, 'profile'):
+            if not request.user.profile.es_admin and pedido.cliente.email != request.user.email:
+                return Response({'error': 'No tienes permiso para verificar este pedido'}, status=403)
+        
+        # Si el pedido no tiene referencia de pago, no hay nada que verificar
+        if not pedido.referencia_pago:
+            return Response({
+                'pedido_id': pedido.id,
+                'numero_pedido': pedido.numero_pedido,
+                'estado_pago': pedido.estado_pago,
+                'mensaje': 'Este pedido no tiene referencia de pago de MercadoPago'
+            })
+        
+        # Consultar el pago en MercadoPago
+        payment_response = sdk.payment().get(pedido.referencia_pago)
+        payment = payment_response.get('response', {})
+        
+        if payment_response.get('status') != 200:
+            return Response({
+                'error': 'No se pudo obtener información del pago',
+                'pedido_id': pedido.id,
+                'estado_pago_actual': pedido.estado_pago
+            }, status=500)
+        
+        # Estado en MercadoPago
+        mp_status = payment.get('status')
+        estado_pago_anterior = pedido.estado_pago
+        
+        # Sincronizar estado si es diferente
+        actualizado = False
+        if mp_status == 'approved' and pedido.estado_pago != 'aprobado':
+            pedido.pagado = True
+            pedido.estado_pago = 'aprobado'
+            pedido.estado = 'confirmado'
+            actualizado = True
+            
+            SeguimientoPedido.objects.create(
+                pedido=pedido,
+                estado_anterior=pedido.estado,
+                estado_nuevo='confirmado',
+                notas=f"Estado sincronizado desde MercadoPago: APROBADO"
+            )
+            
+        elif mp_status in ['rejected', 'cancelled'] and pedido.estado_pago not in ['rechazado', 'cancelado']:
+            pedido.pagado = False
+            pedido.estado_pago = 'rechazado' if mp_status == 'rejected' else 'cancelado'
+            actualizado = True
+            
+            SeguimientoPedido.objects.create(
+                pedido=pedido,
+                estado_anterior=pedido.estado,
+                estado_nuevo=pedido.estado,
+                notas=f"Estado sincronizado desde MercadoPago: {'RECHAZADO' if mp_status == 'rejected' else 'CANCELADO'}"
+            )
+        
+        elif mp_status in ['pending', 'in_process'] and pedido.estado_pago != 'pendiente':
+            pedido.estado_pago = 'pendiente'
+            actualizado = True
+        
+        if actualizado:
+            pedido.save()
+            logger.info(f"Estado de pago actualizado para pedido {pedido.numero_pedido}: {estado_pago_anterior} -> {pedido.estado_pago}")
+        
+        return Response({
+            'pedido_id': pedido.id,
+            'numero_pedido': pedido.numero_pedido,
+            'estado_pago_anterior': estado_pago_anterior,
+            'estado_pago_actual': pedido.estado_pago,
+            'mercadopago_status': mp_status,
+            'actualizado': actualizado,
+            'pago_detalle': {
+                'id': payment.get('id'),
+                'status': mp_status,
+                'status_detail': payment.get('status_detail'),
+                'amount': payment.get('transaction_amount'),
+                'date_approved': payment.get('date_approved'),
+            }
+        })
+        
+    except Exception as e:
+        logger.error(f"Error verificando estado de pago: {str(e)}")
+        return Response({'error': str(e)}, status=500)
 
 
 # ============================================================
@@ -432,8 +559,10 @@ def flow_create_payment(request):
 @permission_classes([AllowAny])
 def flow_confirm_payment(request):
     """
-    Confirma y obtiene el estado de un pago en Flow
+    Confirma y obtiene el estado de un pago en Flow.
+    También actualiza el pedido si se proporciona el commerce_order.
     """
+    from pedidos.models import PedidoOnline, SeguimientoPedido
     import requests as http_requests
     
     token = request.data.get('token', '')
@@ -466,9 +595,74 @@ def flow_confirm_payment(request):
         
         if response.status_code == 200:
             result = response.json()
-            logger.info(f"Estado pago Flow: order={result.get('commerceOrder')}, status={result.get('status')}")
+            flow_status = result.get('status')
+            commerce_order = result.get('commerceOrder')
             
-            # Flow status: 1=pendiente, 2=pagado, 3=rechazado, 4=anulado
+            logger.info(f"Estado pago Flow: order={commerce_order}, status={flow_status}")
+            
+            # Intentar actualizar el pedido si existe
+            if commerce_order:
+                try:
+                    pedido = PedidoOnline.objects.get(id=int(commerce_order))
+                    estado_anterior = pedido.estado
+                    
+                    # Flow status: 1=pendiente, 2=pagado, 3=rechazado, 4=anulado
+                    if flow_status == 2:  # Pagado
+                        pedido.pagado = True
+                        pedido.estado_pago = 'aprobado'
+                        pedido.estado = 'confirmado'
+                        pedido.metodo_pago = 'flow'
+                        pedido.referencia_pago = str(result.get('flowOrder', ''))
+                        pedido.save()
+                        
+                        SeguimientoPedido.objects.create(
+                            pedido=pedido,
+                            estado_anterior=estado_anterior,
+                            estado_nuevo='confirmado',
+                            notas=f"Pago APROBADO via Flow.cl. Flow Order: {result.get('flowOrder')}. Monto: ${result.get('amount')}"
+                        )
+                        logger.info(f"✅ Pedido {pedido.numero_pedido} - Pago APROBADO via Flow (estado_pago: aprobado)")
+                        
+                    elif flow_status == 3:  # Rechazado
+                        pedido.pagado = False
+                        pedido.estado_pago = 'rechazado'
+                        pedido.referencia_pago = str(result.get('flowOrder', ''))
+                        pedido.save()
+                        
+                        SeguimientoPedido.objects.create(
+                            pedido=pedido,
+                            estado_anterior=estado_anterior,
+                            estado_nuevo=estado_anterior,
+                            notas=f"Pago RECHAZADO via Flow.cl. Flow Order: {result.get('flowOrder')}"
+                        )
+                        logger.warning(f"❌ Pedido {pedido.numero_pedido} - Pago RECHAZADO via Flow (estado_pago: rechazado)")
+                        
+                    elif flow_status == 4:  # Anulado
+                        pedido.pagado = False
+                        pedido.estado_pago = 'cancelado'
+                        pedido.referencia_pago = str(result.get('flowOrder', ''))
+                        pedido.save()
+                        
+                        SeguimientoPedido.objects.create(
+                            pedido=pedido,
+                            estado_anterior=estado_anterior,
+                            estado_nuevo=estado_anterior,
+                            notas=f"Pago CANCELADO/ANULADO via Flow.cl. Flow Order: {result.get('flowOrder')}"
+                        )
+                        logger.warning(f"🚫 Pedido {pedido.numero_pedido} - Pago CANCELADO via Flow (estado_pago: cancelado)")
+                        
+                    elif flow_status == 1:  # Pendiente
+                        pedido.estado_pago = 'pendiente'
+                        pedido.referencia_pago = str(result.get('flowOrder', ''))
+                        pedido.save()
+                        
+                        logger.info(f"⏳ Pedido {pedido.numero_pedido} - Pago PENDIENTE via Flow (estado_pago: pendiente)")
+                        
+                except PedidoOnline.DoesNotExist:
+                    logger.warning(f"Pedido no encontrado: {commerce_order}")
+                except ValueError:
+                    logger.warning(f"Commerce order inválido: {commerce_order}")
+            
             return Response({
                 'status': result.get('status'),
                 'status_text': result.get('statusDescription', ''),
@@ -525,42 +719,94 @@ def flow_webhook(request):
         
         if response.status_code == 200:
             result = response.json()
-            status = result.get('status')
+            flow_status = result.get('status')
             commerce_order = result.get('commerceOrder')
             amount = result.get('amount')
+            flow_order = result.get('flowOrder')
             
-            logger.info(f"Pago Flow: order={commerce_order}, status={status}, amount={amount}")
+            logger.info(f"Pago Flow webhook: order={commerce_order}, status={flow_status}, amount={amount}, flowOrder={flow_order}")
             
             if commerce_order:
                 try:
                     pedido = PedidoOnline.objects.get(id=int(commerce_order))
                     estado_anterior = pedido.estado
+                    estado_pago_anterior = pedido.estado_pago
                     
-                    if status == 2:  # Pagado
+                    # Flow status: 1=pendiente, 2=pagado, 3=rechazado, 4=anulado
+                    if flow_status == 2:  # Pagado
                         pedido.pagado = True
+                        pedido.estado_pago = 'aprobado'
                         pedido.estado = 'confirmado'
                         pedido.metodo_pago = 'flow'
+                        pedido.referencia_pago = str(flow_order)
                         pedido.save()
                         
                         SeguimientoPedido.objects.create(
                             pedido=pedido,
                             estado_anterior=estado_anterior,
                             estado_nuevo='confirmado',
-                            notas=f"Pago confirmado via Flow.cl. Monto: ${amount}"
+                            notas=f"Pago APROBADO via Flow.cl. Flow Order: {flow_order}. Monto: ${amount}"
                         )
-                        logger.info(f"Pedido {pedido.numero_pedido} pagado con Flow")
+                        logger.info(f"✅ Pedido {pedido.numero_pedido} - Pago APROBADO via Flow (estado_pago: aprobado, estado: confirmado)")
                         
-                    elif status == 3:  # Rechazado
+                    elif flow_status == 3:  # Rechazado
+                        pedido.pagado = False
+                        pedido.estado_pago = 'rechazado'
+                        pedido.referencia_pago = str(flow_order)
+                        pedido.save()
+                        
                         SeguimientoPedido.objects.create(
                             pedido=pedido,
                             estado_anterior=estado_anterior,
                             estado_nuevo=estado_anterior,
-                            notas=f"Pago rechazado via Flow.cl"
+                            notas=f"Pago RECHAZADO via Flow.cl. Flow Order: {flow_order}"
                         )
-                        logger.info(f"Pago rechazado para pedido {pedido.numero_pedido}")
+                        logger.warning(f"❌ Pedido {pedido.numero_pedido} - Pago RECHAZADO via Flow (estado_pago: rechazado)")
+                        
+                    elif flow_status == 4:  # Anulado
+                        pedido.pagado = False
+                        pedido.estado_pago = 'cancelado'
+                        pedido.referencia_pago = str(flow_order)
+                        pedido.save()
+                        
+                        SeguimientoPedido.objects.create(
+                            pedido=pedido,
+                            estado_anterior=estado_anterior,
+                            estado_nuevo=estado_anterior,
+                            notas=f"Pago CANCELADO/ANULADO via Flow.cl. Flow Order: {flow_order}"
+                        )
+                        logger.warning(f"🚫 Pedido {pedido.numero_pedido} - Pago CANCELADO via Flow (estado_pago: cancelado)")
+                        
+                    elif flow_status == 1:  # Pendiente
+                        pedido.estado_pago = 'pendiente'
+                        pedido.referencia_pago = str(flow_order)
+                        pedido.save()
+                        
+                        SeguimientoPedido.objects.create(
+                            pedido=pedido,
+                            estado_anterior=estado_anterior,
+                            estado_nuevo=estado_anterior,
+                            notas=f"Pago en proceso/pendiente via Flow.cl. Flow Order: {flow_order}. Estado: {flow_status}"
+                        )
+                        logger.info(f"⏳ Pedido {pedido.numero_pedido} - Pago PENDIENTE via Flow (estado_pago: pendiente)")
+                    
+                    else:
+                        # Estado no reconocido
+                        pedido.referencia_pago = str(flow_order)
+                        pedido.save()
+                        
+                        SeguimientoPedido.objects.create(
+                            pedido=pedido,
+                            estado_anterior=estado_anterior,
+                            estado_nuevo=estado_anterior,
+                            notas=f"Estado de pago no reconocido: {flow_status}. Flow Order: {flow_order}"
+                        )
+                        logger.warning(f"⚠️ Pedido {pedido.numero_pedido} - Estado de pago no reconocido: {flow_status}")
                         
                 except PedidoOnline.DoesNotExist:
                     logger.warning(f"Pedido no encontrado: {commerce_order}")
+                except ValueError:
+                    logger.warning(f"Commerce order inválido: {commerce_order}")
                 except Exception as e:
                     logger.error(f"Error actualizando pedido: {str(e)}")
         
@@ -583,3 +829,137 @@ def flow_status(request):
         'environment': 'sandbox' if is_sandbox else 'production',
         'message': 'Flow configurado correctamente' if (FLOW_API_KEY and FLOW_SECRET_KEY) else 'Configura FLOW_API_KEY y FLOW_SECRET_KEY para habilitar pagos con Flow'
     })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def verificar_estado_pago_flow(request, pedido_id):
+    """
+    Verifica el estado actual del pago de un pedido en Flow.cl.
+    Útil para sincronizar el estado cuando el webhook no llegó.
+    """
+    from pedidos.models import PedidoOnline, SeguimientoPedido
+    import requests as http_requests
+    
+    if not FLOW_API_KEY or not FLOW_SECRET_KEY:
+        return Response({'error': 'Flow no está configurado'}, status=500)
+    
+    try:
+        # Obtener el pedido
+        pedido = PedidoOnline.objects.filter(id=pedido_id).first()
+        
+        if not pedido:
+            return Response({'error': 'Pedido no encontrado'}, status=404)
+        
+        # Verificar permisos - solo el dueño o admin puede verificar
+        if hasattr(request.user, 'profile'):
+            if not request.user.profile.es_admin and pedido.cliente.email != request.user.email:
+                return Response({'error': 'No tienes permiso para verificar este pedido'}, status=403)
+        
+        # Si el pedido no tiene referencia de pago, no hay nada que verificar
+        if not pedido.referencia_pago:
+            return Response({
+                'pedido_id': pedido.id,
+                'numero_pedido': pedido.numero_pedido,
+                'estado_pago': pedido.estado_pago,
+                'mensaje': 'Este pedido no tiene referencia de pago de Flow'
+            })
+        
+        # Consultar el pago en Flow usando el flowOrder
+        params = {
+            'apiKey': FLOW_API_KEY,
+            'flowOrder': pedido.referencia_pago,
+        }
+        params['s'] = flow_sign(params, FLOW_SECRET_KEY)
+        
+        url = f'{FLOW_API_URL}/payment/getStatusByFlowOrder'
+        response = http_requests.post(url, data=params)
+        
+        if response.status_code != 200:
+            return Response({
+                'error': 'No se pudo obtener información del pago',
+                'pedido_id': pedido.id,
+                'estado_pago_actual': pedido.estado_pago
+            }, status=500)
+        
+        result = response.json()
+        flow_status = result.get('status')
+        estado_pago_anterior = pedido.estado_pago
+        
+        # Sincronizar estado si es diferente
+        actualizado = False
+        
+        # Flow status: 1=pendiente, 2=pagado, 3=rechazado, 4=anulado
+        if flow_status == 2 and pedido.estado_pago != 'aprobado':
+            pedido.pagado = True
+            pedido.estado_pago = 'aprobado'
+            pedido.estado = 'confirmado'
+            actualizado = True
+            
+            SeguimientoPedido.objects.create(
+                pedido=pedido,
+                estado_anterior=pedido.estado,
+                estado_nuevo='confirmado',
+                notas=f"Estado sincronizado desde Flow: APROBADO"
+            )
+            
+        elif flow_status == 3 and pedido.estado_pago != 'rechazado':
+            pedido.pagado = False
+            pedido.estado_pago = 'rechazado'
+            actualizado = True
+            
+            SeguimientoPedido.objects.create(
+                pedido=pedido,
+                estado_anterior=pedido.estado,
+                estado_nuevo=pedido.estado,
+                notas=f"Estado sincronizado desde Flow: RECHAZADO"
+            )
+            
+        elif flow_status == 4 and pedido.estado_pago != 'cancelado':
+            pedido.pagado = False
+            pedido.estado_pago = 'cancelado'
+            actualizado = True
+            
+            SeguimientoPedido.objects.create(
+                pedido=pedido,
+                estado_anterior=pedido.estado,
+                estado_nuevo=pedido.estado,
+                notas=f"Estado sincronizado desde Flow: CANCELADO/ANULADO"
+            )
+            
+        elif flow_status == 1 and pedido.estado_pago != 'pendiente':
+            pedido.estado_pago = 'pendiente'
+            actualizado = True
+        
+        if actualizado:
+            pedido.save()
+            logger.info(f"Estado de pago actualizado para pedido {pedido.numero_pedido}: {estado_pago_anterior} -> {pedido.estado_pago}")
+        
+        # Mapear estado de Flow a texto legible
+        flow_status_text = {
+            1: 'Pendiente',
+            2: 'Pagado',
+            3: 'Rechazado',
+            4: 'Anulado'
+        }.get(flow_status, 'Desconocido')
+        
+        return Response({
+            'pedido_id': pedido.id,
+            'numero_pedido': pedido.numero_pedido,
+            'estado_pago_anterior': estado_pago_anterior,
+            'estado_pago_actual': pedido.estado_pago,
+            'flow_status': flow_status,
+            'flow_status_text': flow_status_text,
+            'actualizado': actualizado,
+            'pago_detalle': {
+                'flowOrder': result.get('flowOrder'),
+                'status': flow_status,
+                'status_description': result.get('statusDescription'),
+                'amount': result.get('amount'),
+                'payer': result.get('payer'),
+            }
+        })
+        
+    except Exception as e:
+        logger.error(f"Error verificando estado de pago Flow: {str(e)}")
+        return Response({'error': str(e)}, status=500)
