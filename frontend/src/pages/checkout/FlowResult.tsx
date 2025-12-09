@@ -121,11 +121,17 @@ const FlowResult: React.FC = () => {
         }
       } catch (error: any) {
         console.error('Error verificando pago Flow:', error);
+        console.error('Error response:', error.response?.data);
+        console.error('Error status:', error.response?.status);
         
         // Si el error es "No services available" (código 105), significa que el token ya fue usado
         // Esto pasa cuando el pago ya fue procesado por el webhook
-        const errorMessage = error.response?.data?.error || '';
+        const errorData = error.response?.data || {};
+        const errorMessage = errorData.error || errorData.message || '';
         const flowOrderId = localStorage.getItem('flow_order_id');
+        
+        console.log('Error message:', errorMessage);
+        console.log('Flow Order ID:', flowOrderId);
         
         if (errorMessage.includes('No services available') || errorMessage.includes('105')) {
           // El pago probablemente ya fue procesado - mostrar como pendiente/éxito
@@ -134,6 +140,10 @@ const FlowResult: React.FC = () => {
           clearCart();
           localStorage.removeItem('flow_token');
           localStorage.removeItem('flow_order_id');
+        } else if (error.response?.status === 400) {
+          // Error 400 - mostrar mensaje específico
+          setStatus('error');
+          setMessage(`Error al verificar pago: ${errorMessage || 'Solicitud inválida'}`);
         } else {
           setStatus('error');
           setMessage(errorMessage || 'Error al verificar el estado del pago. Revisa tu correo para confirmar el estado.');

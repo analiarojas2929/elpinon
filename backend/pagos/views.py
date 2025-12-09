@@ -601,7 +601,11 @@ def flow_confirm_payment(request):
     
     token = request.data.get('token', '')
     
+    logger.info(f"🔍 Flow confirm payment - Token recibido: {token[:20] if token else 'VACIO'}...")
+    logger.info(f"🔍 Request data completo: {request.data}")
+    
     if not token:
+        logger.error("❌ Token no proporcionado en request")
         return Response({'error': 'Token no proporcionado'}, status=400)
     
     # Modo demo
@@ -627,12 +631,15 @@ def flow_confirm_payment(request):
         url = f'{FLOW_API_URL}/payment/getStatus'
         response = http_requests.post(url, data=params)
         
+        logger.info(f"📡 Flow API response status: {response.status_code}")
+        logger.info(f"📡 Flow API response text: {response.text[:500]}")
+        
         if response.status_code == 200:
             result = response.json()
             flow_status = result.get('status')
             commerce_order = result.get('commerceOrder')
             
-            logger.info(f"Estado pago Flow: order={commerce_order}, status={flow_status}")
+            logger.info(f"✅ Estado pago Flow: order={commerce_order}, status={flow_status}, description={result.get('statusDescription')}")
             
             # Intentar actualizar el pedido si existe
             if commerce_order:
@@ -707,13 +714,23 @@ def flow_confirm_payment(request):
                 'payer': result.get('payer', ''),
             })
         else:
+            logger.error(f"❌ Flow API error: status={response.status_code}, text={response.text}")
+            
+            # Intentar parsear el error de Flow
+            try:
+                error_data = response.json()
+                error_msg = error_data.get('message', error_data.get('error', response.text))
+            except:
+                error_msg = response.text
+            
             return Response({
-                'error': f'Error al verificar pago: {response.text}',
+                'error': f'Error al verificar pago con Flow: {error_msg}',
                 'status': 0
-            }, status=response.status_code)
+            }, status=400)
             
     except Exception as e:
-        logger.error(f"Error verificando pago Flow: {str(e)}")
+        logger.error(f"❌ Exception verificando pago Flow: {str(e)}")
+        logger.exception(e)
         return Response({'error': str(e), 'status': 0}, status=500)
 
 

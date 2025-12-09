@@ -873,30 +873,16 @@ const Checkout: React.FC = () => {
       return;
     }
 
-    // Obtener el método de pago seleccionado para determinar el tipo
+    // Obtener el método de pago seleccionado
     const metodoPagoSeleccionado = metodosPago.find(m => m.id === selectedPaymentMethod);
     
-    // Determinar el método de pago correcto según el tipo de tarjeta/método
-    // Mapear a los valores que acepta el backend
-    let metodoPagoString: string = 'efectivo';
-    if (metodoPagoSeleccionado) {
-      switch (metodoPagoSeleccionado.tipo) {
-        case 'tarjeta_credito':
-        case 'tarjeta_debito':
-          metodoPagoString = 'tarjeta'; // Backend solo acepta 'tarjeta'
-          break;
-        case 'mercado_pago':
-          metodoPagoString = 'mercadopago';
-          break;
-        case 'webpay':
-          metodoPagoString = 'flow'; // Flow es la pasarela chilena
-          break;
-        case 'google_pay':
-          metodoPagoString = 'digital'; // Billetera digital
-          break;
-        default:
-          metodoPagoString = 'efectivo';
-      }
+    if (!metodoPagoSeleccionado) {
+      setSnackbar({
+        open: true,
+        message: 'Método de pago no encontrado',
+        severity: 'error'
+      });
+      return;
     }
 
     setProcessing(true);
@@ -908,6 +894,28 @@ const Checkout: React.FC = () => {
         cantidad: item.quantity,
         precio_unitario: parseFloat(item.product.precio_venta.toString())
       }));
+
+      // Determinar el método de pago correcto según el tipo
+      let metodoPagoString: string = 'efectivo';
+      const tipoMetodo = metodoPagoSeleccionado.tipo;
+      
+      if (tipoMetodo === 'tarjeta_credito' || tipoMetodo === 'tarjeta_debito') {
+        // Las tarjetas son solo de referencia - informar al usuario
+        setProcessing(false);
+        setSnackbar({
+          open: true,
+          message: '⚠️ Las tarjetas guardadas son solo de referencia. Por favor usa los botones de MercadoPago o Flow para procesar el pago.',
+          severity: 'warning'
+        });
+        setActiveStep(2); // Volver al paso de pago
+        return;
+      } else if (tipoMetodo === 'mercado_pago') {
+        metodoPagoString = 'mercadopago';
+      } else if (tipoMetodo === 'webpay' || tipoMetodo === 'flow') {
+        metodoPagoString = 'flow';
+      } else if (tipoMetodo === 'google_pay' || tipoMetodo === 'khipu') {
+        metodoPagoString = 'digital';
+      }
 
       // Crear datos del pedido con el método de pago correcto
       const pedidoData: CrearPedidoData = {
@@ -1318,6 +1326,15 @@ const Checkout: React.FC = () => {
                   </Box>
                 ) : metodosPago.length > 0 ? (
                   <Box sx={{ mb: 3 }}>
+                    <Alert severity="info" sx={{ mb: 3, borderRadius: '12px' }}>
+                      <Typography variant="body2" sx={{ fontWeight: 'bold', mb: 0.5 }}>
+                        ℹ️ Tarjetas guardadas
+                      </Typography>
+                      <Typography variant="body2">
+                        Las tarjetas son solo de referencia. Al confirmar, serás redirigido a MercadoPago o Flow para procesar el pago de forma segura.
+                      </Typography>
+                    </Alert>
+                    
                     <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold' }}>
                       Mis Métodos de Pago
                     </Typography>
@@ -1855,7 +1872,7 @@ const Checkout: React.FC = () => {
                     {processing ? 'Procesando...' :
                       activeStep === steps.length - 1 ?
                         paymentMethod === 'whatsapp' ? 'Enviar Pedido por WhatsApp' : 
-                        selectedPaymentMethod ? 'Confirmar y Pagar' :
+                        selectedPaymentMethod ? 'Ir a Pagar' :
                         'Confirmar Compra' :
                         'Continuar'}
                   </Button>
