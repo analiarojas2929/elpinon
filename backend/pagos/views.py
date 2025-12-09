@@ -546,9 +546,43 @@ def flow_create_payment(request):
             })
         else:
             logger.error(f"Error Flow: {response.status_code} - {response.text}")
+            
+            # Intentar parsear el error de Flow
+            error_message = 'Error al crear pago en Flow'
+            error_detail = None
+            try:
+                error_data = response.json()
+                error_code = error_data.get('code')
+                flow_message = error_data.get('message', '')
+                
+                # Mapear códigos de error comunes a mensajes amigables
+                error_messages = {
+                    1901: f'El monto mínimo para pagar con Flow es de $350 CLP. El monto actual es ${amount} CLP.',
+                    1902: 'El monto supera el máximo permitido por Flow.',
+                    1903: 'El correo electrónico es inválido.',
+                    1904: 'La orden de comercio ya existe.',
+                    2001: 'API Key inválida. Contacta al administrador.',
+                    2002: 'Firma inválida. Contacta al administrador.',
+                }
+                
+                if error_code in error_messages:
+                    error_message = error_messages[error_code]
+                else:
+                    error_message = f'{flow_message} (Código: {error_code})'
+                
+                error_detail = {
+                    'code': error_code,
+                    'message': flow_message,
+                    'friendly_message': error_message
+                }
+            except:
+                error_message = f'Error al crear pago en Flow: {response.text}'
+            
             return Response({
-                'error': f'Error al crear pago en Flow: {response.text}'
-            }, status=response.status_code)
+                'error': error_message,
+                'detail': error_detail,
+                'min_amount_clp': 350 if error_detail and error_detail.get('code') == 1901 else None
+            }, status=400 if response.status_code >= 400 else response.status_code)
             
     except Exception as e:
         logger.error(f"Error creando pago Flow: {str(e)}")

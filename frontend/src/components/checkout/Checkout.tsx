@@ -1006,6 +1006,27 @@ const Checkout: React.FC = () => {
             <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold' }}>
               Revisar Productos ({getTotalItems()} artículo{getTotalItems() !== 1 ? 's' : ''})
             </Typography>
+            
+            <Alert severity="info" sx={{ mb: 2, borderRadius: '12px' }}>
+              <Typography variant="body2">
+                Los productos en esta lista no pueden ser modificados durante el proceso de compra. 
+                Si deseas hacer cambios, <Button 
+                  size="small" 
+                  onClick={() => navigate('/productos')}
+                  sx={{ 
+                    textTransform: 'none', 
+                    p: 0, 
+                    minWidth: 'auto',
+                    color: '#2e5a33',
+                    fontWeight: 'bold',
+                    '&:hover': { bgcolor: 'transparent', textDecoration: 'underline' }
+                  }}
+                >
+                  vuelve a la tienda
+                </Button> antes de continuar.
+              </Typography>
+            </Alert>
+            
             <List>
               {items.map((item, index) => (
                 <React.Fragment key={item.product.id}>
@@ -1642,25 +1663,67 @@ const Checkout: React.FC = () => {
                 <Typography variant="subtitle1" sx={{ fontWeight: 'bold', mb: 2 }}>
                   {paymentMethod === 'whatsapp' ? '💬 Método de Contacto' : '💳 Método de Pago'}
                 </Typography>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Avatar sx={{
-                    bgcolor: paymentMethod === 'whatsapp' ? '#25D366' :
-                      selectedPayment === 'mercadopago' ? '#00a8ff' : '#2e5a33',
-                    width: 24,
-                    height: 24
-                  }}>
-                    {paymentMethod === 'whatsapp' ?
-                      <WhatsAppIcon fontSize="small" /> :
-                      selectedPayment === 'mercadopago' ?
-                        <AccountBalanceWalletIcon fontSize="small" /> :
-                        <CreditCardIcon fontSize="small" />
+                {paymentMethod === 'whatsapp' ? (
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Avatar sx={{ bgcolor: '#25D366', width: 24, height: 24 }}>
+                      <WhatsAppIcon fontSize="small" />
+                    </Avatar>
+                    <Typography variant="body2">WhatsApp - Coordinar pago</Typography>
+                  </Box>
+                ) : selectedPaymentMethod ? (
+                  (() => {
+                    const metodo = metodosPago.find(m => m.id === selectedPaymentMethod);
+                    if (metodo) {
+                      if (metodo.tipo === 'tarjeta_credito' || metodo.tipo === 'tarjeta_debito') {
+                        return (
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                            <CardBrandBadge 
+                              brand={detectBrandFromCard(metodo.ultimos_digitos, metodo.banco)} 
+                              size="small" 
+                            />
+                            <Box>
+                              <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+                                {metodo.apodo || metodo.banco}
+                              </Typography>
+                              <Typography variant="body2" color="textSecondary">
+                                •••• {metodo.ultimos_digitos}
+                              </Typography>
+                            </Box>
+                          </Box>
+                        );
+                      } else if (metodo.tipo === 'google_pay') {
+                        return (
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <Avatar sx={{ bgcolor: '#000', width: 24, height: 24 }}>
+                              <Typography sx={{ fontSize: '0.6rem', color: 'white', fontWeight: 'bold' }}>
+                                G
+                              </Typography>
+                            </Avatar>
+                            <Typography variant="body2">Google Pay - {metodo.email_wallet}</Typography>
+                          </Box>
+                        );
+                      } else {
+                        return (
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <Avatar sx={{ bgcolor: '#00a8ff', width: 24, height: 24 }}>
+                              <AccountBalanceWalletIcon fontSize="small" />
+                            </Avatar>
+                            <Typography variant="body2">MercadoPago - {metodo.email_wallet}</Typography>
+                          </Box>
+                        );
+                      }
                     }
-                  </Avatar>
-                  <Typography variant="body2">
-                    {paymentMethod === 'whatsapp' ? 'WhatsApp - Coordinar pago' :
-                      selectedPayment === 'mercadopago' ? 'MercadoPago' : 'Tarjeta de Crédito/Débito'}
+                    return (
+                      <Typography variant="body2" color="error">
+                        No se ha seleccionado un método de pago
+                      </Typography>
+                    );
+                  })()
+                ) : (
+                  <Typography variant="body2" color="error">
+                    No se ha seleccionado un método de pago
                   </Typography>
-                </Box>
+                )}
               </CardContent>
             </Card>
           </Box>
@@ -1728,13 +1791,20 @@ const Checkout: React.FC = () => {
                   Atrás
                 </Button>
                 
-                {/* Si está en el paso de pago y seleccionó "online", no mostrar botón Continuar */}
-                {!(activeStep === steps.length - 1 && paymentMethod === 'online') && (
+                {/* Mostrar botón Continuar/Confirmar Compra */}
+                {/* Ocultar solo si está en pago online Y no ha seleccionado una tarjeta guardada */}
+                {!(activeStep === steps.length - 1 && paymentMethod === 'online' && !selectedPaymentMethod) && (
                   <Button
                     variant="contained"
                     onClick={handleNext}
-                    disabled={processing}
-                    startIcon={activeStep === steps.length - 1 && paymentMethod === 'whatsapp' ? <WhatsAppIcon /> : null}
+                    disabled={processing || (activeStep === steps.length - 1 && paymentMethod === 'online' && !selectedPaymentMethod)}
+                    startIcon={
+                      activeStep === steps.length - 1 ? 
+                        paymentMethod === 'whatsapp' ? <WhatsAppIcon /> : 
+                        paymentMethod === 'online' && selectedPaymentMethod ? <CreditCardIcon /> :
+                        null : 
+                      null
+                    }
                     sx={{
                       background: activeStep === steps.length - 1 ?
                         paymentMethod === 'whatsapp' ?
@@ -1752,7 +1822,9 @@ const Checkout: React.FC = () => {
                   >
                     {processing ? 'Procesando...' :
                       activeStep === steps.length - 1 ?
-                        paymentMethod === 'whatsapp' ? 'Enviar Pedido por WhatsApp' : 'Confirmar Compra' :
+                        paymentMethod === 'whatsapp' ? 'Enviar Pedido por WhatsApp' : 
+                        selectedPaymentMethod ? 'Confirmar y Pagar' :
+                        'Confirmar Compra' :
                         'Continuar'}
                   </Button>
                 )}
