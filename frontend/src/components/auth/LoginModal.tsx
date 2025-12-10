@@ -115,6 +115,32 @@ const SocialButton = styled(Button)({
   },
 });
 
+const GoogleButton = styled(Button)({
+  borderRadius: '12px',
+  padding: '12px 24px',
+  textTransform: 'none',
+  fontWeight: 500,
+  fontSize: '15px',
+  border: '2px solid #e0e0e0',
+  backgroundColor: '#fff',
+  color: '#444',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '12px',
+  transition: 'all 0.3s ease',
+  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
+  '&:hover': {
+    backgroundColor: '#f8f9fa',
+    borderColor: '#4285f4',
+    transform: 'translateY(-2px)',
+    boxShadow: '0 4px 12px rgba(66, 133, 244, 0.25)',
+  },
+  '&:active': {
+    transform: 'translateY(0)',
+  },
+});
+
 const CloseButton = styled(IconButton)({
   position: 'absolute',
   top: '15px',
@@ -338,21 +364,36 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
             flexDirection: 'column',
             gap: '12px', 
             marginBottom: '20px',
-            '& .nsm7Bb-HzV7m-LgbsSe': {
-              width: '100% !important',
-              justifyContent: 'center !important'
-            }
           }}>
-            <GoogleLogin
-              onSuccess={handleGoogleSuccess}
-              onError={handleGoogleError}
-              theme="outline"
-              size="large"
-              text="signin_with"
-              shape="rectangular"
-              width="400"
-              logo_alignment="left"
-            />
+            <GoogleButton
+              fullWidth
+              onClick={() => {
+                const googleButton = document.querySelector('[aria-labelledby="button-label"]') as HTMLElement;
+                googleButton?.click();
+              }}
+              disabled={loading}
+            >
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M19.8055 10.2292C19.8055 9.55102 19.7501 8.86718 19.6305 8.19922H10.2002V12.0492H15.6014C15.3773 13.2911 14.6571 14.3898 13.6025 15.0875V17.5863H16.8251C18.7173 15.8449 19.8055 13.2728 19.8055 10.2292Z" fill="#4285F4"/>
+                <path d="M10.2002 20.0006C12.9516 20.0006 15.2726 19.1151 16.8296 17.5865L13.607 15.0877C12.7096 15.6979 11.5521 16.043 10.2047 16.043C7.54359 16.043 5.28128 14.2834 4.48608 11.9102H1.16602V14.4819C2.76053 17.6477 6.30928 20.0006 10.2002 20.0006Z" fill="#34A853"/>
+                <path d="M4.48154 11.9098C4.06246 10.6679 4.06246 9.33413 4.48154 8.09229V5.52051H1.16597C-0.242975 8.33785 -0.242975 11.6641 1.16597 14.4815L4.48154 11.9098Z" fill="#FBBC04"/>
+                <path d="M10.2002 3.95805C11.6253 3.936 13.0042 4.47247 14.036 5.45722L16.8933 2.60218C15.1826 0.990732 12.9344 0.0953407 10.2002 0.121951C6.30928 0.121951 2.76053 2.47489 1.16602 5.52053L4.48158 8.09231C5.27224 5.71464 7.53905 3.95805 10.2002 3.95805Z" fill="#EA4335"/>
+              </svg>
+              Continuar con Google
+            </GoogleButton>
+            
+            {/* Google Login oculto para mantener la funcionalidad */}
+            <Box sx={{ display: 'none' }}>
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={handleGoogleError}
+                theme="outline"
+                size="large"
+                text="signin_with"
+                shape="rectangular"
+              />
+            </Box>
+
             <SocialButton
               fullWidth
               startIcon={<Facebook />}
