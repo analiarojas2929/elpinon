@@ -169,7 +169,7 @@ const CartPage: React.FC = () => {
                 {/* Imagen del producto */}
                 <Box sx={{ flexShrink: 0 }}>
                   <ProductImage 
-                    src={item.product.imagen || 'https://via.placeholder.com/80'} 
+                    src={item.product.imagen || 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iODAiIGhlaWdodD0iODAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHJlY3Qgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiBmaWxsPSIjZTBlMGUwIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGZvbnQtZmFtaWx5PSJBcmlhbCIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzk5OTk5OSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZHk9Ii4zZW0iPj88L3RleHQ+PC9zdmc+'} 
                     alt={item.product.nombre}
                   />
                 </Box>

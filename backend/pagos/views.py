@@ -883,11 +883,12 @@ def flow_status(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])  # Cambiado a AllowAny para permitir verificación sin autenticación
 def verificar_estado_pago_flow(request, pedido_id):
     """
     Verifica el estado actual del pago de un pedido en Flow.cl.
     Útil para sincronizar el estado cuando el webhook no llegó.
+    Acepta un parámetro 'token' para verificar usando el token de Flow directamente.
     """
     from pedidos.models import PedidoOnline, SeguimientoPedido
     import requests as http_requests
@@ -902,40 +903,78 @@ def verificar_estado_pago_flow(request, pedido_id):
         if not pedido:
             return Response({'error': 'Pedido no encontrado'}, status=404)
         
-        # Verificar permisos - solo el dueño o admin puede verificar
-        if hasattr(request.user, 'profile'):
+        # Verificar permisos solo si el usuario está autenticado
+        if request.user.is_authenticated and hasattr(request.user, 'profile'):
             if not request.user.profile.es_admin and pedido.cliente.email != request.user.email:
                 return Response({'error': 'No tienes permiso para verificar este pedido'}, status=403)
         
-        # Si el pedido no tiene referencia de pago, no hay nada que verificar
-        if not pedido.referencia_pago:
+        # Obtener el token del query parameter si se proporciona
+        flow_token = request.GET.get('token', '')
+        
+        if flow_token:
+            # Verificar usando el token directamente
+            logger.info(f"🔍 Verificando pedido {pedido_id} usando token Flow...")
+            
+            params = {
+                'apiKey': FLOW_API_KEY,
+                'token': flow_token,
+            }
+            params['s'] = flow_sign(params, FLOW_SECRET_KEY)
+            
+            url = f'{FLOW_API_URL}/payment/getStatus'
+            response = http_requests.post(url, data=params)
+            
+            if response.status_code != 200:
+                logger.error(f"❌ Flow API error al verificar token: {response.status_code} - {response.text}")
+                return Response({
+                    'error': 'No se pudo obtener información del pago',
+                    'pedido_id': pedido.id,
+                    'estado_pago_actual': pedido.estado_pago
+                }, status=500)
+            
+            result = response.json()
+            flow_status = result.get('status')
+            flow_order = result.get('flowOrder')
+            commerce_order = result.get('commerceOrder')
+            
+            logger.info(f"✅ Flow API response: order={commerce_order}, status={flow_status}, flowOrder={flow_order}")
+            
+        elif pedido.referencia_pago:
+            # Verificar usando el flowOrder de la referencia
+            logger.info(f"🔍 Verificando pedido {pedido_id} usando flowOrder: {pedido.referencia_pago}")
+            
+            params = {
+                'apiKey': FLOW_API_KEY,
+                'flowOrder': pedido.referencia_pago,
+            }
+            params['s'] = flow_sign(params, FLOW_SECRET_KEY)
+            
+            url = f'{FLOW_API_URL}/payment/getStatusByFlowOrder'
+            response = http_requests.post(url, data=params)
+            
+            if response.status_code != 200:
+                logger.error(f"❌ Flow API error al verificar flowOrder: {response.status_code} - {response.text}")
+                return Response({
+                    'error': 'No se pudo obtener información del pago',
+                    'pedido_id': pedido.id,
+                    'estado_pago_actual': pedido.estado_pago
+                }, status=500)
+            
+            result = response.json()
+            flow_status = result.get('status')
+            flow_order = result.get('flowOrder')
+            
+        else:
+            # No hay token ni referencia de pago
             return Response({
                 'pedido_id': pedido.id,
                 'numero_pedido': pedido.numero_pedido,
                 'estado_pago': pedido.estado_pago,
-                'mensaje': 'Este pedido no tiene referencia de pago de Flow'
+                'mensaje': 'Este pedido no tiene referencia de pago de Flow ni token proporcionado'
             })
         
-        # Consultar el pago en Flow usando el flowOrder
-        params = {
-            'apiKey': FLOW_API_KEY,
-            'flowOrder': pedido.referencia_pago,
-        }
-        params['s'] = flow_sign(params, FLOW_SECRET_KEY)
-        
-        url = f'{FLOW_API_URL}/payment/getStatusByFlowOrder'
-        response = http_requests.post(url, data=params)
-        
-        if response.status_code != 200:
-            return Response({
-                'error': 'No se pudo obtener información del pago',
-                'pedido_id': pedido.id,
-                'estado_pago_actual': pedido.estado_pago
-            }, status=500)
-        
-        result = response.json()
-        flow_status = result.get('status')
         estado_pago_anterior = pedido.estado_pago
+        estado_anterior = pedido.estado
         
         # Sincronizar estado si es diferente
         actualizado = False
@@ -945,46 +984,53 @@ def verificar_estado_pago_flow(request, pedido_id):
             pedido.pagado = True
             pedido.estado_pago = 'aprobado'
             pedido.estado = 'confirmado'
+            pedido.referencia_pago = str(flow_order)
             actualizado = True
             
             SeguimientoPedido.objects.create(
                 pedido=pedido,
-                estado_anterior=pedido.estado,
+                estado_anterior=estado_anterior,
                 estado_nuevo='confirmado',
-                notas=f"Estado sincronizado desde Flow: APROBADO"
+                notas=f"Estado sincronizado desde Flow: APROBADO (verificación manual). Flow Order: {flow_order}"
             )
+            logger.info(f"✅ Pedido {pedido.numero_pedido} actualizado: {estado_pago_anterior} -> aprobado (verificación manual)")
             
         elif flow_status == 3 and pedido.estado_pago != 'rechazado':
             pedido.pagado = False
             pedido.estado_pago = 'rechazado'
+            pedido.referencia_pago = str(flow_order)
             actualizado = True
             
             SeguimientoPedido.objects.create(
                 pedido=pedido,
-                estado_anterior=pedido.estado,
-                estado_nuevo=pedido.estado,
-                notas=f"Estado sincronizado desde Flow: RECHAZADO"
+                estado_anterior=estado_anterior,
+                estado_nuevo=estado_anterior,
+                notas=f"Estado sincronizado desde Flow: RECHAZADO (verificación manual). Flow Order: {flow_order}"
             )
+            logger.warning(f"❌ Pedido {pedido.numero_pedido} actualizado: {estado_pago_anterior} -> rechazado (verificación manual)")
             
         elif flow_status == 4 and pedido.estado_pago != 'cancelado':
             pedido.pagado = False
             pedido.estado_pago = 'cancelado'
+            pedido.referencia_pago = str(flow_order)
             actualizado = True
             
             SeguimientoPedido.objects.create(
                 pedido=pedido,
-                estado_anterior=pedido.estado,
-                estado_nuevo=pedido.estado,
-                notas=f"Estado sincronizado desde Flow: CANCELADO/ANULADO"
+                estado_anterior=estado_anterior,
+                estado_nuevo=estado_anterior,
+                notas=f"Estado sincronizado desde Flow: CANCELADO/ANULADO (verificación manual). Flow Order: {flow_order}"
             )
+            logger.warning(f"🚫 Pedido {pedido.numero_pedido} actualizado: {estado_pago_anterior} -> cancelado (verificación manual)")
             
         elif flow_status == 1 and pedido.estado_pago != 'pendiente':
             pedido.estado_pago = 'pendiente'
+            pedido.referencia_pago = str(flow_order)
             actualizado = True
+            logger.info(f"⏳ Pedido {pedido.numero_pedido} actualizado: {estado_pago_anterior} -> pendiente (verificación manual)")
         
         if actualizado:
             pedido.save()
-            logger.info(f"Estado de pago actualizado para pedido {pedido.numero_pedido}: {estado_pago_anterior} -> {pedido.estado_pago}")
         
         # Mapear estado de Flow a texto legible
         flow_status_text = {
@@ -1012,5 +1058,6 @@ def verificar_estado_pago_flow(request, pedido_id):
         })
         
     except Exception as e:
-        logger.error(f"Error verificando estado de pago Flow: {str(e)}")
+        logger.error(f"❌ Error verificando estado de pago Flow: {str(e)}")
+        logger.exception(e)
         return Response({'error': str(e)}, status=500)

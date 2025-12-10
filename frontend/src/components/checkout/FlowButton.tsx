@@ -39,6 +39,10 @@ const FlowButton: React.FC<FlowButtonProps> = ({
     setError(null);
     
     try {
+      // IMPORTANTE: Limpiar localStorage de pagos anteriores ANTES de crear nuevo pedido
+      localStorage.removeItem('flow_token');
+      localStorage.removeItem('flow_order_id');
+      
       // Crear el pedido antes de iniciar el pago
       let orderId: string | number | undefined;
       if (onBeforePayment) {
