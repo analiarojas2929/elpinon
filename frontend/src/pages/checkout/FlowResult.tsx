@@ -88,8 +88,9 @@ const FlowResult: React.FC = () => {
     const verifyPayment = async () => {
       // Flow envía el token en la URL
       const token = searchParams.get('token') || localStorage.getItem('flow_token');
+      const flowOrderId = localStorage.getItem('flow_order_id');
 
-      if (!token) {
+      if (!token && !flowOrderId) {
         setStatus('error');
         setMessage('No se encontró información del pago.');
         setLoading(false);
@@ -97,121 +98,90 @@ const FlowResult: React.FC = () => {
       }
 
       try {
-        // Verificar estado del pago con el backend
-        const response = await api.post<FlowResult>('/pagos/flow/confirmar/', {
-          token: token
-        });
-        
-        console.log('Flow verify response:', response.data);
-        setPaymentInfo(response.data);
+        // ESTRATEGIA MEJORADA: Primero intentar verificación directa con token
+        let verificationSuccess = false;
 
-        // Flow status: 1=pendiente, 2=pagado, 3=rechazado, 4=anulado
-        if (response.data.status === 2) {
-          setStatus('success');
-          setMessage('¡Tu pago ha sido procesado exitosamente!');
-          clearCart();
-          localStorage.removeItem('flow_token');
-          localStorage.removeItem('flow_order_id');
-        } else if (response.data.status === 1) {
-          setStatus('pending');
-          setMessage('Tu pago está siendo procesado. Te notificaremos cuando se confirme.');
-        } else {
-          setStatus('error');
-          setMessage(response.data.status_text || 'El pago no fue completado.');
-        }
-      } catch (error: any) {
-        console.error('Error verificando pago Flow:', error);
-        console.error('Error response:', error.response?.data);
-        console.error('Error status:', error.response?.status);
-        
-        // Si el error es "No services available" (código 105), significa que el token ya fue usado
-        // Esto pasa cuando el pago ya fue procesado por el webhook
-        const errorData = error.response?.data || {};
-        const errorMessage = errorData.error || errorData.message || '';
-        const flowOrderId = localStorage.getItem('flow_order_id');
-        
-        console.log('Error message:', errorMessage);
-        console.log('Flow Order ID:', flowOrderId);
-        
-        // "No services available" significa que el token ya fue usado
-        // Esto es NORMAL - el webhook ya procesó el pago (o el token se consultó antes)
-        if (errorMessage.includes('No services available') || errorMessage.includes('105')) {
-          // Intentar obtener el estado del pedido directamente desde el backend
-          if (flowOrderId) {
-            try {
-              const pedidoResponse = await api.get(`/pedidos/pedidos-online/${flowOrderId}/`);
-              const pedido = pedidoResponse.data;
-              
-              console.log('📦 Pedido obtenido:', pedido);
-              console.log('📦 Estado pago:', pedido.estado_pago);
-              
-              // Si el pedido está pendiente, intentar verificar manualmente con Flow
-              if (pedido.estado_pago === 'pendiente') {
-                console.log('⚠️ Pedido pendiente, intentando verificar manualmente con Flow...');
-                
-                const flowToken = localStorage.getItem('flow_token');
-                if (flowToken) {
-                  try {
-                    // Llamar al endpoint de verificación manual que usa el token almacenado
-                    const verifyResponse = await api.get(`/pagos/flow/verificar-pedido/${flowOrderId}/`, {
-                      params: { token: flowToken }
-                    });
-                    
-                    console.log('✅ Verificación manual exitosa:', verifyResponse.data);
-                    
-                    // Recargar el pedido actualizado
-                    const updatedPedidoResponse = await api.get(`/pedidos/pedidos-online/${flowOrderId}/`);
-                    const updatedPedido = updatedPedidoResponse.data;
-                    
-                    if (updatedPedido.estado_pago === 'aprobado' || updatedPedido.pagado) {
-                      setStatus('success');
-                      setMessage('¡Tu pago ha sido procesado exitosamente!');
-                      clearCart();
-                      localStorage.removeItem('flow_token');
-                      localStorage.removeItem('flow_order_id');
-                      return;
-                    }
-                  } catch (verifyError: any) {
-                    console.error('Error en verificación manual:', verifyError);
-                    // Continuar con la lógica normal
-                  }
-                }
-                
-                // Si aún está pendiente después de verificar
-                setStatus('pending');
-                setMessage('Tu pago está siendo procesado. Te notificaremos cuando se confirme.');
-              } else if (pedido.estado_pago === 'aprobado' || pedido.pagado) {
-                setStatus('success');
-                setMessage('¡Tu pago ha sido procesado exitosamente!');
-                clearCart();
-                localStorage.removeItem('flow_token');
-                localStorage.removeItem('flow_order_id');
-              } else {
-                setStatus('error');
-                setMessage('El pago no pudo ser completado. Por favor contacta con soporte.');
-              }
-            } catch (pedidoError: any) {
-              console.error('Error obteniendo pedido:', pedidoError);
-              // Si no podemos obtener el pedido, asumir que está pendiente
+        if (token) {
+          try {
+            console.log('🔍 Intentando verificar con token Flow...');
+            const response = await api.post<FlowResult>('/pagos/flow/confirmar/', {
+              token: token
+            });
+            
+            console.log('✅ Flow verify response:', response.data);
+            setPaymentInfo(response.data);
+
+            // Flow status: 1=pendiente, 2=pagado, 3=rechazado, 4=anulado
+            if (response.data.status === 2) {
+              setStatus('success');
+              setMessage('¡Tu pago ha sido procesado exitosamente!');
+              clearCart();
+              localStorage.removeItem('flow_token');
+              localStorage.removeItem('flow_order_id');
+              verificationSuccess = true;
+            } else if (response.data.status === 1) {
               setStatus('pending');
-              setMessage('Tu pago está siendo verificado. Revisa tu correo para más detalles.');
+              setMessage('Tu pago está siendo procesado. Te notificaremos cuando se confirme.');
+              verificationSuccess = true;
+            } else {
+              setStatus('error');
+              setMessage(response.data.status_text || 'El pago no fue completado.');
+              verificationSuccess = true;
             }
-          } else {
-            // No tenemos el ID del pedido, mostrar como pendiente
-            setStatus('pending');
-            setMessage('Tu pago está siendo verificado. Revisa tu correo para confirmación.');
+          } catch (tokenError: any) {
+            console.log('⚠️ Error al verificar con token (probablemente ya fue usado):', tokenError.response?.data);
+            // No marcamos como error aún, intentaremos verificación manual
           }
-          clearCart();
-          localStorage.removeItem('flow_token');
-          localStorage.removeItem('flow_order_id');
-        } else if (error.response?.status === 400) {
-          // Error 400 - mostrar mensaje específico
-          setStatus('error');
-          setMessage(`Error al verificar pago: ${errorMessage || 'Solicitud inválida'}`);
-        } else {
-          setStatus('error');
-          setMessage(errorMessage || 'Error al verificar el estado del pago. Revisa tu correo para confirmar el estado.');
         }
+
+        // Si la verificación con token falló o no tenemos token, verificar manualmente
+        if (!verificationSuccess && flowOrderId) {
+          console.log('🔄 Verificación manual con pedido ID:', flowOrderId);
+          
+          try {
+            // Usar el endpoint de verificación manual que consulta Flow directamente
+            const verifyResponse = await api.get(`/pagos/flow/verificar-pedido/${flowOrderId}/`, {
+              params: token ? { token: token } : {}
+            });
+            
+            console.log('✅ Verificación manual exitosa:', verifyResponse.data);
+            
+            const estado = verifyResponse.data.estado_pago_actual;
+            
+            if (estado === 'aprobado' || verifyResponse.data.flow_status === 2) {
+              setStatus('success');
+              setMessage('¡Tu pago ha sido procesado exitosamente!');
+              clearCart();
+              localStorage.removeItem('flow_token');
+              localStorage.removeItem('flow_order_id');
+            } else if (estado === 'rechazado' || verifyResponse.data.flow_status === 3) {
+              setStatus('error');
+              setMessage('El pago fue rechazado. Por favor intenta nuevamente.');
+            } else if (estado === 'cancelado' || verifyResponse.data.flow_status === 4) {
+              setStatus('error');
+              setMessage('El pago fue cancelado.');
+            } else {
+              setStatus('pending');
+              setMessage('Tu pago está siendo procesado. Te notificaremos cuando se confirme.');
+            }
+            
+            verificationSuccess = true;
+          } catch (verifyError: any) {
+            console.error('❌ Error en verificación manual:', verifyError);
+            // Continuar al bloque de fallback
+          }
+        }
+
+        // Si todo falló, mostrar estado pendiente
+        if (!verificationSuccess) {
+          setStatus('pending');
+          setMessage('Tu pago está siendo verificado. Revisa tu correo para más detalles.');
+        }
+        
+      } catch (error: any) {
+        console.error('❌ Error inesperado en verificación:', error);
+        setStatus('pending');
+        setMessage('Tu pago está siendo verificado. Revisa tu correo para más detalles.');
       } finally {
         setLoading(false);
       }
@@ -380,11 +350,66 @@ const FlowResult: React.FC = () => {
         )}
 
         {status === 'pending' && (
-          <Alert severity="warning" sx={{ mb: 3, textAlign: 'left', borderRadius: '12px' }}>
-            <Typography variant="body2">
-              El pago está siendo procesado. Te enviaremos un correo cuando se confirme.
-            </Typography>
-          </Alert>
+          <>
+            <Alert severity="warning" sx={{ mb: 2, textAlign: 'left', borderRadius: '12px' }}>
+              <Typography variant="body2">
+                El pago está siendo procesado. Te enviaremos un correo cuando se confirme.
+              </Typography>
+            </Alert>
+            <Button
+              variant="outlined"
+              size="small"
+              color="warning"
+              onClick={async () => {
+                const flowOrderId = localStorage.getItem('flow_order_id');
+                const flowToken = localStorage.getItem('flow_token');
+                
+                if (!flowOrderId) {
+                  alert('No se encontró información del pedido');
+                  return;
+                }
+
+                try {
+                  setLoading(true);
+                  console.log('🔄 Verificando manualmente el pedido...');
+                  
+                  // Llamar al endpoint de verificación manual
+                  const response = await api.get(`/pagos/flow/verificar-pedido/${flowOrderId}/`, {
+                    params: flowToken ? { token: flowToken } : {}
+                  });
+                  
+                  console.log('✅ Resultado de verificación:', response.data);
+                  
+                  // Actualizar el estado según la respuesta
+                  const estado = response.data.estado_pago_actual;
+                  
+                  if (estado === 'aprobado' || response.data.flow_status === 2) {
+                    setStatus('success');
+                    setMessage('¡Tu pago ha sido procesado exitosamente!');
+                    clearCart();
+                    localStorage.removeItem('flow_token');
+                    localStorage.removeItem('flow_order_id');
+                  } else if (estado === 'rechazado' || response.data.flow_status === 3) {
+                    setStatus('error');
+                    setMessage('El pago fue rechazado. Por favor intenta nuevamente.');
+                  } else if (estado === 'cancelado' || response.data.flow_status === 4) {
+                    setStatus('error');
+                    setMessage('El pago fue cancelado.');
+                  } else {
+                    alert('El pago aún está pendiente. Por favor espera unos minutos.');
+                  }
+                } catch (error: any) {
+                  console.error('❌ Error verificando pago:', error);
+                  alert('Error al verificar el pago. Por favor intenta nuevamente.');
+                } finally {
+                  setLoading(false);
+                }
+              }}
+              sx={{ mb: 2, borderRadius: '8px' }}
+            >
+              🔄 Verificar Estado del Pago Ahora
+            </Button>
+          </>
         )}
 
         {/* Botones de acción */}

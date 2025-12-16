@@ -26,10 +26,16 @@ from .dashboard_stats import (
     dashboard_usuarios
 )
 from .views import api_root, health_check
+from .admin_tasks import cancelar_pedidos_abandonados_endpoint, verificar_pagos_pendientes_endpoint
 
 urlpatterns = [
     path('', api_root, name='api-root'),
     path('api/health/', health_check, name='health-check'),
+    
+    # Endpoints para tareas automáticas (cron jobs)
+    path('api/admin/cancelar-abandonados/', cancelar_pedidos_abandonados_endpoint, name='cancelar-abandonados'),
+    path('api/admin/verificar-pagos/', verificar_pagos_pendientes_endpoint, name='verificar-pagos'),
+    
     path('admin/', admin.site.urls),
     path('api/dashboard/stats/', dashboard_stats, name='dashboard-stats'),
     path('api/dashboard/productos/', dashboard_productos, name='dashboard-productos'),

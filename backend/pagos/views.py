@@ -1061,3 +1061,120 @@ def verificar_estado_pago_flow(request, pedido_id):
         logger.error(f"❌ Error verificando estado de pago Flow: {str(e)}")
         logger.exception(e)
         return Response({'error': str(e)}, status=500)
+
+
+def verificar_pedido_flow_interno(pedido):
+    """
+    Función interna para verificar un pedido con Flow (sin HTTP request/response).
+    Usada por tareas automáticas.
+    
+    Args:
+        pedido: Instancia de PedidoOnline
+        
+    Returns:
+        dict con resultado de la verificación
+    """
+    from pedidos.models import SeguimientoPedido
+    import requests as http_requests
+    
+    if not FLOW_API_KEY or not FLOW_SECRET_KEY:
+        return {
+            'error': 'Flow no está configurado',
+            'actualizado': False
+        }
+    
+    if not pedido.referencia_pago:
+        return {
+            'error': 'Pedido no tiene referencia de pago',
+            'actualizado': False
+        }
+    
+    try:
+        # Consultar Flow API
+        params = {
+            'apiKey': FLOW_API_KEY,
+            'flowOrder': pedido.referencia_pago,
+        }
+        params['s'] = flow_sign(params, FLOW_SECRET_KEY)
+        
+        url = f'{FLOW_API_URL}/payment/getStatusByFlowOrder'
+        response = http_requests.post(url, data=params, timeout=10)
+        
+        if response.status_code != 200:
+            return {
+                'error': f'Flow API error: {response.status_code}',
+                'actualizado': False
+            }
+        
+        result = response.json()
+        flow_status = result.get('status')
+        flow_order = result.get('flowOrder')
+        
+        estado_pago_anterior = pedido.estado_pago
+        estado_anterior = pedido.estado
+        actualizado = False
+        
+        # Flow status: 1=pendiente, 2=pagado, 3=rechazado, 4=anulado
+        if flow_status == 2 and pedido.estado_pago != 'aprobado':
+            pedido.pagado = True
+            pedido.estado_pago = 'aprobado'
+            pedido.estado = 'confirmado'
+            pedido.referencia_pago = str(flow_order)
+            actualizado = True
+            
+            SeguimientoPedido.objects.create(
+                pedido=pedido,
+                estado_anterior=estado_anterior,
+                estado_nuevo='confirmado',
+                notas=f"Estado sincronizado desde Flow: APROBADO (verificación automática). Flow Order: {flow_order}"
+            )
+            
+        elif flow_status == 3 and pedido.estado_pago != 'rechazado':
+            pedido.pagado = False
+            pedido.estado_pago = 'rechazado'
+            pedido.referencia_pago = str(flow_order)
+            actualizado = True
+            
+            SeguimientoPedido.objects.create(
+                pedido=pedido,
+                estado_anterior=estado_anterior,
+                estado_nuevo=estado_anterior,
+                notas=f"Estado sincronizado desde Flow: RECHAZADO (verificación automática). Flow Order: {flow_order}"
+            )
+            
+        elif flow_status == 4 and pedido.estado_pago != 'cancelado':
+            pedido.pagado = False
+            pedido.estado_pago = 'cancelado'
+            pedido.referencia_pago = str(flow_order)
+            actualizado = True
+            
+            SeguimientoPedido.objects.create(
+                pedido=pedido,
+                estado_anterior=estado_anterior,
+                estado_nuevo=estado_anterior,
+                notas=f"Estado sincronizado desde Flow: CANCELADO/ANULADO (verificación automática). Flow Order: {flow_order}"
+            )
+        
+        if actualizado:
+            pedido.save()
+        
+        flow_status_map = {
+            1: 'Pendiente',
+            2: 'Pagado',
+            3: 'Rechazado',
+            4: 'Anulado'
+        }
+        
+        return {
+            'actualizado': actualizado,
+            'estado_anterior': estado_pago_anterior,
+            'estado_nuevo': pedido.estado_pago,
+            'flow_status': flow_status,
+            'flow_status_text': flow_status_map.get(flow_status, 'Desconocido')
+        }
+        
+    except Exception as e:
+        return {
+            'error': str(e),
+            'actualizado': False
+        }
