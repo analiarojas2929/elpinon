@@ -265,13 +265,16 @@ def mercadopago_webhook(request):
                             )
                             logger.info(f"✅ Pedido {pedido.numero_pedido} - Pago APROBADO (estado_pago: aprobado, estado: confirmado)")
                             
-                            # Enviar email de confirmación al cliente
-                            try:
-                                from pedidos.emails import enviar_email_cambio_estado
-                                enviar_email_cambio_estado(pedido)
-                                logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
-                            except Exception as e:
-                                logger.error(f"Error enviando email de confirmación: {str(e)}")
+                            # Enviar email de confirmación al cliente SOLO si pago está aprobado
+                            if pedido.estado_pago == 'aprobado' and pedido.pagado:
+                                try:
+                                    from pedidos.emails import enviar_email_cambio_estado
+                                    enviar_email_cambio_estado(pedido)
+                                    logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
+                                except Exception as e:
+                                    logger.error(f"Error enviando email de confirmación: {str(e)}")
+                            else:
+                                logger.info(f"📧 Email NO enviado - Estado pago: {pedido.estado_pago}, Pagado: {pedido.pagado}")
                             
                         elif status == 'rejected' or status == 'cancelled':
                             # Pago rechazado o cancelado - marcar como rechazado/cancelado pero NO eliminar pedido
@@ -672,13 +675,16 @@ def flow_confirm_payment(request):
                         )
                         logger.info(f"✅ Pedido {pedido.numero_pedido} - Pago APROBADO via Flow (estado_pago: aprobado)")
                         
-                        # Enviar email de confirmación al cliente
-                        try:
-                            from pedidos.emails import enviar_email_cambio_estado
-                            enviar_email_cambio_estado(pedido)
-                            logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
-                        except Exception as e:
-                            logger.error(f"Error enviando email de confirmación: {str(e)}")
+                        # Enviar email de confirmación al cliente SOLO si pago está aprobado
+                        if pedido.estado_pago == 'aprobado' and pedido.pagado:
+                            try:
+                                from pedidos.emails import enviar_email_cambio_estado
+                                enviar_email_cambio_estado(pedido)
+                                logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
+                            except Exception as e:
+                                logger.error(f"Error enviando email de confirmación: {str(e)}")
+                        else:
+                            logger.info(f"📧 Email NO enviado - Estado pago: {pedido.estado_pago}, Pagado: {pedido.pagado}")
                         
                     elif flow_status == 3:  # Rechazado
                         pedido.pagado = False
@@ -816,13 +822,16 @@ def flow_webhook(request):
                         )
                         logger.info(f"✅ Pedido {pedido.numero_pedido} - Pago APROBADO via Flow (estado_pago: aprobado, estado: confirmado)")
                         
-                        # Enviar email de confirmación al cliente
-                        try:
-                            from pedidos.emails import enviar_email_cambio_estado
-                            enviar_email_cambio_estado(pedido)
-                            logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
-                        except Exception as e:
-                            logger.error(f"Error enviando email de confirmación: {str(e)}")
+                        # Enviar email de confirmación al cliente SOLO si pago está aprobado
+                        if pedido.estado_pago == 'aprobado' and pedido.pagado:
+                            try:
+                                from pedidos.emails import enviar_email_cambio_estado
+                                enviar_email_cambio_estado(pedido)
+                                logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
+                            except Exception as e:
+                                logger.error(f"Error enviando email de confirmación: {str(e)}")
+                        else:
+                            logger.info(f"📧 Email NO enviado - Estado pago: {pedido.estado_pago}, Pagado: {pedido.pagado}")
                         
                     elif flow_status == 3:  # Rechazado
                         pedido.pagado = False
@@ -1019,13 +1028,16 @@ def verificar_estado_pago_flow(request, pedido_id):
             )
             logger.info(f"✅ Pedido {pedido.numero_pedido} actualizado: {estado_pago_anterior} -> aprobado (verificación manual)")
             
-            # Enviar email de confirmación al cliente
-            try:
-                from pedidos.emails import enviar_email_cambio_estado
-                enviar_email_cambio_estado(pedido)
-                logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
-            except Exception as e:
-                logger.error(f"Error enviando email de confirmación: {str(e)}")
+            # Enviar email de confirmación al cliente SOLO si pago está aprobado
+            if pedido.estado_pago == 'aprobado' and pedido.pagado:
+                try:
+                    from pedidos.emails import enviar_email_cambio_estado
+                    enviar_email_cambio_estado(pedido)
+                    logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
+                except Exception as e:
+                    logger.error(f"Error enviando email de confirmación: {str(e)}")
+            else:
+                logger.info(f"📧 Email NO enviado - Estado pago: {pedido.estado_pago}, Pagado: {pedido.pagado}")
             
         elif flow_status == 3 and pedido.estado_pago != 'rechazado':
             pedido.pagado = False
