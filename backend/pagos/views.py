@@ -672,6 +672,14 @@ def flow_confirm_payment(request):
                         )
                         logger.info(f"✅ Pedido {pedido.numero_pedido} - Pago APROBADO via Flow (estado_pago: aprobado)")
                         
+                        # Enviar email de confirmación al cliente
+                        try:
+                            from pedidos.emails import enviar_email_cambio_estado
+                            enviar_email_cambio_estado(pedido)
+                            logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
+                        except Exception as e:
+                            logger.error(f"Error enviando email de confirmación: {str(e)}")
+                        
                     elif flow_status == 3:  # Rechazado
                         pedido.pagado = False
                         pedido.estado_pago = 'rechazado'
