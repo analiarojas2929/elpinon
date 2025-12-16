@@ -138,12 +138,19 @@ class PedidoOnlineViewSet(viewsets.ModelViewSet):
         """Guardar el pedido y enviar email de confirmación"""
         pedido = serializer.save()
         
-        # Enviar email de confirmación al cliente
-        try:
-            enviar_email_nuevo_pedido(pedido)
-        except Exception as e:
-            # No fallar la creación del pedido si el email falla
-            print(f"Error enviando email de confirmación de nuevo pedido: {str(e)}")
+        # Solo enviar email si NO es un pago online pendiente
+        # Para Flow/MercadoPago, el email se envía cuando se confirma el pago (webhook)
+        metodos_pago_online = ['flow', 'mercadopago']
+        
+        if pedido.metodo_pago not in metodos_pago_online:
+            # Pedidos con otros métodos (WhatsApp, efectivo, etc.) sí reciben email inmediato
+            try:
+                enviar_email_nuevo_pedido(pedido)
+            except Exception as e:
+                # No fallar la creación del pedido si el email falla
+                print(f"Error enviando email de confirmación de nuevo pedido: {str(e)}")
+        else:
+            print(f"📧 Email NO enviado para pedido {pedido.numero_pedido} - Método: {pedido.metodo_pago} - Se enviará cuando se confirme el pago")
     
     def get_queryset(self):
         queryset = super().get_queryset().select_related(
