@@ -15,18 +15,39 @@ export interface Comuna {
 
 // Obtener todas las regiones
 export const getRegiones = async (): Promise<Region[]> => {
-  const response = await api.get('/auth/regiones/');
-  // La API puede devolver { results: [...] } o directamente [...]
-  const data = response.data;
-  return Array.isArray(data) ? data : (data.results || []);
+  try {
+    const response = await api.get('/auth/regiones/?page_size=100');
+    const data = response.data;
+    
+    // La API puede devolver { results: [...] } o directamente [...]
+    const regiones = Array.isArray(data) ? data : (data.results || []);
+    
+    console.log('🗺️ Total regiones cargadas desde API:', regiones.length);
+    
+    return regiones;
+  } catch (error) {
+    console.error('❌ Error al cargar regiones:', error);
+    return [];
+  }
 };
 
-// Obtener todas las comunas
+// Obtener todas las comunas (sin paginación)
 export const getComunas = async (): Promise<Comuna[]> => {
-  const response = await api.get('/auth/comunas/');
-  // La API puede devolver { results: [...] } o directamente [...]
-  const data = response.data;
-  return Array.isArray(data) ? data : (data.results || []);
+  try {
+    // Usar page_size=1000 para obtener todas las comunas sin paginación
+    const response = await api.get('/auth/comunas/?page_size=1000');
+    const data = response.data;
+    
+    // La API puede devolver { results: [...] } o directamente [...]
+    const comunas = Array.isArray(data) ? data : (data.results || []);
+    
+    console.log('🌍 Total comunas cargadas desde API:', comunas.length);
+    
+    return comunas;
+  } catch (error) {
+    console.error('❌ Error al cargar comunas:', error);
+    return [];
+  }
 };
 
 // Obtener comunas por región
