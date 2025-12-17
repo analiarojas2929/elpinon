@@ -376,35 +376,19 @@ const CustomerAddresses: React.FC = () => {
       }
     }
     
-    // Formateo automático para teléfono chileno
+    // Validación mejorada para teléfono con prefijo +56 automático
     if (field === 'telefono') {
-      // Eliminar todo excepto números
-      const numbers = value.replace(/\D/g, '');
-      
-      // Si está vacío, permitir
-      if (numbers.length === 0) {
-        value = '';
-      } else if (numbers.startsWith('56')) {
-        // Si ya empieza con 56, formatear: +56 9 XXXX XXXX
-        const phoneNumbers = numbers.substring(2); // Quitar el 56
-        if (phoneNumbers.length === 0) {
-          value = '+56 ';
-        } else if (phoneNumbers.length <= 1) {
-          value = `+56 ${phoneNumbers}`;
-        } else if (phoneNumbers.length <= 5) {
-          value = `+56 ${phoneNumbers.substring(0, 1)} ${phoneNumbers.substring(1)}`;
-        } else {
-          value = `+56 ${phoneNumbers.substring(0, 1)} ${phoneNumbers.substring(1, 5)} ${phoneNumbers.substring(5, 9)}`;
-        }
-      } else {
-        // Si no empieza con 56, asumir que es número local (9XXXXXXXX)
-        if (numbers.length <= 1) {
-          value = `+56 ${numbers}`;
-        } else if (numbers.length <= 5) {
-          value = `+56 ${numbers.substring(0, 1)} ${numbers.substring(1)}`;
-        } else {
-          value = `+56 ${numbers.substring(0, 1)} ${numbers.substring(1, 5)} ${numbers.substring(5, 9)}`;
-        }
+      // Si está vacío o solo tiene +, establecer +56 9
+      if (value === '' || value === '+') {
+        value = '+56 9';
+      }
+      // Si no empieza con +56, agregarlo
+      if (!value.startsWith('+56')) {
+        value = '+56 9' + value.replace(/^\+?56\s?9?\s?/, '');
+      }
+      // Solo permitir números, espacios y el prefijo +56
+      if (!/^\+56\s?9?[0-9\s]*$/.test(value)) {
+        return; // No actualizar si no cumple el formato
       }
     }
     
@@ -613,8 +597,16 @@ const CustomerAddresses: React.FC = () => {
                 fullWidth
                 label="Número *"
                 value={formData.numero}
-                onChange={handleChange('numero')}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  // Solo permitir números y guiones
+                  if (/^[0-9\-]*$/.test(value)) {
+                    setFormData(prev => ({ ...prev, numero: value }));
+                  }
+                }}
                 placeholder="1234"
+                inputProps={{ maxLength: 10 }}
+                helperText="Solo números (ej: 1234 o 123-A)"
                 sx={textFieldStyles}
               />
             </Grid>
@@ -644,10 +636,25 @@ const CustomerAddresses: React.FC = () => {
                 label="Comuna *"
                 value={formData.comuna}
                 onChange={handleChange('comuna')}
-                SelectProps={{ native: true }}
+                SelectProps={{ 
+                  native: true,
+                  sx: {
+                    '& option': {
+                      padding: '8px 12px',
+                      fontSize: '0.95rem',
+                    }
+                  }
+                }}
                 InputLabelProps={{ shrink: true }}
                 disabled={!formData.region}
-                sx={textFieldStyles}
+                helperText={!formData.region ? 'Primero selecciona una región' : `${comunasFiltradas.length} comunas disponibles`}
+                sx={{
+                  ...textFieldStyles,
+                  '& select': {
+                    maxHeight: '200px',
+                    overflowY: 'auto',
+                  }
+                }}
               >
                 <option value="">Seleccione una comuna</option>
                 {comunasFiltradas.map((comuna) => (
@@ -670,21 +677,18 @@ const CustomerAddresses: React.FC = () => {
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 fullWidth
-                label="Código Postal"
-                value={formData.codigo_postal}
-                onChange={handleChange('codigo_postal')}
-                placeholder="8320000"
-                sx={textFieldStyles}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                fullWidth
                 label="Teléfono de contacto *"
                 value={formData.telefono}
                 onChange={handleChange('telefono')}
-                placeholder="+56 9 XXXX XXXX"
-                helperText="Formato: +56 9 XXXX XXXX"
+                onFocus={(e) => {
+                  // Si está vacío al hacer foco, poner +56 9
+                  if (!e.target.value || e.target.value === '') {
+                    setFormData(prev => ({ ...prev, telefono: '+56 9' }));
+                  }
+                }}
+                placeholder="+56 9 1234 5678"
+                helperText="Formato automático: +56 9 XXXX XXXX"
+                inputProps={{ maxLength: 16 }}
                 sx={{
                   ...textFieldStyles,
                   '& .MuiFormHelperText-root': {
