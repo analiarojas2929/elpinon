@@ -1069,7 +1069,7 @@ const Checkout: React.FC = () => {
             
             <List>
               {items.map((item, index) => (
-                <React.Fragment key={item.product.id}>
+                <React.Fragment key={`cart-item-${item.product.id}-${index}`}>
                   <ListItem>
                     <ListItemAvatar>
                       <Avatar
@@ -1087,7 +1087,7 @@ const Checkout: React.FC = () => {
                       {formatPrice(Number(item.product.precio_venta) * item.quantity)}
                     </Typography>
                   </ListItem>
-                  {index < items.length - 1 && <Divider />}
+                  {index < items.length - 1 && <Divider key={`divider-${index}`} />}
                 </React.Fragment>
               ))}
             </List>
@@ -1663,8 +1663,8 @@ const Checkout: React.FC = () => {
                 <Typography variant="subtitle1" sx={{ fontWeight: 'bold', mb: 2 }}>
                   📦 Productos ({getTotalItems()})
                 </Typography>
-                {items.slice(0, 3).map(item => (
-                  <Typography key={item.product.id} variant="body2" color="textSecondary">
+                {items.slice(0, 3).map((item, idx) => (
+                  <Typography key={`summary-item-${item.product.id}-${idx}`} variant="body2" color="textSecondary">
                     • {item.product.nombre} x{item.quantity}
                   </Typography>
                 ))}
@@ -1829,7 +1829,9 @@ const Checkout: React.FC = () => {
                 ))}
               </Stepper>
 
-              {renderStepContent(activeStep)}
+              <Box key={`step-content-${activeStep}`}>
+                {renderStepContent(activeStep)}
+              </Box>
 
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 4 }}>
                 <Button
