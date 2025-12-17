@@ -54,9 +54,9 @@ const FlowButton: React.FC<FlowButtonProps> = ({
 
       // Preparar datos del carrito para crear el pedido después
       const cartData = items.map(item => ({
-        producto_id: item.product.id,
-        cantidad: item.quantity,
-        precio_unitario: item.product.precio_venta,
+        id: item.product.id,
+        quantity: item.quantity,
+        precio: item.product.precio_venta,
       }));
 
       // Preparar descripción del pedido
