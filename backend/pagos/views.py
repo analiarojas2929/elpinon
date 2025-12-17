@@ -817,12 +817,96 @@ def flow_webhook(request):
             commerce_order = result.get('commerceOrder')
             amount = result.get('amount')
             flow_order = result.get('flowOrder')
+            optional_data_str = result.get('optional', '{}')
             
-            logger.info(f"Pago Flow webhook: order={commerce_order}, status={flow_status}, amount={amount}, flowOrder={flow_order}")
+            logger.info(f"🔔 Webhook Flow recibido: order={commerce_order}, status={flow_status}, amount={amount}, flowOrder={flow_order}")
+            logger.info(f"📦 Optional data: {optional_data_str}")
             
+            # Parsear datos opcionales
+            try:
+                import json
+                optional_data = json.loads(optional_data_str) if optional_data_str else {}
+                cart_data = optional_data.get('cart_data', [])
+                direccion_id = optional_data.get('direccion_id')
+                user_id = optional_data.get('user_id')
+                logger.info(f"📦 Parsed: cart_items={len(cart_data)}, direccion_id={direccion_id}, user_id={user_id}")
+            except json.JSONDecodeError as e:
+                logger.warning(f"⚠️ Error parseando optional data: {e}")
+                cart_data = []
+                direccion_id = None
+                user_id = None
+            
+            # Intentar encontrar pedido existente (por si acaso commerce_order es un ID numérico)
+            pedido = None
             if commerce_order:
                 try:
                     pedido = PedidoOnline.objects.get(id=int(commerce_order))
+                    logger.info(f"✅ Pedido existente encontrado: {pedido.numero_pedido}")
+                except (PedidoOnline.DoesNotExist, ValueError):
+                    logger.info(f"🆕 No existe pedido con ID {commerce_order}, se creará uno nuevo si pago aprobado")
+            
+            # Si el pago fue aprobado y no existe el pedido, crearlo
+            if flow_status == 2 and not pedido and cart_data and direccion_id and user_id:
+                try:
+                    from django.contrib.auth import get_user_model
+                    from auth_app.models import DireccionCliente
+                    from productos.models import Producto
+                    from pedidos.models import ItemPedido
+                    
+                    User = get_user_model()
+                    user = User.objects.get(id=user_id)
+                    direccion = DireccionCliente.objects.get(id=direccion_id, cliente=user)
+                    
+                    # Crear el pedido
+                    pedido = PedidoOnline.objects.create(
+                        cliente=user,
+                        direccion_entrega=direccion,
+                        total=amount,
+                        estado='confirmado',
+                        estado_pago='aprobado',
+                        pagado=True,
+                        metodo_pago='flow',
+                        referencia_pago=str(flow_order)
+                    )
+                    
+                    # Crear items del pedido
+                    for item in cart_data:
+                        try:
+                            producto = Producto.objects.get(id=item['id'])
+                            ItemPedido.objects.create(
+                                pedido=pedido,
+                                producto=producto,
+                                cantidad=item['quantity'],
+                                precio_unitario=item['precio']
+                            )
+                        except Producto.DoesNotExist:
+                            logger.warning(f"Producto {item['id']} no encontrado")
+                    
+                    # Crear seguimiento
+                    SeguimientoPedido.objects.create(
+                        pedido=pedido,
+                        estado_anterior='pendiente',
+                        estado_nuevo='confirmado',
+                        notas=f"Pedido creado automáticamente por webhook Flow. Flow Order: {flow_order}. Monto: ${amount}"
+                    )
+                    
+                    logger.info(f"🎉 Pedido {pedido.numero_pedido} CREADO exitosamente via webhook Flow")
+                    
+                    # Enviar email
+                    try:
+                        from pedidos.emails import enviar_email_cambio_estado
+                        enviar_email_cambio_estado(pedido)
+                        logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
+                    except Exception as e:
+                        logger.error(f"Error enviando email: {str(e)}")
+                        
+                except Exception as e:
+                    logger.error(f"❌ Error creando pedido desde webhook: {str(e)}")
+                    logger.exception(e)
+                    
+            # Si existe el pedido, actualizarlo
+            elif pedido:
+                try:
                     estado_anterior = pedido.estado
                     estado_pago_anterior = pedido.estado_pago
                     
@@ -908,12 +992,9 @@ def flow_webhook(request):
                         )
                         logger.warning(f"⚠️ Pedido {pedido.numero_pedido} - Estado de pago no reconocido: {flow_status}")
                         
-                except PedidoOnline.DoesNotExist:
-                    logger.warning(f"Pedido no encontrado: {commerce_order}")
-                except ValueError:
-                    logger.warning(f"Commerce order inválido: {commerce_order}")
                 except Exception as e:
-                    logger.error(f"Error actualizando pedido: {str(e)}")
+                    logger.error(f"❌ Error actualizando pedido existente: {str(e)}")
+                    logger.exception(e)
         
         return Response({'status': 'ok'})
         
