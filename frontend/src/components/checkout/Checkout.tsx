@@ -1972,8 +1972,16 @@ const Checkout: React.FC = () => {
                 fullWidth
                 label="Número *"
                 value={formDireccion.numero}
-                onChange={(e) => setFormDireccion({ ...formDireccion, numero: e.target.value })}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  // Solo permitir números y guiones
+                  if (/^[0-9\-]*$/.test(value)) {
+                    setFormDireccion({ ...formDireccion, numero: value });
+                  }
+                }}
                 placeholder="1234"
+                inputProps={{ maxLength: 10 }}
+                helperText="Solo números (ej: 1234 o 123-A)"
                 sx={textFieldStyles}
               />
             </Grid>
@@ -2005,10 +2013,25 @@ const Checkout: React.FC = () => {
                 label="Comuna *"
                 value={formDireccion.comuna}
                 onChange={(e) => setFormDireccion({ ...formDireccion, comuna: e.target.value })}
-                SelectProps={{ native: true }}
+                SelectProps={{ 
+                  native: true,
+                  sx: {
+                    '& option': {
+                      padding: '8px 12px',
+                      fontSize: '0.95rem',
+                    }
+                  }
+                }}
                 InputLabelProps={{ shrink: true }}
                 disabled={!formDireccion.region}
-                sx={textFieldStyles}
+                helperText={!formDireccion.region ? 'Primero selecciona una región' : `${comunasFiltradas.length} comunas disponibles`}
+                sx={{
+                  ...textFieldStyles,
+                  '& select': {
+                    maxHeight: '200px',
+                    overflowY: 'auto',
+                  }
+                }}
               >
                 <option value="">Seleccione una comuna</option>
                 {comunasFiltradas.map((comuna) => (
@@ -2033,9 +2056,30 @@ const Checkout: React.FC = () => {
                 fullWidth
                 label="Teléfono de contacto *"
                 value={formDireccion.telefono}
-                onChange={(e) => setFormDireccion({ ...formDireccion, telefono: e.target.value })}
-                placeholder="+56 9 XXXX XXXX"
-                helperText="Formato: +56 9 XXXX XXXX"
+                onChange={(e) => {
+                  let value = e.target.value;
+                  // Si está vacío o solo tiene +56, establecer +56 9
+                  if (value === '' || value === '+') {
+                    value = '+56 9';
+                  }
+                  // Si no empieza con +56, agregarlo
+                  if (!value.startsWith('+56')) {
+                    value = '+56 9' + value.replace(/^\+?56\s?9?\s?/, '');
+                  }
+                  // Solo permitir números, espacios y el prefijo +56
+                  if (/^\+56\s?9?[0-9\s]*$/.test(value)) {
+                    setFormDireccion({ ...formDireccion, telefono: value });
+                  }
+                }}
+                onFocus={(e) => {
+                  // Si está vacío al hacer foco, poner +56 9
+                  if (!e.target.value || e.target.value === '') {
+                    setFormDireccion({ ...formDireccion, telefono: '+56 9' });
+                  }
+                }}
+                placeholder="+56 9 1234 5678"
+                helperText="Formato automático: +56 9 XXXX XXXX"
+                inputProps={{ maxLength: 16 }}
                 sx={{
                   ...textFieldStyles,
                   '& .MuiFormHelperText-root': {
