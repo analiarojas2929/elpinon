@@ -849,18 +849,68 @@ def flow_webhook(request):
             if flow_status == 2 and not pedido and cart_data and direccion_id and user_id:
                 try:
                     from django.contrib.auth import get_user_model
-                    from auth_app.models import DireccionCliente
+                    from auth_app.models import Direccion as AuthDireccion
+                    from ventas.models import Cliente
                     from productos.models import Producto
-                    from pedidos.models import ItemPedido
+                    from pedidos.models import DetallePedidoOnline, DireccionEntrega, ConfiguracionDelivery
                     
                     User = get_user_model()
                     user = User.objects.get(id=user_id)
-                    direccion = DireccionCliente.objects.get(id=direccion_id, cliente=user)
+                    auth_direccion = AuthDireccion.objects.get(id=direccion_id, user=user)
+                    
+                    logger.info(f"📦 Webhook creando pedido para user: {user.email}, direccion: {auth_direccion.calle}")
+                    
+                    # Buscar o crear Cliente (igual que en el serializer)
+                    apellido = user.last_name if hasattr(user, 'last_name') else ''
+                    telefono = None
+                    rut = None
+                    if hasattr(user, 'profile'):
+                        telefono = user.profile.telefono
+                        rut = user.profile.rut
+                    
+                    cliente, created = Cliente.objects.get_or_create(
+                        email=user.email,
+                        defaults={
+                            'nombre': user.first_name or user.username,
+                            'apellido': apellido,
+                            'telefono': telefono or '',
+                            'ruc': rut or '',
+                        }
+                    )
+                    logger.info(f"{'✅ Cliente creado' if created else '✅ Cliente encontrado'}: {cliente.email}")
+                    
+                    # Buscar o crear DireccionEntrega (igual que en el serializer)
+                    direccion_entrega, created = DireccionEntrega.objects.get_or_create(
+                        cliente=cliente,
+                        nombre=auth_direccion.apodo or 'Dirección',
+                        direccion_linea1=f"{auth_direccion.calle} {auth_direccion.numero}",
+                        defaults={
+                            'direccion_linea2': auth_direccion.referencia,
+                            'ciudad': auth_direccion.ciudad,
+                            'distrito': auth_direccion.comuna,
+                            'codigo_postal': auth_direccion.codigo_postal or '',
+                            'telefono_contacto': auth_direccion.telefono,
+                            'referencia': auth_direccion.referencia or '',
+                            'es_predeterminada': auth_direccion.es_principal,
+                        }
+                    )
+                    logger.info(f"{'✅ DireccionEntrega creada' if created else '✅ DireccionEntrega encontrada'}: {direccion_entrega.id}")
+                    
+                    # Calcular subtotal y obtener costo de delivery
+                    subtotal = sum(float(item.get('precio', 0)) * int(item.get('quantity', 0)) for item in cart_data)
+                    try:
+                        config = ConfiguracionDelivery.objects.first()
+                        costo_delivery = float(config.costo_base) if config else 0
+                    except:
+                        costo_delivery = 0
                     
                     # Crear el pedido
                     pedido = PedidoOnline.objects.create(
-                        cliente=user,
-                        direccion_entrega=direccion,
+                        cliente=cliente,
+                        direccion_entrega=direccion_entrega,
+                        subtotal=subtotal,
+                        costo_delivery=costo_delivery,
+                        descuento=0,
                         total=amount,
                         estado='confirmado',
                         estado_pago='aprobado',
@@ -869,18 +919,23 @@ def flow_webhook(request):
                         referencia_pago=str(flow_order)
                     )
                     
+                    logger.info(f"✅ Pedido base creado: {pedido.numero_pedido}")
+                    
                     # Crear items del pedido
                     for item in cart_data:
                         try:
                             producto = Producto.objects.get(id=item['id'])
-                            ItemPedido.objects.create(
+                            DetallePedidoOnline.objects.create(
                                 pedido=pedido,
                                 producto=producto,
                                 cantidad=item['quantity'],
                                 precio_unitario=item['precio']
                             )
+                            logger.info(f"  ✅ Item agregado: {producto.nombre} x{item['quantity']}")
                         except Producto.DoesNotExist:
-                            logger.warning(f"Producto {item['id']} no encontrado")
+                            logger.warning(f"  ⚠️ Producto {item['id']} no encontrado")
+                        except Exception as e:
+                            logger.error(f"  ❌ Error agregando producto {item.get('id')}: {str(e)}")
                     
                     # Crear seguimiento
                     SeguimientoPedido.objects.create(
@@ -890,7 +945,7 @@ def flow_webhook(request):
                         notas=f"Pedido creado automáticamente por webhook Flow. Flow Order: {flow_order}. Monto: ${amount}"
                     )
                     
-                    logger.info(f"🎉 Pedido {pedido.numero_pedido} CREADO exitosamente via webhook Flow")
+                    logger.info(f"🎉 Pedido {pedido.numero_pedido} CREADO exitosamente via webhook Flow (ID: {pedido.id})")
                     
                     # Enviar email
                     try:
@@ -898,7 +953,7 @@ def flow_webhook(request):
                         enviar_email_cambio_estado(pedido)
                         logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
                     except Exception as e:
-                        logger.error(f"Error enviando email: {str(e)}")
+                        logger.error(f"❌ Error enviando email: {str(e)}")
                         
                 except Exception as e:
                     logger.error(f"❌ Error creando pedido desde webhook: {str(e)}")
