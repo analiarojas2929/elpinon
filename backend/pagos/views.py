@@ -38,7 +38,8 @@ def mercadopago_config(request):
 def create_preference(request):
     """
     Crea una preferencia de pago en MercadoPago.
-    El frontend envía los items y datos del pedido, el backend crea la preferencia segura.
+    El frontend envía los items, datos del carrito y dirección.
+    El pedido se creará DESPUÉS en el webhook cuando el pago sea aprobado.
     """
     if not sdk:
         return Response({
@@ -48,11 +49,15 @@ def create_preference(request):
     try:
         data = request.data
         items = data.get('items', [])
+        cart_data = data.get('cart_data', [])  # Datos del carrito para crear pedido después
+        direccion_id = data.get('direccion_id')
         payer_data = data.get('payer', {})
-        order_id = data.get('order_id')
         
         if not items:
             return Response({'error': 'Se requieren items para crear la preferencia'}, status=400)
+        
+        if not cart_data or not direccion_id:
+            return Response({'error': 'Se requieren datos del carrito y dirección'}, status=400)
         
         # Obtener URLs base del frontend - verificar múltiples fuentes
         frontend_url = os.getenv('FRONTEND_URL')
@@ -85,7 +90,11 @@ def create_preference(request):
                 'currency_id': 'CLP',
             })
         
-        # Construir preferencia
+        # Generar un reference único para este intento de pago
+        import time
+        external_reference = f'mp-{request.user.id}-{int(time.time())}'
+        
+        # Construir preferencia con metadata para crear el pedido después
         preference_data = {
             'items': mp_items,
             'payer': {
@@ -93,12 +102,19 @@ def create_preference(request):
                 'name': payer_data.get('name', request.user.first_name or request.user.username),
             },
             'back_urls': {
-                'success': f'{frontend_url}/checkout/success',
+                'success': f'{frontend_url}/checkout/mercadopago/resultado',
                 'failure': f'{frontend_url}/checkout/failure',
                 'pending': f'{frontend_url}/checkout/pending',
             },
-            'external_reference': str(order_id) if order_id else f'order-{request.user.id}-{os.urandom(4).hex()}',
+            'external_reference': external_reference,
             'statement_descriptor': 'El Piñón',
+            # IMPORTANTE: Guardar datos del carrito en metadata para crear el pedido en el webhook
+            'metadata': {
+                'user_id': request.user.id,
+                'user_email': request.user.email,
+                'direccion_id': direccion_id,
+                'cart_data': cart_data,
+            }
         }
         
         # Solo agregar auto_return si no es localhost (requiere HTTPS)
@@ -106,8 +122,7 @@ def create_preference(request):
             preference_data['auto_return'] = 'approved'
             preference_data['notification_url'] = f'{os.getenv("BACKEND_URL", "https://elpinon-production-f267.up.railway.app")}/api/pagos/webhook/'
         
-        logger.info(f"Creando preferencia MercadoPago con back_urls: success={preference_data['back_urls']['success']}, failure={preference_data['back_urls']['failure']}, pending={preference_data['back_urls']['pending']}")
-        logger.info(f"Auto return: {'enabled' if not is_localhost else 'disabled'} (is_localhost={is_localhost})")
+        logger.info(f"Creando preferencia MercadoPago - Usuario: {request.user.email}, Dirección: {direccion_id}, Items: {len(cart_data)}")
         
         # Crear preferencia usando el SDK
         preference_response = sdk.preference().create(preference_data)
@@ -120,7 +135,7 @@ def create_preference(request):
                 'detail': preference_response
             }, status=500)
         
-        logger.info(f"Preferencia creada exitosamente: {preference.get('id')}")
+        logger.info(f"✅ Preferencia creada: {preference.get('id')} - Referencia: {external_reference}")
         
         return Response({
             'preference_id': preference.get('id'),
@@ -208,8 +223,12 @@ def mercadopago_webhook(request):
     """
     Webhook para recibir notificaciones de MercadoPago.
     MercadoPago envía notificaciones cuando el estado de un pago cambia.
+    IMPORTANTE: Aquí se CREA el pedido cuando el pago es aprobado.
     """
-    from pedidos.models import PedidoOnline, SeguimientoPedido
+    from pedidos.models import PedidoOnline, SeguimientoPedido, ItemPedido
+    from auth_app.models import Cliente
+    from productos.models import Producto
+    from auth_app.models import Direccion
     
     try:
         data = request.data
@@ -228,104 +247,109 @@ def mercadopago_webhook(request):
                 status = payment.get('status')
                 external_reference = payment.get('external_reference')
                 transaction_amount = payment.get('transaction_amount')
+                additional_info = payment.get('additional_info', {})
+                metadata = additional_info.get('metadata', {}) if additional_info else {}
                 
-                logger.info(f"Pago {resource_id}: status={status}, order={external_reference}, amount={transaction_amount}")
+                logger.info(f"Pago {resource_id}: status={status}, reference={external_reference}, amount={transaction_amount}")
                 
-                # Actualizar el estado del pedido en la base de datos
-                if external_reference:
-                    # El external_reference puede ser el ID o el número de pedido
-                    pedido = None
-                    try:
-                        # Intentar buscar por ID numérico
-                        pedido_id = int(external_reference)
-                        pedido = PedidoOnline.objects.filter(id=pedido_id).first()
-                    except ValueError:
-                        # Si no es numérico, buscar por número de pedido
-                        pedido = PedidoOnline.objects.filter(numero_pedido=external_reference).first()
+                # Si el pago está aprobado, CREAR el pedido
+                if status == 'approved':
+                    # Verificar si ya existe un pedido con esta referencia
+                    pedido_existente = PedidoOnline.objects.filter(referencia_pago=str(resource_id)).first()
                     
-                    if pedido:
-                        estado_anterior = pedido.estado
-                        estado_pago_anterior = pedido.estado_pago
-                        
-                        if status == 'approved':
-                            # Pago aprobado - confirmar pedido
-                            pedido.pagado = True
-                            pedido.estado_pago = 'aprobado'
-                            pedido.estado = 'confirmado'
-                            pedido.metodo_pago = 'mercadopago'
-                            pedido.referencia_pago = str(resource_id)
-                            pedido.save()
+                    if pedido_existente:
+                        logger.warning(f"Ya existe un pedido con referencia de pago {resource_id}: {pedido_existente.numero_pedido}")
+                        return Response({'status': 'ok', 'mensaje': 'Pedido ya procesado'})
+                    
+                    # Obtener datos del carrito de los metadata
+                    cart_data = metadata.get('cart_data', [])
+                    direccion_id = metadata.get('direccion_id')
+                    user_id = metadata.get('user_id')
+                    
+                    if not cart_data or not direccion_id or not user_id:
+                        logger.error(f"Faltan datos en metadata: cart_data={bool(cart_data)}, direccion_id={direccion_id}, user_id={user_id}")
+                        return Response({'error': 'Datos incompletos en metadata'}, status=400)
+                    
+                    # Obtener cliente, dirección
+                    from django.contrib.auth import get_user_model
+                    User = get_user_model()
+                    user = User.objects.filter(id=user_id).first()
+                    
+                    if not user:
+                        logger.error(f"Usuario no encontrado: {user_id}")
+                        return Response({'error': 'Usuario no encontrado'}, status=404)
+                    
+                    cliente = Cliente.objects.filter(email=user.email).first()
+                    if not cliente:
+                        logger.error(f"Cliente no encontrado para email: {user.email}")
+                        return Response({'error': 'Cliente no encontrado'}, status=404)
+                    
+                    direccion = Direccion.objects.filter(id=direccion_id, cliente=cliente).first()
+                    if not direccion:
+                        logger.error(f"Dirección no encontrada: {direccion_id}")
+                        return Response({'error': 'Dirección no encontrada'}, status=404)
+                    
+                    # CREAR EL PEDIDO
+                    pedido = PedidoOnline.objects.create(
+                        cliente=cliente,
+                        direccion=direccion,
+                        estado='confirmado',  # Ya está confirmado porque el pago fue aprobado
+                        estado_pago='aprobado',
+                        pagado=True,
+                        metodo_pago='mercadopago',
+                        referencia_pago=str(resource_id),
+                        total=transaction_amount,
+                        notas_cliente='Pago procesado con MercadoPago',
+                    )
+                    
+                    # Crear items del pedido
+                    subtotal_calculado = 0
+                    for item_data in cart_data:
+                        producto = Producto.objects.filter(id=item_data.get('producto_id')).first()
+                        if producto:
+                            cantidad = item_data.get('cantidad', 1)
+                            precio_unitario = item_data.get('precio_unitario', producto.precio_venta)
                             
-                            # Crear seguimiento
-                            SeguimientoPedido.objects.create(
+                            ItemPedido.objects.create(
                                 pedido=pedido,
-                                estado_anterior=estado_anterior,
-                                estado_nuevo='confirmado',
-                                notas=f"Pago APROBADO via MercadoPago. ID Pago: {resource_id}. Monto: ${transaction_amount}"
+                                producto=producto,
+                                cantidad=cantidad,
+                                precio_unitario=precio_unitario
                             )
-                            logger.info(f"✅ Pedido {pedido.numero_pedido} - Pago APROBADO (estado_pago: aprobado, estado: confirmado)")
                             
-                            # Enviar email de confirmación al cliente SOLO si pago está aprobado
-                            if pedido.estado_pago == 'aprobado' and pedido.pagado:
-                                try:
-                                    from pedidos.emails import enviar_email_cambio_estado
-                                    enviar_email_cambio_estado(pedido)
-                                    logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
-                                except Exception as e:
-                                    logger.error(f"Error enviando email de confirmación: {str(e)}")
-                            else:
-                                logger.info(f"📧 Email NO enviado - Estado pago: {pedido.estado_pago}, Pagado: {pedido.pagado}")
-                            
-                        elif status == 'rejected' or status == 'cancelled':
-                            # Pago rechazado o cancelado - marcar como rechazado/cancelado pero NO eliminar pedido
-                            pedido.pagado = False
-                            pedido.estado_pago = 'rechazado' if status == 'rejected' else 'cancelado'
-                            pedido.referencia_pago = str(resource_id)
-                            # NO cambiar el estado del pedido, mantenerlo como estaba (probablemente 'pendiente')
-                            pedido.save()
-                            
-                            SeguimientoPedido.objects.create(
-                                pedido=pedido,
-                                estado_anterior=estado_anterior,
-                                estado_nuevo=estado_anterior,  # Estado del pedido no cambia
-                                notas=f"Pago {'RECHAZADO' if status == 'rejected' else 'CANCELADO'} via MercadoPago. ID Pago: {resource_id}. Detalle: {payment.get('status_detail', 'N/A')}"
-                            )
-                            logger.warning(f"❌ Pedido {pedido.numero_pedido} - Pago {'RECHAZADO' if status == 'rejected' else 'CANCELADO'} (estado_pago: {pedido.estado_pago})")
-                            
-                        elif status == 'in_process' or status == 'pending':
-                            # Pago en proceso o pendiente - mantener como pendiente
-                            pedido.pagado = False
-                            pedido.estado_pago = 'pendiente'
-                            pedido.referencia_pago = str(resource_id)
-                            pedido.save()
-                            
-                            SeguimientoPedido.objects.create(
-                                pedido=pedido,
-                                estado_anterior=estado_anterior,
-                                estado_nuevo=estado_anterior,
-                                notas=f"Pago en proceso/pendiente via MercadoPago. ID Pago: {resource_id}. Estado: {status}. Detalle: {payment.get('status_detail', 'N/A')}"
-                            )
-                            logger.info(f"⏳ Pedido {pedido.numero_pedido} - Pago PENDIENTE (estado_pago: pendiente)")
-                        
-                        else:
-                            # Estado no reconocido - registrar en seguimiento
-                            pedido.referencia_pago = str(resource_id)
-                            pedido.save()
-                            
-                            SeguimientoPedido.objects.create(
-                                pedido=pedido,
-                                estado_anterior=estado_anterior,
-                                estado_nuevo=estado_anterior,
-                                notas=f"Estado de pago no reconocido: {status}. ID Pago: {resource_id}"
-                            )
-                            logger.warning(f"⚠️ Pedido {pedido.numero_pedido} - Estado de pago no reconocido: {status}")
-                    else:
-                        logger.warning(f"No se encontró pedido con referencia: {external_reference}")
+                            subtotal_calculado += precio_unitario * cantidad
+                    
+                    # Actualizar total del pedido
+                    pedido.subtotal = subtotal_calculado
+                    pedido.total = subtotal_calculado  # Agregar cálculo de envío si es necesario
+                    pedido.save()
+                    
+                    # Crear seguimiento
+                    SeguimientoPedido.objects.create(
+                        pedido=pedido,
+                        estado_anterior='pendiente',
+                        estado_nuevo='confirmado',
+                        notas=f"✅ Pedido creado automáticamente - Pago APROBADO via MercadoPago. ID Pago: {resource_id}. Monto: ${transaction_amount}"
+                    )
+                    
+                    logger.info(f"✅ Pedido {pedido.numero_pedido} CREADO - Pago APROBADO (ID: {resource_id}, Monto: ${transaction_amount})")
+                    
+                    # Enviar email de confirmación
+                    try:
+                        from pedidos.emails import enviar_email_cambio_estado
+                        enviar_email_cambio_estado(pedido)
+                        logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
+                    except Exception as e:
+                        logger.error(f"Error enviando email de confirmación: {str(e)}")
+                
+                # Si el pago NO fue aprobado, no crear pedido (no quedan pedidos pendientes)
+                elif status in ['rejected', 'cancelled', 'in_process', 'pending']:
+                    logger.info(f"⚠️ Pago {resource_id} con estado {status} - NO se crea pedido")
         
         return Response({'status': 'ok'})
         
     except Exception as e:
-        logger.error(f"Error en webhook: {str(e)}")
+        logger.error(f"Error en webhook: {str(e)}", exc_info=True)
         return Response({'error': str(e)}, status=500)
 
 
@@ -498,9 +522,11 @@ def flow_sign(params, secret_key):
 def flow_create_payment(request):
     """
     Crea un pago en Flow.cl
+    El pedido se creará DESPUÉS en el webhook cuando el pago sea confirmado.
     Documentación: https://www.flow.cl/docs/api.html
     """
     import requests as http_requests
+    import json
     
     if not FLOW_API_KEY or not FLOW_SECRET_KEY:
         return Response({
@@ -516,26 +542,43 @@ def flow_create_payment(request):
         data = request.data
         amount = int(data.get('amount', 0))
         subject = data.get('subject', 'Pago El Piñón')
-        order_id = str(data.get('order_id', ''))
+        cart_data = data.get('cart_data', [])
+        direccion_id = data.get('direccion_id')
         payer_email = data.get('payer_email', request.user.email)
         return_url = data.get('return_url', '')
         
         if amount <= 0:
             return Response({'error': 'El monto debe ser mayor a 0'}, status=400)
         
+        if not cart_data or not direccion_id:
+            return Response({'error': 'Se requieren datos del carrito y dirección'}, status=400)
+        
         # Construir URL de confirmación
         backend_url = os.getenv('BACKEND_URL', 'https://elpinon-production-f267.up.railway.app')
+        
+        # Generar un reference único para este intento de pago
+        import time
+        commerce_order = f'flow-{request.user.id}-{int(time.time())}'
+        
+        # Guardar metadata en optional (Flow permite enviar datos opcionales)
+        optional_data = json.dumps({
+            'user_id': request.user.id,
+            'user_email': request.user.email,
+            'direccion_id': direccion_id,
+            'cart_data': cart_data,
+        })
         
         # Parámetros para crear el pago
         params = {
             'apiKey': FLOW_API_KEY,
-            'commerceOrder': order_id,
+            'commerceOrder': commerce_order,
             'subject': subject,
             'currency': 'CLP',
             'amount': str(amount),
             'email': payer_email,
             'urlConfirmation': f'{backend_url}/api/pagos/flow/webhook/',
             'urlReturn': return_url,
+            'optional': optional_data,  # Guardar datos para crear pedido después
         }
         
         # Generar firma
@@ -544,11 +587,13 @@ def flow_create_payment(request):
         # Crear la petición a Flow
         url = f'{FLOW_API_URL}/payment/create'
         
+        logger.info(f"Creando pago Flow - Usuario: {request.user.email}, Dirección: {direccion_id}, Items: {len(cart_data)}")
+        
         response = http_requests.post(url, data=params)
         
         if response.status_code in [200, 201]:
             result = response.json()
-            logger.info(f"Pago Flow creado: {result.get('flowOrder')}")
+            logger.info(f"✅ Pago Flow creado: {result.get('flowOrder')} - Referencia: {commerce_order}")
             
             return Response({
                 'token': result.get('token'),
@@ -675,17 +720,6 @@ def flow_confirm_payment(request):
                         )
                         logger.info(f"✅ Pedido {pedido.numero_pedido} - Pago APROBADO via Flow (estado_pago: aprobado)")
                         
-                        # Enviar email de confirmación al cliente SOLO si pago está aprobado
-                        if pedido.estado_pago == 'aprobado' and pedido.pagado:
-                            try:
-                                from pedidos.emails import enviar_email_cambio_estado
-                                enviar_email_cambio_estado(pedido)
-                                logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
-                            except Exception as e:
-                                logger.error(f"Error enviando email de confirmación: {str(e)}")
-                        else:
-                            logger.info(f"📧 Email NO enviado - Estado pago: {pedido.estado_pago}, Pagado: {pedido.pagado}")
-                        
                     elif flow_status == 3:  # Rechazado
                         pedido.pagado = False
                         pedido.estado_pago = 'rechazado'
@@ -763,9 +797,13 @@ def flow_webhook(request):
     """
     Webhook para recibir notificaciones de Flow.
     Flow envía notificaciones cuando el pago cambia de estado.
+    IMPORTANTE: Aquí se CREA el pedido cuando el pago es pagado (status=2).
     """
-    from pedidos.models import PedidoOnline, SeguimientoPedido
+    from pedidos.models import PedidoOnline, SeguimientoPedido, ItemPedido
+    from auth_app.models import Cliente, Direccion
+    from productos.models import Producto
     import requests as http_requests
+    import json
     
     try:
         # Flow envía el token en el webhook
@@ -796,107 +834,114 @@ def flow_webhook(request):
             commerce_order = result.get('commerceOrder')
             amount = result.get('amount')
             flow_order = result.get('flowOrder')
+            optional_data = result.get('optional', '{}')
             
             logger.info(f"Pago Flow webhook: order={commerce_order}, status={flow_status}, amount={amount}, flowOrder={flow_order}")
             
-            if commerce_order:
+            # Flow status: 1=pendiente, 2=pagado, 3=rechazado, 4=anulado
+            if flow_status == 2:  # PAGADO - CREAR EL PEDIDO
+                # Verificar si ya existe un pedido con esta referencia
+                pedido_existente = PedidoOnline.objects.filter(referencia_pago=str(flow_order)).first()
+                
+                if pedido_existente:
+                    logger.warning(f"Ya existe un pedido con referencia Flow {flow_order}: {pedido_existente.numero_pedido}")
+                    return Response({'status': 'ok', 'mensaje': 'Pedido ya procesado'})
+                
+                # Parsear datos opcionales
                 try:
-                    pedido = PedidoOnline.objects.get(id=int(commerce_order))
-                    estado_anterior = pedido.estado
-                    estado_pago_anterior = pedido.estado_pago
-                    
-                    # Flow status: 1=pendiente, 2=pagado, 3=rechazado, 4=anulado
-                    if flow_status == 2:  # Pagado
-                        pedido.pagado = True
-                        pedido.estado_pago = 'aprobado'
-                        pedido.estado = 'confirmado'
-                        pedido.metodo_pago = 'flow'
-                        pedido.referencia_pago = str(flow_order)
-                        pedido.save()
+                    metadata = json.loads(optional_data)
+                except:
+                    metadata = {}
+                
+                cart_data = metadata.get('cart_data', [])
+                direccion_id = metadata.get('direccion_id')
+                user_id = metadata.get('user_id')
+                
+                if not cart_data or not direccion_id or not user_id:
+                    logger.error(f"Faltan datos en optional: cart_data={bool(cart_data)}, direccion_id={direccion_id}, user_id={user_id}")
+                    return Response({'error': 'Datos incompletos en optional'}, status=400)
+                
+                # Obtener cliente, dirección
+                from django.contrib.auth import get_user_model
+                User = get_user_model()
+                user = User.objects.filter(id=user_id).first()
+                
+                if not user:
+                    logger.error(f"Usuario no encontrado: {user_id}")
+                    return Response({'error': 'Usuario no encontrado'}, status=404)
+                
+                cliente = Cliente.objects.filter(email=user.email).first()
+                if not cliente:
+                    logger.error(f"Cliente no encontrado para email: {user.email}")
+                    return Response({'error': 'Cliente no encontrado'}, status=404)
+                
+                direccion = Direccion.objects.filter(id=direccion_id, cliente=cliente).first()
+                if not direccion:
+                    logger.error(f"Dirección no encontrada: {direccion_id}")
+                    return Response({'error': 'Dirección no encontrada'}, status=404)
+                
+                # CREAR EL PEDIDO
+                pedido = PedidoOnline.objects.create(
+                    cliente=cliente,
+                    direccion=direccion,
+                    estado='confirmado',  # Ya está confirmado porque el pago fue aprobado
+                    estado_pago='aprobado',
+                    pagado=True,
+                    metodo_pago='flow',
+                    referencia_pago=str(flow_order),
+                    total=amount,
+                    notas_cliente='Pago procesado con Flow',
+                )
+                
+                # Crear items del pedido
+                subtotal_calculado = 0
+                for item_data in cart_data:
+                    producto = Producto.objects.filter(id=item_data.get('producto_id')).first()
+                    if producto:
+                        cantidad = item_data.get('cantidad', 1)
+                        precio_unitario = item_data.get('precio_unitario', producto.precio_venta)
                         
-                        SeguimientoPedido.objects.create(
+                        ItemPedido.objects.create(
                             pedido=pedido,
-                            estado_anterior=estado_anterior,
-                            estado_nuevo='confirmado',
-                            notas=f"Pago APROBADO via Flow.cl. Flow Order: {flow_order}. Monto: ${amount}"
+                            producto=producto,
+                            cantidad=cantidad,
+                            precio_unitario=precio_unitario
                         )
-                        logger.info(f"✅ Pedido {pedido.numero_pedido} - Pago APROBADO via Flow (estado_pago: aprobado, estado: confirmado)")
                         
-                        # Enviar email de confirmación al cliente SOLO si pago está aprobado
-                        if pedido.estado_pago == 'aprobado' and pedido.pagado:
-                            try:
-                                from pedidos.emails import enviar_email_cambio_estado
-                                enviar_email_cambio_estado(pedido)
-                                logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
-                            except Exception as e:
-                                logger.error(f"Error enviando email de confirmación: {str(e)}")
-                        else:
-                            logger.info(f"📧 Email NO enviado - Estado pago: {pedido.estado_pago}, Pagado: {pedido.pagado}")
-                        
-                    elif flow_status == 3:  # Rechazado
-                        pedido.pagado = False
-                        pedido.estado_pago = 'rechazado'
-                        pedido.referencia_pago = str(flow_order)
-                        pedido.save()
-                        
-                        SeguimientoPedido.objects.create(
-                            pedido=pedido,
-                            estado_anterior=estado_anterior,
-                            estado_nuevo=estado_anterior,
-                            notas=f"Pago RECHAZADO via Flow.cl. Flow Order: {flow_order}"
-                        )
-                        logger.warning(f"❌ Pedido {pedido.numero_pedido} - Pago RECHAZADO via Flow (estado_pago: rechazado)")
-                        
-                    elif flow_status == 4:  # Anulado
-                        pedido.pagado = False
-                        pedido.estado_pago = 'cancelado'
-                        pedido.referencia_pago = str(flow_order)
-                        pedido.save()
-                        
-                        SeguimientoPedido.objects.create(
-                            pedido=pedido,
-                            estado_anterior=estado_anterior,
-                            estado_nuevo=estado_anterior,
-                            notas=f"Pago CANCELADO/ANULADO via Flow.cl. Flow Order: {flow_order}"
-                        )
-                        logger.warning(f"🚫 Pedido {pedido.numero_pedido} - Pago CANCELADO via Flow (estado_pago: cancelado)")
-                        
-                    elif flow_status == 1:  # Pendiente
-                        pedido.estado_pago = 'pendiente'
-                        pedido.referencia_pago = str(flow_order)
-                        pedido.save()
-                        
-                        SeguimientoPedido.objects.create(
-                            pedido=pedido,
-                            estado_anterior=estado_anterior,
-                            estado_nuevo=estado_anterior,
-                            notas=f"Pago en proceso/pendiente via Flow.cl. Flow Order: {flow_order}. Estado: {flow_status}"
-                        )
-                        logger.info(f"⏳ Pedido {pedido.numero_pedido} - Pago PENDIENTE via Flow (estado_pago: pendiente)")
-                    
-                    else:
-                        # Estado no reconocido
-                        pedido.referencia_pago = str(flow_order)
-                        pedido.save()
-                        
-                        SeguimientoPedido.objects.create(
-                            pedido=pedido,
-                            estado_anterior=estado_anterior,
-                            estado_nuevo=estado_anterior,
-                            notas=f"Estado de pago no reconocido: {flow_status}. Flow Order: {flow_order}"
-                        )
-                        logger.warning(f"⚠️ Pedido {pedido.numero_pedido} - Estado de pago no reconocido: {flow_status}")
-                        
-                except PedidoOnline.DoesNotExist:
-                    logger.warning(f"Pedido no encontrado: {commerce_order}")
-                except ValueError:
-                    logger.warning(f"Commerce order inválido: {commerce_order}")
+                        subtotal_calculado += precio_unitario * cantidad
+                
+                # Actualizar total del pedido
+                pedido.subtotal = subtotal_calculado
+                pedido.total = subtotal_calculado
+                pedido.save()
+                
+                # Crear seguimiento
+                SeguimientoPedido.objects.create(
+                    pedido=pedido,
+                    estado_anterior='pendiente',
+                    estado_nuevo='confirmado',
+                    notas=f"✅ Pedido creado automáticamente - Pago APROBADO via Flow. Flow Order: {flow_order}. Monto: ${amount}"
+                )
+                
+                logger.info(f"✅ Pedido {pedido.numero_pedido} CREADO - Pago APROBADO via Flow (ID: {flow_order}, Monto: ${amount})")
+                
+                # Enviar email de confirmación
+                try:
+                    from pedidos.emails import enviar_email_cambio_estado
+                    enviar_email_cambio_estado(pedido)
+                    logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
                 except Exception as e:
-                    logger.error(f"Error actualizando pedido: {str(e)}")
+                    logger.error(f"Error enviando email de confirmación: {str(e)}")
+            
+            # Si el pago NO fue pagado, no crear pedido (no quedan pedidos pendientes)
+            elif flow_status in [1, 3, 4]:  # pendiente, rechazado, anulado
+                logger.info(f"⚠️ Pago Flow {flow_order} con estado {flow_status} - NO se crea pedido")
         
         return Response({'status': 'ok'})
         
     except Exception as e:
+        logger.error(f"Error en webhook Flow: {str(e)}", exc_info=True)
+        return Response({'error': str(e)}, status=500)
         logger.error(f"Error en webhook Flow: {str(e)}")
         return Response({'error': str(e)}, status=500)
 
@@ -1028,16 +1073,13 @@ def verificar_estado_pago_flow(request, pedido_id):
             )
             logger.info(f"✅ Pedido {pedido.numero_pedido} actualizado: {estado_pago_anterior} -> aprobado (verificación manual)")
             
-            # Enviar email de confirmación al cliente SOLO si pago está aprobado
-            if pedido.estado_pago == 'aprobado' and pedido.pagado:
-                try:
-                    from pedidos.emails import enviar_email_cambio_estado
-                    enviar_email_cambio_estado(pedido)
-                    logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
-                except Exception as e:
-                    logger.error(f"Error enviando email de confirmación: {str(e)}")
-            else:
-                logger.info(f"📧 Email NO enviado - Estado pago: {pedido.estado_pago}, Pagado: {pedido.pagado}")
+            # Enviar email de confirmación al cliente
+            try:
+                from pedidos.emails import enviar_email_cambio_estado
+                enviar_email_cambio_estado(pedido)
+                logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
+            except Exception as e:
+                logger.error(f"Error enviando email de confirmación: {str(e)}")
             
         elif flow_status == 3 and pedido.estado_pago != 'rechazado':
             pedido.pagado = False

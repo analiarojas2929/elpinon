@@ -129,12 +129,7 @@ const FlowResult: React.FC = () => {
               verificationSuccess = true;
             }
           } catch (tokenError: any) {
-            console.log('⚠️ Error al verificar con token:', tokenError.response?.data);
-            console.log('Detalle del error:', {
-              status: tokenError.response?.status,
-              message: tokenError.message,
-              data: tokenError.response?.data
-            });
+            console.log('⚠️ Error al verificar con token (probablemente ya fue usado):', tokenError.response?.data);
             // No marcamos como error aún, intentaremos verificación manual
           }
         }
@@ -173,54 +168,20 @@ const FlowResult: React.FC = () => {
             verificationSuccess = true;
           } catch (verifyError: any) {
             console.error('❌ Error en verificación manual:', verifyError);
-            console.error('Detalle completo del error:', {
-              status: verifyError.response?.status,
-              statusText: verifyError.response?.statusText,
-              data: verifyError.response?.data,
-              message: verifyError.message
-            });
-            
-            // Si hay un error específico, mostrarlo
-            const errorMessage = verifyError.response?.data?.error || verifyError.message;
-            console.error('Mensaje de error:', errorMessage);
-            
             // Continuar al bloque de fallback
           }
         }
 
-        // Si todo falló, mostrar estado pendiente con más detalles
+        // Si todo falló, mostrar estado pendiente
         if (!verificationSuccess) {
-          console.warn('⚠️ Todas las estrategias de verificación fallaron');
-          console.log('Token disponible:', !!token);
-          console.log('Flow Order ID disponible:', !!flowOrderId);
-          
           setStatus('pending');
-          setMessage('Tu pago está siendo verificado. Revisa tu correo para más detalles o contacta a soporte.');
+          setMessage('Tu pago está siendo verificado. Revisa tu correo para más detalles.');
         }
         
       } catch (error: any) {
         console.error('❌ Error inesperado en verificación:', error);
-        console.error('Detalle del error:', {
-          name: error.name,
-          message: error.message,
-          response: error.response?.data,
-          status: error.response?.status
-        });
-        
-        // Mostrar mensaje más específico según el tipo de error
-        if (error.response?.status === 404) {
-          setStatus('error');
-          setMessage('No se encontró información del pedido. Por favor contacta a soporte.');
-        } else if (error.response?.status === 403) {
-          setStatus('error');
-          setMessage('No tienes permiso para verificar este pedido.');
-        } else if (error.response?.status >= 500) {
-          setStatus('error');
-          setMessage('Error del servidor al verificar el pago. Por favor intenta nuevamente en unos minutos.');
-        } else {
-          setStatus('pending');
-          setMessage('Tu pago está siendo verificado. Revisa tu correo para más detalles.');
-        }
+        setStatus('pending');
+        setMessage('Tu pago está siendo verificado. Revisa tu correo para más detalles.');
       } finally {
         setLoading(false);
       }

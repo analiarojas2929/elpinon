@@ -805,48 +805,8 @@ const Checkout: React.FC = () => {
     setActiveStep((prevStep) => prevStep - 1);
   };
 
-  // Función genérica para crear pedido antes de pagar con pasarela
-  const createPedidoForPaymentGateway = async (paymentType: 'mercadopago' | 'webpay' | 'khipu' | 'flow'): Promise<string | number> => {
-    // Validar que se haya seleccionado dirección
-    if (!selectedAddress) {
-      throw new Error('Por favor selecciona una dirección de envío');
-    }
-
-    // Preparar items para el pedido
-    const itemsData = items.map(item => ({
-      producto: item.product.id,
-      cantidad: item.quantity,
-      precio_unitario: parseFloat(item.product.precio_venta.toString())
-    }));
-
-    // Crear datos del pedido con el método de pago correspondiente
-    const pedidoData: CrearPedidoData = {
-      direccion_id: selectedAddress,
-      metodo_pago: paymentType,
-      notas_cliente: '',
-      items: itemsData,
-    };
-
-    console.log(`📝 Creando pedido para ${paymentType}:`, pedidoData);
-
-    // Crear el pedido en Django (se crea con estado 'pendiente' y pagado=false)
-    const pedido = await createPedido(pedidoData);
-    
-    console.log('✅ Pedido creado:', pedido);
-
-    // Retornar el ID del pedido para usar como referencia
-    return pedido.id;
-  };
-
-  // Función para crear pedido antes de pagar con MercadoPago
-  const createPedidoForMercadoPago = async (): Promise<string | number> => {
-    return createPedidoForPaymentGateway('mercadopago');
-  };
-
-  // Función para crear pedido antes de pagar con Flow
-  const createPedidoForFlow = async (): Promise<string | number> => {
-    return createPedidoForPaymentGateway('flow');
-  };
+  // Ya NO creamos pedidos antes de pagar
+  // El pedido se crea en el webhook después de confirmar el pago
 
   const handleCompletePurchase = async () => {
     if (paymentMethod === 'whatsapp') {
@@ -1569,8 +1529,8 @@ const Checkout: React.FC = () => {
                   <MercadoPagoButton
                     amount={getTotalPrice()}
                     items={items}
+                    direccionId={selectedAddress}
                     disabled={!selectedAddress}
-                    onBeforePayment={createPedidoForMercadoPago}
                     onError={(error) => {
                       setSnackbar({
                         open: true,
@@ -1603,8 +1563,8 @@ const Checkout: React.FC = () => {
                 <FlowButton
                   amount={getTotalPrice()}
                   items={items}
+                  direccionId={selectedAddress}
                   disabled={!selectedAddress}
-                  onBeforePayment={createPedidoForFlow}
                   onError={(error) => {
                     setSnackbar({
                       open: true,

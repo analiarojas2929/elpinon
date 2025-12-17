@@ -136,38 +136,21 @@ class PedidoOnlineViewSet(viewsets.ModelViewSet):
     
     def perform_create(self, serializer):
         """Guardar el pedido y enviar email de confirmación"""
-        import logging
-        logger = logging.getLogger(__name__)
+        pedido = serializer.save()
         
-        try:
-            logger.info(f"🔵 [PedidoOnlineViewSet] Iniciando perform_create")
-            logger.info(f"🔵 [PedidoOnlineViewSet] Usuario: {self.request.user.email if self.request.user.is_authenticated else 'No autenticado'}")
-            logger.info(f"🔵 [PedidoOnlineViewSet] Datos recibidos: {self.request.data}")
-            
-            pedido = serializer.save()
-            logger.info(f"✅ [PedidoOnlineViewSet] Pedido guardado: {pedido.numero_pedido}")
-            
-            # Solo enviar email si NO es un pago online pendiente
-            # Para Flow/MercadoPago, el email se envía cuando se confirma el pago (webhook)
-            metodos_pago_online = ['flow', 'mercadopago']
-            
-            if pedido.metodo_pago not in metodos_pago_online:
-                # Pedidos con otros métodos (WhatsApp, efectivo, etc.) sí reciben email inmediato
-                try:
-                    enviar_email_nuevo_pedido(pedido)
-                    logger.info(f"✅ [PedidoOnlineViewSet] Email enviado para pedido {pedido.numero_pedido}")
-                except Exception as e:
-                    # No fallar la creación del pedido si el email falla
-                    logger.error(f"❌ [PedidoOnlineViewSet] Error al enviar email: {e}")
-                    print(f"Error enviando email de confirmación de nuevo pedido: {str(e)}")
-            else:
-                logger.info(f"⏸️ [PedidoOnlineViewSet] Email NO enviado (método pago online: {pedido.metodo_pago})")
-                print(f"📧 Email NO enviado para pedido {pedido.numero_pedido} - Método: {pedido.metodo_pago} - Se enviará cuando se confirme el pago")
-                
-        except Exception as e:
-            logger.error(f"❌ [PedidoOnlineViewSet] Error en perform_create: {str(e)}")
-            logger.exception(e)
-            raise
+        # Solo enviar email si NO es un pago online pendiente
+        # Para Flow/MercadoPago, el email se envía cuando se confirma el pago (webhook)
+        metodos_pago_online = ['flow', 'mercadopago']
+        
+        if pedido.metodo_pago not in metodos_pago_online:
+            # Pedidos con otros métodos (WhatsApp, efectivo, etc.) sí reciben email inmediato
+            try:
+                enviar_email_nuevo_pedido(pedido)
+            except Exception as e:
+                # No fallar la creación del pedido si el email falla
+                print(f"Error enviando email de confirmación de nuevo pedido: {str(e)}")
+        else:
+            print(f"📧 Email NO enviado para pedido {pedido.numero_pedido} - Método: {pedido.metodo_pago} - Se enviará cuando se confirme el pago")
     
     def get_queryset(self):
         queryset = super().get_queryset().select_related(
