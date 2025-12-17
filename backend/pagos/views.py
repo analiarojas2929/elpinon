@@ -108,14 +108,17 @@ def create_preference(request):
             },
             'external_reference': external_reference,
             'statement_descriptor': 'El Piñón',
-            # IMPORTANTE: Guardar datos del carrito en metadata para crear el pedido en el webhook
-            'metadata': {
-                'user_id': request.user.id,
-                'user_email': request.user.email,
-                'direccion_id': direccion_id,
-                'cart_data': cart_data,
-            }
         }
+        
+        # Intentar agregar metadata (puede tener límite de tamaño)
+        try:
+            preference_data['metadata'] = {
+                'user_id': str(request.user.id),
+                'direccion_id': str(direccion_id),
+            }
+        except:
+            pass
+        
         
         # Solo agregar auto_return si no es localhost (requiere HTTPS)
         if not is_localhost:
@@ -216,30 +219,37 @@ def get_payment(request, payment_id):
         return Response({'error': str(e)}, status=500)
 
 
+@csrf_exempt
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])  # Cambiado a AllowAny porque el usuario puede perder sesión al regresar
 def procesar_pago_aprobado(request):
     """
     Procesa un pago aprobado y crea el pedido si no existe.
     Se llama desde el frontend cuando el usuario regresa después del pago.
     Útil para localhost donde el webhook no funciona.
+    NO REQUIERE AUTENTICACIÓN porque el usuario obtiene los datos de MercadoPago.
     """
     from pedidos.models import PedidoOnline, SeguimientoPedido, ItemPedido
     from auth_app.models import Cliente, Direccion
     from productos.models import Producto
+    from django.contrib.auth import get_user_model
     
     try:
         payment_id = request.data.get('payment_id')
         cart_data = request.data.get('cart_data', [])
         direccion_id = request.data.get('direccion_id')
         
+        logger.info(f"🔍 Solicitud recibida: payment_id={payment_id}, tiene_cart_data={bool(cart_data)}, direccion_id={direccion_id}")
+        
         if not payment_id:
+            logger.error("❌ Falta payment_id en la solicitud")
             return Response({'error': 'Se requiere payment_id'}, status=400)
         
         if not sdk:
+            logger.error("❌ MercadoPago SDK no está configurado")
             return Response({'error': 'MercadoPago no está configurado'}, status=500)
         
-        logger.info(f"📝 Procesando pago aprobado: payment_id={payment_id}, user={request.user.email}")
+        logger.info(f"📝 Procesando pago aprobado: payment_id={payment_id}")
         
         # Verificar si ya existe un pedido con esta referencia
         pedido_existente = PedidoOnline.objects.filter(referencia_pago=str(payment_id)).first()
@@ -265,6 +275,9 @@ def procesar_pago_aprobado(request):
         additional_info = payment.get('additional_info', {})
         metadata = additional_info.get('metadata', {}) if additional_info else {}
         
+        logger.info(f"💳 Estado del pago: {status}, Monto: ${transaction_amount}")
+        logger.info(f"📦 Metadata de MercadoPago: {metadata}")
+        
         # Si el pago no está aprobado, no crear pedido
         if status != 'approved':
             logger.warning(f"⚠️ Pago {payment_id} no está aprobado: status={status}")
@@ -273,28 +286,70 @@ def procesar_pago_aprobado(request):
                 'status': status
             }, status=400)
         
-        # Obtener datos del carrito - primero de los parámetros, luego de metadata
-        if not cart_data:
+        # Obtener user_id - primero de metadata, luego de los parámetros
+        user_id = metadata.get('user_id')
+        
+        # Si no viene en metadata, debemos tener cart_data y direccion_id en los parámetros
+        if not user_id and (not cart_data or not direccion_id):
+            logger.error(f"❌ Faltan datos: user_id={user_id}, cart_data={bool(cart_data)}, direccion_id={direccion_id}")
+            logger.error(f"❌ Metadata completo: {metadata}")
+            return Response({
+                'error': 'Faltan datos para crear el pedido. Asegúrate de enviar cart_data y direccion_id.',
+                'metadata': metadata
+            }, status=400)
+        
+        # Si tenemos user_id en metadata, podemos obtener cart_data de ahí también
+        if user_id and not cart_data:
             cart_data = metadata.get('cart_data', [])
-        if not direccion_id:
+        if user_id and not direccion_id:
             direccion_id = metadata.get('direccion_id')
         
-        if not cart_data or not direccion_id:
-            logger.error(f"Faltan datos: cart_data={bool(cart_data)}, direccion_id={direccion_id}")
-            return Response({'error': 'Faltan datos del carrito o dirección'}, status=400)
+        # Si aún no tenemos user_id, intentar obtenerlo de la dirección
+        if not user_id and direccion_id:
+            logger.info(f"🔍 Buscando usuario desde dirección ID: {direccion_id}")
+            direccion_temp = Direccion.objects.select_related('cliente').filter(id=direccion_id).first()
+            if direccion_temp and direccion_temp.cliente:
+                # Buscar el usuario asociado al cliente
+                User = get_user_model()
+                user_from_email = User.objects.filter(email=direccion_temp.cliente.email).first()
+                if user_from_email:
+                    user_id = user_from_email.id
+                    logger.info(f"✅ Usuario encontrado desde dirección: {user_from_email.email} (ID: {user_id})")
         
-        # Obtener cliente y dirección
-        cliente = Cliente.objects.filter(email=request.user.email).first()
+        # Verificación final
+        if not user_id:
+            logger.error(f"❌ No se pudo obtener user_id ni desde metadata ni desde la dirección")
+            return Response({
+                'error': 'No se pudo identificar al usuario. Datos insuficientes.',
+                'direccion_id': direccion_id,
+                'metadata': metadata
+            }, status=400)
+        
+        # Obtener usuario y cliente
+        User = get_user_model()
+        user = User.objects.filter(id=user_id).first()
+        
+        if not user:
+            logger.error(f"❌ Usuario no encontrado: {user_id}")
+            return Response({'error': f'Usuario con ID {user_id} no encontrado'}, status=404)
+        
+        cliente = Cliente.objects.filter(email=user.email).first()
         if not cliente:
-            logger.error(f"Cliente no encontrado para email: {request.user.email}")
+            logger.error(f"❌ Cliente no encontrado para email: {user.email}")
             return Response({'error': 'Cliente no encontrado'}, status=404)
+        
+        logger.info(f"✅ Usuario encontrado: {user.email}, Cliente: {cliente.id}")
         
         direccion = Direccion.objects.filter(id=direccion_id, cliente=cliente).first()
         if not direccion:
-            logger.error(f"Dirección no encontrada: {direccion_id}")
+            logger.error(f"❌ Dirección no encontrada: {direccion_id} para cliente {cliente.id}")
             return Response({'error': 'Dirección no encontrada'}, status=404)
         
+        logger.info(f"📍 Dirección encontrada: {direccion.calle} {direccion.numero}, {direccion.comuna}")
+        logger.info(f"🛒 Items en carrito: {len(cart_data)}")
+        
         # CREAR EL PEDIDO
+        logger.info(f"🔨 Creando pedido...")
         pedido = PedidoOnline.objects.create(
             cliente=cliente,
             direccion=direccion,
