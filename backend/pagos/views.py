@@ -216,6 +216,151 @@ def get_payment(request, payment_id):
         return Response({'error': str(e)}, status=500)
 
 
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def procesar_pago_aprobado(request):
+    """
+    Procesa un pago aprobado y crea el pedido si no existe.
+    Se llama desde el frontend cuando el usuario regresa después del pago.
+    Útil para localhost donde el webhook no funciona.
+    """
+    from pedidos.models import PedidoOnline, SeguimientoPedido, ItemPedido
+    from auth_app.models import Cliente, Direccion
+    from productos.models import Producto
+    
+    try:
+        payment_id = request.data.get('payment_id')
+        cart_data = request.data.get('cart_data', [])
+        direccion_id = request.data.get('direccion_id')
+        
+        if not payment_id:
+            return Response({'error': 'Se requiere payment_id'}, status=400)
+        
+        if not sdk:
+            return Response({'error': 'MercadoPago no está configurado'}, status=500)
+        
+        logger.info(f"📝 Procesando pago aprobado: payment_id={payment_id}, user={request.user.email}")
+        
+        # Verificar si ya existe un pedido con esta referencia
+        pedido_existente = PedidoOnline.objects.filter(referencia_pago=str(payment_id)).first()
+        
+        if pedido_existente:
+            logger.info(f"✅ Pedido ya existe: {pedido_existente.numero_pedido}")
+            return Response({
+                'pedido_id': pedido_existente.id,
+                'numero_pedido': pedido_existente.numero_pedido,
+                'existe': True
+            })
+        
+        # Obtener detalles del pago de MercadoPago
+        payment_response = sdk.payment().get(payment_id)
+        payment = payment_response.get('response', {})
+        
+        if payment_response.get('status') != 200:
+            logger.error(f"Error obteniendo pago: {payment_response}")
+            return Response({'error': 'No se pudo obtener información del pago'}, status=404)
+        
+        status = payment.get('status')
+        transaction_amount = payment.get('transaction_amount')
+        additional_info = payment.get('additional_info', {})
+        metadata = additional_info.get('metadata', {}) if additional_info else {}
+        
+        # Si el pago no está aprobado, no crear pedido
+        if status != 'approved':
+            logger.warning(f"⚠️ Pago {payment_id} no está aprobado: status={status}")
+            return Response({
+                'error': f'El pago no está aprobado. Estado: {status}',
+                'status': status
+            }, status=400)
+        
+        # Obtener datos del carrito - primero de los parámetros, luego de metadata
+        if not cart_data:
+            cart_data = metadata.get('cart_data', [])
+        if not direccion_id:
+            direccion_id = metadata.get('direccion_id')
+        
+        if not cart_data or not direccion_id:
+            logger.error(f"Faltan datos: cart_data={bool(cart_data)}, direccion_id={direccion_id}")
+            return Response({'error': 'Faltan datos del carrito o dirección'}, status=400)
+        
+        # Obtener cliente y dirección
+        cliente = Cliente.objects.filter(email=request.user.email).first()
+        if not cliente:
+            logger.error(f"Cliente no encontrado para email: {request.user.email}")
+            return Response({'error': 'Cliente no encontrado'}, status=404)
+        
+        direccion = Direccion.objects.filter(id=direccion_id, cliente=cliente).first()
+        if not direccion:
+            logger.error(f"Dirección no encontrada: {direccion_id}")
+            return Response({'error': 'Dirección no encontrada'}, status=404)
+        
+        # CREAR EL PEDIDO
+        pedido = PedidoOnline.objects.create(
+            cliente=cliente,
+            direccion=direccion,
+            estado='confirmado',
+            estado_pago='aprobado',
+            pagado=True,
+            metodo_pago='mercadopago',
+            referencia_pago=str(payment_id),
+            total=transaction_amount,
+            notas_cliente='Pago procesado con MercadoPago',
+        )
+        
+        # Crear items del pedido
+        subtotal_calculado = 0
+        for item_data in cart_data:
+            producto = Producto.objects.filter(id=item_data.get('producto_id')).first()
+            if producto:
+                cantidad = item_data.get('cantidad', 1)
+                precio_unitario = item_data.get('precio_unitario', producto.precio_venta)
+                
+                ItemPedido.objects.create(
+                    pedido=pedido,
+                    producto=producto,
+                    cantidad=cantidad,
+                    precio_unitario=precio_unitario
+                )
+                
+                subtotal_calculado += precio_unitario * cantidad
+        
+        # Actualizar total del pedido
+        pedido.subtotal = subtotal_calculado
+        pedido.total = subtotal_calculado
+        pedido.save()
+        
+        # Crear seguimiento
+        SeguimientoPedido.objects.create(
+            pedido=pedido,
+            estado_anterior='pendiente',
+            estado_nuevo='confirmado',
+            notas=f"✅ Pedido creado - Pago APROBADO via MercadoPago. ID Pago: {payment_id}. Monto: ${transaction_amount}"
+        )
+        
+        logger.info(f"✅ Pedido {pedido.numero_pedido} CREADO - Pago APROBADO (ID: {payment_id}, Monto: ${transaction_amount})")
+        
+        # Enviar email de confirmación
+        try:
+            from pedidos.emails import enviar_email_cambio_estado
+            enviar_email_cambio_estado(pedido)
+            logger.info(f"📧 Email de confirmación enviado para pedido {pedido.numero_pedido}")
+        except Exception as e:
+            logger.error(f"Error enviando email de confirmación: {str(e)}")
+        
+        return Response({
+            'pedido_id': pedido.id,
+            'numero_pedido': pedido.numero_pedido,
+            'estado': pedido.estado,
+            'estado_pago': pedido.estado_pago,
+            'total': float(pedido.total),
+            'creado': True
+        })
+        
+    except Exception as e:
+        logger.error(f"Error procesando pago aprobado: {str(e)}", exc_info=True)
+        return Response({'error': str(e)}, status=500)
+
+
 @csrf_exempt
 @api_view(['POST'])
 @permission_classes([AllowAny])

@@ -65,6 +65,12 @@ const MercadoPagoButton: React.FC<MercadoPagoButtonProps> = ({
         precio_unitario: item.product.precio_venta,
       }));
 
+      // Guardar en localStorage para recuperar después del pago (necesario para localhost)
+      localStorage.setItem('mercadopago_cart_data', JSON.stringify(cartData));
+      localStorage.setItem('mercadopago_direccion_id', direccionId.toString());
+      
+      console.log('💾 Datos guardados en localStorage para recuperar después del pago');
+
       // Llamar al backend para crear la preferencia (NO crea pedido aún)
       const response = await api.post<PreferenceResponse>('/pagos/mercadopago/create_preference/', {
         items: mpItems,

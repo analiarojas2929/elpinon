@@ -65,30 +65,64 @@ const MercadoPagoResult: React.FC = () => {
       const paymentId = searchParams.get('payment_id') || searchParams.get('collection_id');
       const externalReference = searchParams.get('external_reference');
 
-      console.log('MercadoPago payment result:', { paymentStatus, paymentId, externalReference });
-
-      // Guardar la referencia del pedido
-      if (externalReference) {
-        setOrderNumber(externalReference);
-        // Cargar los datos del pedido
-        await loadPedidoData(externalReference);
-      }
+      console.log('🔍 MercadoPago payment result:', { paymentStatus, paymentId, externalReference });
 
       // Si tenemos payment_id, verificar con el backend
       if (paymentId) {
         try {
+          // 1. Obtener información del pago
           const response = await api.get<PaymentInfo>(`/pagos/mercadopago/payment/${paymentId}/`);
           setPaymentInfo(response.data);
           
+          console.log('💳 Información del pago:', response.data);
+          
           if (response.data.status === 'approved') {
+            // 2. Intentar crear el pedido si no existe (para localhost sin webhook)
+            try {
+              // Recuperar datos del carrito y dirección del localStorage
+              const cartDataStr = localStorage.getItem('mercadopago_cart_data');
+              const direccionIdStr = localStorage.getItem('mercadopago_direccion_id');
+              
+              if (cartDataStr && direccionIdStr) {
+                const cartData = JSON.parse(cartDataStr);
+                const direccionId = parseInt(direccionIdStr);
+                
+                console.log('🛒 Creando pedido con datos del localStorage:', { cartData, direccionId });
+                
+                const crearPedidoResponse = await api.post('/pagos/mercadopago/procesar-pago/', {
+                  payment_id: paymentId,
+                  cart_data: cartData,
+                  direccion_id: direccionId
+                });
+                
+                console.log('✅ Respuesta crear pedido:', crearPedidoResponse.data);
+                
+                if (crearPedidoResponse.data.numero_pedido) {
+                  setOrderNumber(crearPedidoResponse.data.numero_pedido);
+                  // Cargar datos completos del pedido
+                  await loadPedidoData(crearPedidoResponse.data.pedido_id.toString());
+                  
+                  // Limpiar localStorage
+                  localStorage.removeItem('mercadopago_cart_data');
+                  localStorage.removeItem('mercadopago_direccion_id');
+                }
+              } else {
+                console.warn('⚠️ No se encontraron datos del carrito en localStorage');
+              }
+            } catch (createError: any) {
+              console.error('Error creando pedido:', createError);
+              // Si el pedido ya existe, intentar cargarlo
+              if (createError.response?.data?.numero_pedido) {
+                setOrderNumber(createError.response.data.numero_pedido);
+                await loadPedidoData(createError.response.data.pedido_id.toString());
+              }
+            }
+            
             setStatus('success');
             setMessage('¡Tu pago ha sido procesado exitosamente!');
             // Limpiar el carrito al aprobar el pago
             clearCart();
-            if (response.data.external_reference && !pedido) {
-              setOrderNumber(response.data.external_reference);
-              await loadPedidoData(response.data.external_reference);
-            }
+            
           } else if (response.data.status === 'pending' || response.data.status === 'in_process') {
             setStatus('pending');
             setMessage('Tu pago está siendo procesado. Te notificaremos cuando se confirme.');
@@ -97,7 +131,7 @@ const MercadoPagoResult: React.FC = () => {
             setMessage(`El pago fue ${response.data.status_detail || 'rechazado'}. Por favor, intenta nuevamente.`);
           }
         } catch (error) {
-          console.error('Error verificando pago:', error);
+          console.error('❌ Error verificando pago:', error);
           // Fallback al status de la URL
           handleStatusFromUrl(paymentStatus);
         }
@@ -131,10 +165,10 @@ const MercadoPagoResult: React.FC = () => {
         if (!isNaN(id)) {
           const pedidoData = await getPedidoById(id);
           setPedido(pedidoData);
-          console.log('Pedido cargado:', pedidoData);
+          console.log('✅ Pedido cargado:', pedidoData);
         }
       } catch (error) {
-        console.error('Error al cargar pedido:', error);
+        console.error('❌ Error al cargar pedido:', error);
       } finally {
         setLoadingPedido(false);
       }
