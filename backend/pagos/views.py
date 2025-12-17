@@ -520,11 +520,31 @@ def flow_create_payment(request):
         payer_email = data.get('payer_email', request.user.email)
         return_url = data.get('return_url', '')
         
+        # Si no viene order_id, generar uno único
+        if not order_id:
+            import time
+            order_id = f'flow-{request.user.id}-{int(time.time())}'
+            logger.info(f"📝 Generando order_id automático: {order_id}")
+        
         if amount <= 0:
             return Response({'error': 'El monto debe ser mayor a 0'}, status=400)
         
+        # Obtener datos adicionales para crear el pedido después
+        cart_data = data.get('cart_data', [])
+        direccion_id = data.get('direccion_id')
+        
         # Construir URL de confirmación
         backend_url = os.getenv('BACKEND_URL', 'https://elpinon-production-f267.up.railway.app')
+        
+        # Preparar datos opcionales para recuperar en el webhook (JSON string)
+        import json
+        optional_data = json.dumps({
+            'cart_data': cart_data,
+            'direccion_id': direccion_id,
+            'user_id': request.user.id,
+        })
+        
+        logger.info(f"📝 Creando pago Flow con order_id: {order_id}, user: {request.user.email}")
         
         # Parámetros para crear el pago
         params = {
@@ -536,6 +556,7 @@ def flow_create_payment(request):
             'email': payer_email,
             'urlConfirmation': f'{backend_url}/api/pagos/flow/webhook/',
             'urlReturn': return_url,
+            'optional': optional_data,  # Datos para recuperar en el webhook
         }
         
         # Generar firma
