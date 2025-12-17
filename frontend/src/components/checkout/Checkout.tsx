@@ -467,10 +467,21 @@ const Checkout: React.FC = () => {
   // Filtrar comunas según la región seleccionada
   useEffect(() => {
     if (formDireccion.region) {
+      console.log('🔍 Filtrando comunas para región:', formDireccion.region);
+      console.log('📋 Total regiones disponibles:', regiones.length);
+      console.log('📋 Total comunas disponibles:', comunas.length);
+      
       const regionSeleccionada = regiones.find(r => r.nombre === formDireccion.region);
+      
       if (regionSeleccionada) {
+        console.log('✅ Región encontrada:', regionSeleccionada);
         const comunasFiltradas = comunas.filter(c => c.region_id === regionSeleccionada.id);
+        console.log('📍 Comunas filtradas:', comunasFiltradas.length, comunasFiltradas);
         setComunasFiltradas(comunasFiltradas);
+      } else {
+        console.warn('❌ No se encontró la región:', formDireccion.region);
+        console.log('Regiones disponibles:', regiones.map(r => r.nombre));
+        setComunasFiltradas([]);
       }
     } else {
       setComunasFiltradas([]);
