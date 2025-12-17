@@ -525,6 +525,7 @@ class RegionViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Region.objects.all()
     serializer_class = RegionSerializer
     permission_classes = [AllowAny]
+    pagination_class = None  # Deshabilitar paginación para regiones
 
 
 class ComunaViewSet(viewsets.ReadOnlyModelViewSet):
@@ -532,6 +533,7 @@ class ComunaViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Comuna.objects.all()
     serializer_class = ComunaSerializer
     permission_classes = [AllowAny]
+    pagination_class = None  # Deshabilitar paginación para comunas
     
     def get_queryset(self):
         """Filtrar comunas por región si se proporciona el parámetro"""

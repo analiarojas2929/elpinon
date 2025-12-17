@@ -16,11 +16,11 @@ export interface Comuna {
 // Obtener todas las regiones
 export const getRegiones = async (): Promise<Region[]> => {
   try {
-    const response = await api.get('/auth/regiones/?page_size=100');
+    const response = await api.get('/auth/regiones/');
     const data = response.data;
     
-    // La API puede devolver { results: [...] } o directamente [...]
-    const regiones = Array.isArray(data) ? data : (data.results || []);
+    // Sin paginación, la API devuelve directamente un array
+    const regiones = Array.isArray(data) ? data : [];
     
     console.log('🗺️ Total regiones cargadas desde API:', regiones.length);
     
@@ -34,12 +34,11 @@ export const getRegiones = async (): Promise<Region[]> => {
 // Obtener todas las comunas (sin paginación)
 export const getComunas = async (): Promise<Comuna[]> => {
   try {
-    // Usar page_size=1000 para obtener todas las comunas sin paginación
-    const response = await api.get('/auth/comunas/?page_size=1000');
+    const response = await api.get('/auth/comunas/');
     const data = response.data;
     
-    // La API puede devolver { results: [...] } o directamente [...]
-    const comunas = Array.isArray(data) ? data : (data.results || []);
+    // Sin paginación, la API devuelve directamente un array
+    const comunas = Array.isArray(data) ? data : [];
     
     console.log('🌍 Total comunas cargadas desde API:', comunas.length);
     
