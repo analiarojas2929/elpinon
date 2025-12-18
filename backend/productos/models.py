@@ -55,8 +55,8 @@ class Producto(models.Model):
     categoria = models.ForeignKey(Categoria, on_delete=models.CASCADE, related_name='productos')
     proveedor = models.ForeignKey(Proveedor, on_delete=models.SET_NULL, null=True, blank=True, related_name='productos')
     
-    precio_compra = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
-    precio_venta = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
+    precio_compra = models.DecimalField(max_digits=12, decimal_places=0, validators=[MinValueValidator(Decimal('1'))])
+    precio_venta = models.DecimalField(max_digits=12, decimal_places=0, validators=[MinValueValidator(Decimal('1'))])
     
     unidad_medida = models.CharField(max_length=10, choices=UNIDAD_MEDIDA_CHOICES, default='und')
     stock_minimo = models.PositiveIntegerField(default=5)
