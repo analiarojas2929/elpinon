@@ -86,54 +86,84 @@ const FlowResult: React.FC = () => {
 
   useEffect(() => {
     const verifyPayment = async () => {
-      // Flow envía el token en la URL después de un pago exitoso
-      const token = searchParams.get('token');
-
-      if (!token) {
-        setStatus('error');
-        setMessage('No se encontró información del pago.');
+      // Obtener el order_id guardado
+      const orderId = localStorage.getItem('flow_order_id');
+      
+      // Si no hay orderId, mostrar mensaje de espera
+      if (!orderId) {
+        setStatus('pending');
+        setMessage('Tu pago está siendo procesado. Revisa tu correo o la sección "Mis Pedidos" en unos minutos.');
         setLoading(false);
+        
+        // Limpiar carrito de todas formas
+        clearCart();
+        localStorage.removeItem('flow_token');
         return;
       }
 
-      console.log('✅ Flow redirigió con token - Pago completado');
-      console.log('⏳ Verificando estado del pedido...');
+      console.log('✅ Flow procesando pago para pedido:', orderId);
 
       try {
-        // Flow nos redirige aquí cuando el pago fue exitoso
-        // Vamos a verificar el estado del pedido usando el order_id
-        const orderId = localStorage.getItem('flow_order_id');
+        // Esperar 3 segundos para dar tiempo al webhook
+        await new Promise(resolve => setTimeout(resolve, 3000));
         
-        if (orderId) {
-          // Esperar 3 segundos para dar tiempo al webhook de Flow
-          await new Promise(resolve => setTimeout(resolve, 3000));
+        // Verificar el estado del pedido
+        try {
+          const pedidoResponse = await api.get(`/pedidos/pedidos-online/${orderId}/`);
+          console.log('📦 Estado del pedido:', pedidoResponse.data);
           
-          // Verificar si el pedido existe y está pagado
-          try {
-            const pedidoResponse = await api.get(`/pedidos/pedidos-online/${orderId}/`);
-            console.log('📦 Estado del pedido:', pedidoResponse.data);
-            
-            if (pedidoResponse.data.pagado) {
-              console.log('✅ Pedido ya marcado como pagado por webhook');
-            } else {
-              console.log('⚠️ Pedido aún no marcado como pagado, webhook puede estar pendiente');
-            }
-          } catch (err) {
-            console.log('⚠️ No se pudo verificar estado del pedido, pero el pago se procesó');
+          if (pedidoResponse.data.pagado) {
+            setStatus('success');
+            setMessage('¡Pago confirmado! Tu pedido está siendo preparado.');
+            setPaymentInfo({
+              status: 2,
+              status_text: 'Pago aprobado',
+              amount: pedidoResponse.data.total,
+              flowOrder: pedidoResponse.data.referencia_pago || '0',
+              commerceOrder: String(orderId),
+              paymentMethod: '1',
+              payer: '',
+            });
+          } else if (pedidoResponse.data.estado_pago === 'procesando') {
+            setStatus('pending');
+            setMessage('Tu pago está siendo procesado. Te enviaremos un correo cuando se confirme.');
+            setPaymentInfo({
+              status: 1,
+              status_text: 'Procesando',
+              amount: pedidoResponse.data.total,
+              flowOrder: '0',
+              commerceOrder: String(orderId),
+              paymentMethod: '1',
+              payer: '',
+            });
+          } else {
+            setStatus('success');
+            setMessage('Tu pedido ha sido registrado. Revisa tu correo para más detalles.');
+            setPaymentInfo({
+              status: 2,
+              status_text: 'Registrado',
+              amount: pedidoResponse.data.total,
+              flowOrder: '0',
+              commerceOrder: String(orderId),
+              paymentMethod: '1',
+              payer: '',
+            });
           }
+        } catch (err) {
+          console.log('⚠️ No se pudo verificar estado del pedido:', err);
+          // Asumir que el pago se procesó correctamente
+          setStatus('pending');
+          setMessage('Tu pago está siendo procesado. Te notificaremos por correo cuando se confirme.');
+          setPaymentInfo({
+            status: 1,
+            status_text: 'Procesando',
+            amount: 0,
+            flowOrder: '0',
+            commerceOrder: String(orderId),
+            paymentMethod: '1',
+            payer: '',
+          });
         }
-        
-        setStatus('success');
-        setMessage('¡Tu pago ha sido procesado exitosamente! Tu pedido está siendo preparado.');
-        setPaymentInfo({
-          status: 2,
-          status_text: 'Pago aprobado',
-          amount: 0,
-          flowOrder: '0',
-          commerceOrder: orderId || '',
-          paymentMethod: '1',
-          payer: '',
-        });
         
         // Limpiar carrito y localStorage
         clearCart();
