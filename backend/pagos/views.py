@@ -1387,3 +1387,96 @@ def verificar_pedido_flow_interno(pedido):
             'error': str(e),
             'actualizado': False
         }
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def fix_pedido_manual(request):
+    """
+    ENDPOINT DE EMERGENCIA: Actualizar manualmente un pedido que fue pagado 
+    pero el webhook no se ejecutó correctamente.
+    
+    POST /api/pagos/fix-pedido/
+    Body: {
+        "pedido_id": 48,
+        "flow_order": "154193483",
+        "secret": "fix_webhook_2025"
+    }
+    """
+    from pedidos.models import PedidoOnline, SeguimientoPedido
+    
+    try:
+        data = request.data
+        pedido_id = data.get('pedido_id')
+        flow_order = data.get('flow_order')
+        secret = data.get('secret')
+        
+        # Validar secreto de seguridad
+        if secret != 'fix_webhook_2025':
+            return Response({'error': 'Secreto inválido'}, status=403)
+        
+        if not pedido_id:
+            return Response({'error': 'pedido_id requerido'}, status=400)
+        
+        # Buscar el pedido
+        pedido = PedidoOnline.objects.get(id=pedido_id)
+        
+        logger.info(f"🔧 FIX MANUAL - Actualizando pedido {pedido.numero_pedido}")
+        
+        # Guardar estados anteriores
+        estado_anterior = pedido.estado
+        estado_pago_anterior = pedido.estado_pago
+        pagado_anterior = pedido.pagado
+        
+        # Actualizar a pagado/aprobado
+        pedido.pagado = True
+        pedido.estado_pago = 'aprobado'
+        pedido.estado = 'confirmado'
+        pedido.referencia_pago = str(flow_order) if flow_order else 'MANUAL_FIX'
+        pedido.save()
+        
+        logger.info(f"✅ Pedido {pedido.numero_pedido} actualizado manualmente")
+        
+        # Crear seguimiento
+        SeguimientoPedido.objects.create(
+            pedido=pedido,
+            estado_anterior=estado_anterior,
+            estado_nuevo='confirmado',
+            notas=f"Pago APROBADO manualmente (Fix webhook). Flow Order: {flow_order}. "
+                  f"Estados anteriores - Estado: {estado_anterior}, Estado Pago: {estado_pago_anterior}, Pagado: {pagado_anterior}"
+        )
+        
+        # Intentar enviar email
+        try:
+            from pedidos.emails import enviar_email_cambio_estado
+            enviar_email_cambio_estado(pedido)
+            logger.info(f"📧 Email enviado a {pedido.cliente_detalle.email}")
+            email_enviado = True
+        except Exception as e:
+            logger.error(f"❌ Error enviando email: {e}")
+            email_enviado = False
+        
+        return Response({
+            'success': True,
+            'mensaje': f'Pedido {pedido.numero_pedido} actualizado exitosamente',
+            'pedido': {
+                'id': pedido.id,
+                'numero_pedido': pedido.numero_pedido,
+                'estado_anterior': estado_anterior,
+                'estado_nuevo': pedido.estado,
+                'estado_pago_anterior': estado_pago_anterior,
+                'estado_pago_nuevo': pedido.estado_pago,
+                'pagado_anterior': pagado_anterior,
+                'pagado_nuevo': pedido.pagado,
+                'referencia_pago': pedido.referencia_pago,
+            },
+            'email_enviado': email_enviado
+        })
+        
+    except PedidoOnline.DoesNotExist:
+        return Response({'error': f'Pedido {pedido_id} no encontrado'}, status=404)
+    except Exception as e:
+        logger.error(f"❌ Error en fix_pedido_manual: {str(e)}")
+        import traceback
+        logger.error(traceback.format_exc())
+        return Response({'error': str(e)}, status=500)
