@@ -126,8 +126,27 @@ const FlowResult: React.FC = () => {
         
       } catch (error: any) {
         console.error('❌ Error inesperado en verificación:', error);
-        setStatus('pending');
-        setMessage('Tu pago está siendo verificado. Revisa tu correo para más detalles.');
+        console.error('Detalle del error:', {
+          name: error.name,
+          message: error.message,
+          response: error.response?.data,
+          status: error.response?.status
+        });
+        
+        // Mostrar mensaje más específico según el tipo de error
+        if (error.response?.status === 404) {
+          setStatus('error');
+          setMessage('No se encontró información del pedido. Por favor contacta a soporte.');
+        } else if (error.response?.status === 403) {
+          setStatus('error');
+          setMessage('No tienes permiso para verificar este pedido.');
+        } else if (error.response?.status >= 500) {
+          setStatus('error');
+          setMessage('Error del servidor al verificar el pago. Por favor intenta nuevamente en unos minutos.');
+        } else {
+          setStatus('pending');
+          setMessage('Tu pago está siendo verificado. Revisa tu correo para más detalles.');
+        }
       } finally {
         setLoading(false);
       }

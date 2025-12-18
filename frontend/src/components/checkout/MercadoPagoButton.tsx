@@ -6,12 +6,14 @@ import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api';
 
 interface MercadoPagoButtonProps {
+  orderId?: string | number;
   amount: number;
   items: CartItem[];
-  direccionId: number | null;
   disabled?: boolean;
   onError?: (error: string) => void;
   onSuccess?: (preferenceId: string) => void;
+  // Nueva prop: función que se ejecuta antes de pagar para crear el pedido
+  onBeforePayment?: () => Promise<string | number>;
 }
 
 interface PreferenceResponse {
@@ -21,12 +23,13 @@ interface PreferenceResponse {
 }
 
 const MercadoPagoButton: React.FC<MercadoPagoButtonProps> = ({
+  orderId,
   amount,
   items,
-  direccionId,
   disabled = false,
   onError,
   onSuccess,
+  onBeforePayment
 }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,17 +42,23 @@ const MercadoPagoButton: React.FC<MercadoPagoButtonProps> = ({
       return;
     }
 
-    if (!direccionId) {
-      setError('Debes seleccionar una dirección de envío');
-      if (onError) onError('Debes seleccionar una dirección de envío');
-      return;
-    }
-
     setLoading(true);
     setError(null);
     
     try {
-      console.log('📋 Creando preferencia de pago MercadoPago');
+      // Si hay una función onBeforePayment, ejecutarla primero para obtener el ID del pedido
+      let finalOrderId = orderId;
+      if (onBeforePayment) {
+        console.log('📝 Creando pedido antes del pago...');
+        finalOrderId = await onBeforePayment();
+        console.log('✅ Pedido creado con ID:', finalOrderId);
+      }
+
+      if (!finalOrderId) {
+        throw new Error('No se pudo crear el pedido. Por favor, intenta nuevamente.');
+      }
+
+      console.log('📋 Creando preferencia de pago MercadoPago para pedido:', finalOrderId);
       
       // Preparar items para MercadoPago
       const mpItems = items.map(item => ({
@@ -58,24 +67,10 @@ const MercadoPagoButton: React.FC<MercadoPagoButtonProps> = ({
         unit_price: Math.round(item.product.precio_venta), // MercadoPago CLP usa enteros
       }));
 
-      // Preparar datos del carrito para crear el pedido después
-      const cartData = items.map(item => ({
-        producto_id: item.product.id,
-        cantidad: item.quantity,
-        precio_unitario: item.product.precio_venta,
-      }));
-
-      // Guardar en localStorage para recuperar después del pago (necesario para localhost)
-      localStorage.setItem('mercadopago_cart_data', JSON.stringify(cartData));
-      localStorage.setItem('mercadopago_direccion_id', direccionId.toString());
-      
-      console.log('💾 Datos guardados en localStorage para recuperar después del pago');
-
-      // Llamar al backend para crear la preferencia (NO crea pedido aún)
+      // Llamar al backend para crear la preferencia
       const response = await api.post<PreferenceResponse>('/pagos/mercadopago/create_preference/', {
         items: mpItems,
-        cart_data: cartData,
-        direccion_id: direccionId,
+        order_id: finalOrderId,
         payer: {
           email: user.email,
           name: user.first_name || user.username,

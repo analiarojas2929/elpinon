@@ -9,8 +9,8 @@ import api from '../../services/api';
 interface FlowButtonProps {
   amount: number;
   items: CartItem[];
-  direccionId: number | null;
   disabled?: boolean;
+  onBeforePayment?: () => Promise<string | number>;
   onError?: (error: string) => void;
   onSuccess?: () => void;
 }
@@ -18,8 +18,8 @@ interface FlowButtonProps {
 const FlowButton: React.FC<FlowButtonProps> = ({
   amount,
   items,
-  direccionId,
   disabled = false,
+  onBeforePayment,
   onError,
   onSuccess,
 }) => {
@@ -35,39 +35,29 @@ const FlowButton: React.FC<FlowButtonProps> = ({
       return;
     }
 
-    if (!direccionId) {
-      const errorMsg = 'Debes seleccionar una dirección de envío';
-      setError(errorMsg);
-      if (onError) onError(errorMsg);
-      return;
-    }
-
     setLoading(true);
     setError(null);
     
     try {
-      // IMPORTANTE: Limpiar localStorage de pagos anteriores
+      // IMPORTANTE: Limpiar localStorage de pagos anteriores ANTES de crear nuevo pedido
       localStorage.removeItem('flow_token');
       localStorage.removeItem('flow_order_id');
       
-      console.log('📋 Creando pago Flow');
-
-      // Preparar datos del carrito para crear el pedido después
-      const cartData = items.map(item => ({
-        id: item.product.id,
-        quantity: item.quantity,
-        precio: item.product.precio_venta,
-      }));
+      // Crear el pedido antes de iniciar el pago
+      let orderId: string | number | undefined;
+      if (onBeforePayment) {
+        orderId = await onBeforePayment();
+        console.log('📋 Pedido creado para Flow:', orderId);
+      }
 
       // Preparar descripción del pedido
-      const subject = `Pedido El Piñón - ${items.length} productos`;
+      const subject = `Pedido #${orderId} - El Piñón`;
       
-      // Llamar al backend para crear el pago en Flow (NO crea pedido aún)
+      // Llamar al backend para crear el pago en Flow
       const response = await api.post('/pagos/flow/crear/', {
         amount: Math.round(amount),
         subject: subject,
-        cart_data: cartData,
-        direccion_id: direccionId,
+        order_id: orderId,
         payer_email: user.email,
         return_url: `${window.location.origin}/checkout/flow/resultado`,
       });
@@ -76,8 +66,9 @@ const FlowButton: React.FC<FlowButtonProps> = ({
 
       // Redirigir al formulario de pago de Flow
       if (response.data.url && response.data.token) {
-        // Guardar token en localStorage para recuperar después
+        // Guardar datos en localStorage para recuperar después
         localStorage.setItem('flow_token', response.data.token);
+        localStorage.setItem('flow_order_id', String(orderId));
         
         // Redirigir a Flow (GET con token)
         window.location.href = `${response.data.url}?token=${response.data.token}`;
