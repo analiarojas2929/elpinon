@@ -778,15 +778,23 @@ def flow_confirm_payment(request):
 
 
 @csrf_exempt
-@api_view(['POST'])
+@api_view(['GET', 'POST'])
 @permission_classes([AllowAny])
 def flow_webhook(request):
     """
     Webhook para recibir notificaciones de Flow.
     Flow envía notificaciones cuando el pago cambia de estado.
+    
+    IMPORTANTE: Flow hace una verificación GET inicial para comprobar que el webhook está disponible.
+    Debe responder con HTTP 200 tanto a GET como a POST.
     """
     from pedidos.models import PedidoOnline, SeguimientoPedido
     import requests as http_requests
+    
+    # Si es una verificación GET de Flow, responder OK
+    if request.method == 'GET':
+        logger.info("✅ Webhook Flow - Verificación GET recibida")
+        return Response({'status': 'ok', 'message': 'Webhook activo'})
     
     try:
         # Flow envía el token en el webhook
