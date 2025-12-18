@@ -291,6 +291,10 @@ const DashboardPagos: React.FC = () => {
             background: rgba(74, 222, 128, 0.2);
             color: #4ade80;
           }
+          .estado-procesando {
+            background: rgba(255, 152, 0, 0.2);
+            color: #ff9800;
+          }
           .estado-pendiente {
             background: rgba(251, 191, 36, 0.2);
             color: #fbbf24;
@@ -340,8 +344,20 @@ const DashboardPagos: React.FC = () => {
             <div>
               <label>Estado de Pago</label>
               <p>
-                <span class="estado-pago ${pedido.pagado ? 'estado-pagado' : 'estado-pendiente'}">
-                  ${pedido.pagado ? '✓ Pagado' : '⏳ Pendiente'}
+                <span class="estado-pago ${
+                  pedido.pagado && pedido.estado_pago === 'aprobado' 
+                    ? 'estado-pagado' 
+                    : pedido.estado_pago === 'procesando' && !pedido.pagado
+                      ? 'estado-procesando'
+                      : 'estado-pendiente'
+                }">
+                  ${
+                    pedido.pagado && pedido.estado_pago === 'aprobado'
+                      ? '✓ Pagado'
+                      : pedido.estado_pago === 'procesando' && !pedido.pagado
+                        ? '⏳ Procesando'
+                        : '⏳ Pendiente'
+                  }
                 </span>
               </p>
             </div>
@@ -526,19 +542,28 @@ const DashboardPagos: React.FC = () => {
 
   const getStatusColor = (pagado: boolean, estado: string, estadoPago?: string) => {
     if (estado === 'cancelado') return '#d32f2f';
-    if (estadoPago === 'procesando') return '#ff9800'; // Naranja para procesando
+    // Si está pagado Y aprobado, mostrar verde (pagado tiene prioridad)
+    if (pagado && estadoPago === 'aprobado') return '#2e7d32';
+    // Si solo está procesando (no pagado aún)
+    if (estadoPago === 'procesando' && !pagado) return '#ff9800';
     return pagado ? '#2e7d32' : '#ff8f00';
   };
 
   const getStatusIcon = (pagado: boolean, estado: string, estadoPago?: string) => {
     if (estado === 'cancelado') return <Cancel />;
-    if (estadoPago === 'procesando') return <Pending />; // Icono para procesando
+    // Si está pagado, mostrar check
+    if (pagado && estadoPago === 'aprobado') return <CheckCircle />;
+    // Si solo está procesando
+    if (estadoPago === 'procesando' && !pagado) return <Pending />;
     return pagado ? <CheckCircle /> : <Pending />;
   };
 
   const getStatusText = (pagado: boolean, estado: string, estadoPago?: string) => {
     if (estado === 'cancelado') return 'Cancelado';
-    if (estadoPago === 'procesando') return 'Procesando';
+    // Si está pagado Y aprobado, mostrar Pagado
+    if (pagado && estadoPago === 'aprobado') return 'Pagado';
+    // Si solo está procesando
+    if (estadoPago === 'procesando' && !pagado) return 'Procesando';
     return pagado ? 'Pagado' : 'Pendiente';
   };
 

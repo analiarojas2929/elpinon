@@ -68,7 +68,16 @@ const formatPrice = (price: number | string | null | undefined) => {
   }).format(numPrice);
 };
 
-const getStatusIcon = (estado: string) => {
+const getStatusIcon = (estado: string, estadoPago?: string, pagado?: boolean) => {
+  // Si está pagado y aprobado, mostrar check verde
+  if (pagado && estadoPago === 'aprobado') {
+    return <CheckCircleIcon sx={{ color: '#4caf50' }} />;
+  }
+  // Si solo está procesando (no pagado aún)
+  if (estadoPago === 'procesando' && !pagado) {
+    return <AccessTimeIcon sx={{ color: '#ff9800' }} />;
+  }
+  
   switch (estado) {
     case 'pendiente':
     case 'confirmado':
@@ -82,9 +91,24 @@ const getStatusIcon = (estado: string) => {
   }
 };
 
-const getStatusColorBg = (estado: string) => {
+const getStatusColorBg = (estado: string, estadoPago?: string, pagado?: boolean) => {
+  // Si está pagado y aprobado, usar color del estado del pedido
+  if (pagado && estadoPago === 'aprobado') {
+    switch (estado) {
+      case 'pendiente': return '#ffa726';
+      case 'confirmado': return '#2196f3';
+      case 'preparando': return '#9c27b0';
+      case 'enviado': return '#00bcd4';
+      case 'entregado': return '#4caf50';
+      case 'cancelado': return '#757575';
+      default: return '#2196f3';
+    }
+  }
+  // Si solo está procesando (no pagado aún)
+  if (estadoPago === 'procesando' && !pagado) return '#ff9800';
+  
   switch (estado) {
-    case 'pendiente': return '#ff9800';
+    case 'pendiente': return '#ffa726';
     case 'confirmado': return '#2196f3';
     case 'preparando': return '#9c27b0';
     case 'enviado': return '#00bcd4';
@@ -92,6 +116,36 @@ const getStatusColorBg = (estado: string) => {
     case 'cancelado': return '#757575';
     default: return '#757575';
   }
+};
+
+const getStatusText = (estado: string, estadoPago?: string, pagado?: boolean) => {
+  // Si está pagado y aprobado, mostrar estado del pedido
+  if (pagado && estadoPago === 'aprobado') {
+    const estadoMap: { [key: string]: string } = {
+      'pendiente': 'Pendiente',
+      'confirmado': 'Confirmado',
+      'preparando': 'Preparando',
+      'enviado': 'En Camino',
+      'entregado': 'Entregado',
+      'cancelado': 'Cancelado'
+    };
+    return estadoMap[estado] || estado;
+  }
+  // Si solo está procesando (no pagado aún)
+  if (estadoPago === 'procesando' && !pagado) return 'Pago Procesando';
+  if (!pagado && estado === 'pendiente') return 'Pendiente de Pago';
+  
+  // Mapear estados del pedido
+  const estadoMap: { [key: string]: string } = {
+    'pendiente': 'Pendiente',
+    'confirmado': 'Confirmado',
+    'preparando': 'Preparando',
+    'enviado': 'En Camino',
+    'entregado': 'Entregado',
+    'cancelado': 'Cancelado'
+  };
+  
+  return estadoMap[estado] || estado;
 };
 
 const CustomerOrders: React.FC = () => {
@@ -284,7 +338,7 @@ const CustomerOrders: React.FC = () => {
             </div>
             <div>
               <label>Estado</label>
-              <p>${getEstadoLabel(pedido.estado)}</p>
+              <p>${getStatusText(pedido.estado, pedido.estado_pago, pedido.pagado)}</p>
             </div>
             <div>
               <label>Método de Pago</label>
@@ -442,10 +496,10 @@ const CustomerOrders: React.FC = () => {
                     </Typography>
                   </Box>
                   <Chip
-                    icon={getStatusIcon(order.estado)}
-                    label={getEstadoLabel(order.estado)}
+                    icon={getStatusIcon(order.estado, order.estado_pago, order.pagado)}
+                    label={getStatusText(order.estado, order.estado_pago, order.pagado)}
                     sx={{
-                      backgroundColor: getStatusColorBg(order.estado),
+                      backgroundColor: getStatusColorBg(order.estado, order.estado_pago, order.pagado),
                       color: 'white',
                       fontWeight: 'bold',
                     }}
@@ -597,9 +651,9 @@ const CustomerOrders: React.FC = () => {
                   </Typography>
                   <Box sx={{ p: 3, bgcolor: '#f5f5f5', borderRadius: '10px' }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
-                      {getStatusIcon(selectedOrder.estado)}
+                      {getStatusIcon(selectedOrder.estado, selectedOrder.estado_pago, selectedOrder.pagado)}
                       <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
-                        {getEstadoLabel(selectedOrder.estado)}
+                        {getStatusText(selectedOrder.estado, selectedOrder.estado_pago, selectedOrder.pagado)}
                       </Typography>
                     </Box>
                     <Typography variant="body2" color="textSecondary" gutterBottom>
