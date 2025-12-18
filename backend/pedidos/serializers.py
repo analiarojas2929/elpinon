@@ -139,17 +139,22 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         import logging
         logger = logging.getLogger(__name__)
-        logger.info(f"🔵 [PedidoOnlineCreateSerializer] Iniciando create con validated_data: {validated_data}")
         
-        items_data = validated_data.pop('items')
-        logger.info(f"🔵 [PedidoOnlineCreateSerializer] Items extraídos: {items_data}")
-        
-        direccion_id = validated_data.pop('direccion_id', None)
-        logger.info(f"🔵 [PedidoOnlineCreateSerializer] direccion_id: {direccion_id}")
-        
-        # Obtener el cliente del usuario autenticado
-        request = self.context.get('request')
-        if request and request.user.is_authenticated:
+        try:
+            logger.info(f"🔵 [PedidoOnlineCreateSerializer] Iniciando create con validated_data: {validated_data}")
+            
+            items_data = validated_data.pop('items')
+            logger.info(f"🔵 [PedidoOnlineCreateSerializer] Items extraídos: {items_data}")
+            
+            direccion_id = validated_data.pop('direccion_id', None)
+            logger.info(f"🔵 [PedidoOnlineCreateSerializer] direccion_id: {direccion_id}")
+            
+            # Obtener el cliente del usuario autenticado
+            request = self.context.get('request')
+            if not request or not request.user.is_authenticated:
+                logger.error(f"❌ [PedidoOnlineCreateSerializer] Usuario no autenticado")
+                raise serializers.ValidationError({'error': 'Usuario no autenticado'})
+            
             logger.info(f"🔵 [PedidoOnlineCreateSerializer] Usuario autenticado: {request.user.email}")
             # Buscar o crear el cliente asociado al usuario por email
             from ventas.models import Cliente
@@ -161,8 +166,9 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
                 if hasattr(request.user, 'profile') and request.user.profile:
                     telefono = request.user.profile.telefono
                     rut = request.user.profile.rut
-            except:
-                pass
+                    logger.info(f"🔵 [PedidoOnlineCreateSerializer] Datos del perfil - telefono: {telefono}, rut: {rut}")
+            except Exception as e:
+                logger.warning(f"⚠️ [PedidoOnlineCreateSerializer] Error al obtener perfil: {e}")
             
             # Separar nombre y apellido del full_name
             full_name = request.user.get_full_name() or request.user.username
@@ -170,13 +176,15 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
             nombre = nombre_parts[0]
             apellido = nombre_parts[1] if len(nombre_parts) > 1 else ''
             
+            logger.info(f"🔵 [PedidoOnlineCreateSerializer] Buscando/creando cliente para email: {request.user.email}")
+            
             cliente, created = Cliente.objects.get_or_create(
                 email=request.user.email,
                 defaults={
                     'nombre': nombre,
                     'apellido': apellido,
-                    'telefono': telefono,
-                    'ruc': rut,  # En Chile usamos RUT, guardado en campo ruc
+                    'telefono': telefono or '',
+                    'ruc': rut or '',  # En Chile usamos RUT, guardado en campo ruc
                 }
             )
             logger.info(f"🔵 [PedidoOnlineCreateSerializer] Cliente {'creado' if created else 'obtenido'}: {cliente.id} - {cliente.nombre} {cliente.apellido}")
@@ -199,73 +207,90 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
             validated_data['cliente'] = cliente
             
             # Si se pasó direccion_id (del modelo auth_app.Direccion), crear/obtener DireccionEntrega
-            if direccion_id:
-                from auth_app.models import Direccion as AuthDireccion
-                try:
-                    auth_direccion = AuthDireccion.objects.get(id=direccion_id, user=request.user)
-                    logger.info(f"🔵 [PedidoOnlineCreateSerializer] Dirección auth encontrada: {auth_direccion.calle} {auth_direccion.numero}")
-                    
-                    # Buscar o crear DireccionEntrega equivalente
-                    direccion_entrega, _ = DireccionEntrega.objects.get_or_create(
-                        cliente=cliente,
-                        nombre=auth_direccion.apodo or 'Dirección',
-                        direccion_linea1=f"{auth_direccion.calle} {auth_direccion.numero}",
-                        defaults={
-                            'direccion_linea2': auth_direccion.referencia,
-                            'ciudad': auth_direccion.ciudad,
-                            'distrito': auth_direccion.comuna,
-                            'codigo_postal': auth_direccion.codigo_postal,
-                            'telefono_contacto': auth_direccion.telefono,
-                            'referencia': auth_direccion.referencia,
-                            'es_predeterminada': auth_direccion.es_principal,
-                        }
-                    )
-                    validated_data['direccion_entrega'] = direccion_entrega
-                    logger.info(f"🔵 [PedidoOnlineCreateSerializer] DireccionEntrega asignada: {direccion_entrega.id}")
-                except AuthDireccion.DoesNotExist:
-                    logger.error(f"❌ [PedidoOnlineCreateSerializer] Dirección {direccion_id} no encontrada para usuario {request.user.email}")
-                    raise serializers.ValidationError({'direccion_id': 'Dirección no encontrada'})
-            else:
+            if not direccion_id:
                 logger.error(f"❌ [PedidoOnlineCreateSerializer] direccion_id no proporcionado")
                 raise serializers.ValidationError({'direccion_id': 'Debe proporcionar una dirección de entrega'})
-        
-        # Establecer valores por defecto si no vienen en validated_data
-        if 'costo_delivery' not in validated_data or validated_data.get('costo_delivery') is None:
-            # Intentar obtener el costo de delivery de la configuración
+            
+            from auth_app.models import Direccion as AuthDireccion
             try:
-                config = ConfiguracionDelivery.objects.first()
-                if config:
-                    validated_data['costo_delivery'] = config.costo_base
-                else:
+                auth_direccion = AuthDireccion.objects.get(id=direccion_id, user=request.user)
+                logger.info(f"🔵 [PedidoOnlineCreateSerializer] Dirección auth encontrada: {auth_direccion.calle} {auth_direccion.numero}")
+                
+                # Buscar o crear DireccionEntrega equivalente
+                direccion_entrega, _ = DireccionEntrega.objects.get_or_create(
+                    cliente=cliente,
+                    nombre=auth_direccion.apodo or 'Dirección',
+                    direccion_linea1=f"{auth_direccion.calle} {auth_direccion.numero}",
+                    defaults={
+                        'direccion_linea2': auth_direccion.referencia or '',
+                        'ciudad': auth_direccion.ciudad or '',
+                        'distrito': auth_direccion.comuna or '',
+                        'codigo_postal': auth_direccion.codigo_postal or '',
+                        'telefono_contacto': auth_direccion.telefono or '',
+                        'referencia': auth_direccion.referencia or '',
+                        'es_predeterminada': auth_direccion.es_principal,
+                    }
+                )
+                validated_data['direccion_entrega'] = direccion_entrega
+                logger.info(f"🔵 [PedidoOnlineCreateSerializer] DireccionEntrega asignada: {direccion_entrega.id}")
+            except AuthDireccion.DoesNotExist:
+                logger.error(f"❌ [PedidoOnlineCreateSerializer] Dirección {direccion_id} no encontrada para usuario {request.user.email}")
+                raise serializers.ValidationError({'direccion_id': 'Dirección no encontrada'})
+            except Exception as e:
+                logger.error(f"❌ [PedidoOnlineCreateSerializer] Error al procesar dirección: {e}")
+                raise serializers.ValidationError({'direccion_id': f'Error al procesar dirección: {str(e)}'})
+        
+            # Establecer valores por defecto si no vienen en validated_data
+            if 'costo_delivery' not in validated_data or validated_data.get('costo_delivery') is None:
+                # Intentar obtener el costo de delivery de la configuración
+                try:
+                    config = ConfiguracionDelivery.objects.first()
+                    if config:
+                        validated_data['costo_delivery'] = config.costo_base
+                    else:
+                        validated_data['costo_delivery'] = 0
+                except:
                     validated_data['costo_delivery'] = 0
-            except:
-                validated_data['costo_delivery'] = 0
-        
-        if 'descuento' not in validated_data or validated_data.get('descuento') is None:
-            validated_data['descuento'] = 0
-        
-        pedido = PedidoOnline.objects.create(**validated_data)
-        logger.info(f"🔵 [PedidoOnlineCreateSerializer] Pedido creado: {pedido.numero_pedido} (ID: {pedido.id})")
-        
-        for item_data in items_data:
-            # Calcular precio_total si no viene en los datos
-            if 'precio_total' not in item_data:
-                item_data['precio_total'] = item_data['cantidad'] * item_data['precio_unitario']
-            DetallePedidoOnline.objects.create(pedido=pedido, **item_data)
-        
-        # Recalcular totales
-        pedido.calcular_totales()
-        pedido.save()
-        
-        # Crear seguimiento inicial
-        SeguimientoPedido.objects.create(
-            pedido=pedido,
-            estado_nuevo=pedido.estado,
-            usuario=request.user if request else None,
-            notas="Pedido creado vía API"
-        )
-        
-        return pedido
+            
+            if 'descuento' not in validated_data or validated_data.get('descuento') is None:
+                validated_data['descuento'] = 0
+            
+            logger.info(f"🔵 [PedidoOnlineCreateSerializer] Creando pedido con: cliente={validated_data['cliente'].id}, direccion={validated_data['direccion_entrega'].id}")
+            
+            pedido = PedidoOnline.objects.create(**validated_data)
+            logger.info(f"🔵 [PedidoOnlineCreateSerializer] Pedido creado: {pedido.numero_pedido} (ID: {pedido.id})")
+            
+            for item_data in items_data:
+                # Calcular precio_total si no viene en los datos
+                if 'precio_total' not in item_data:
+                    item_data['precio_total'] = item_data['cantidad'] * item_data['precio_unitario']
+                DetallePedidoOnline.objects.create(pedido=pedido, **item_data)
+                logger.info(f"🔵 [PedidoOnlineCreateSerializer] Item agregado: producto={item_data['producto']}, cantidad={item_data['cantidad']}")
+            
+            # Recalcular totales
+            pedido.calcular_totales()
+            pedido.save()
+            logger.info(f"🔵 [PedidoOnlineCreateSerializer] Totales recalculados - subtotal={pedido.subtotal}, total={pedido.total}")
+            
+            # Crear seguimiento inicial
+            SeguimientoPedido.objects.create(
+                pedido=pedido,
+                estado_nuevo=pedido.estado,
+                usuario=request.user if request else None,
+                notas="Pedido creado vía API"
+            )
+            logger.info(f"✅ [PedidoOnlineCreateSerializer] Pedido completado: {pedido.numero_pedido}")
+            
+            return pedido
+            
+        except serializers.ValidationError as e:
+            logger.error(f"❌ [PedidoOnlineCreateSerializer] Error de validación: {e}")
+            raise
+        except Exception as e:
+            logger.error(f"❌ [PedidoOnlineCreateSerializer] Error inesperado: {e}")
+            import traceback
+            logger.error(f"❌ [PedidoOnlineCreateSerializer] Traceback: {traceback.format_exc()}")
+            raise serializers.ValidationError({'error': f'Error al crear pedido: {str(e)}'})
     
     def to_representation(self, instance):
         """
