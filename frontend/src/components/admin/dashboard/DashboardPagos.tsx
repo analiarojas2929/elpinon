@@ -524,14 +524,22 @@ const DashboardPagos: React.FC = () => {
     setCurrentPage(1);
   }, [activePaymentMethod]);
 
-  const getStatusColor = (pagado: boolean, estado: string) => {
+  const getStatusColor = (pagado: boolean, estado: string, estadoPago?: string) => {
     if (estado === 'cancelado') return '#d32f2f';
+    if (estadoPago === 'procesando') return '#ff9800'; // Naranja para procesando
     return pagado ? '#2e7d32' : '#ff8f00';
   };
 
-  const getStatusIcon = (pagado: boolean, estado: string) => {
+  const getStatusIcon = (pagado: boolean, estado: string, estadoPago?: string) => {
     if (estado === 'cancelado') return <Cancel />;
+    if (estadoPago === 'procesando') return <Pending />; // Icono para procesando
     return pagado ? <CheckCircle /> : <Pending />;
+  };
+
+  const getStatusText = (pagado: boolean, estado: string, estadoPago?: string) => {
+    if (estado === 'cancelado') return 'Cancelado';
+    if (estadoPago === 'procesando') return 'Procesando';
+    return pagado ? 'Pagado' : 'Pendiente';
   };
 
   const getMethodIcon = (method: string) => {
@@ -779,12 +787,12 @@ const DashboardPagos: React.FC = () => {
                         {formatCurrency(pedido.total)}
                       </Typography>
                       <Chip
-                        label={pedido.pagado ? 'Pagado' : 'Pendiente'}
+                        label={getStatusText(pedido.pagado, pedido.estado, pedido.estado_pago)}
                         size="small"
-                        icon={getStatusIcon(pedido.pagado, pedido.estado)}
+                        icon={getStatusIcon(pedido.pagado, pedido.estado, pedido.estado_pago)}
                         sx={{
-                          backgroundColor: `${getStatusColor(pedido.pagado, pedido.estado)}15`,
-                          color: getStatusColor(pedido.pagado, pedido.estado),
+                          backgroundColor: `${getStatusColor(pedido.pagado, pedido.estado, pedido.estado_pago)}15`,
+                          color: getStatusColor(pedido.pagado, pedido.estado, pedido.estado_pago),
                           fontWeight: 600,
                         }}
                       />

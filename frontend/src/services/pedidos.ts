@@ -58,6 +58,8 @@ export interface Pedido {
   };
   estado: EstadoPedido;
   estado_display: string;
+  estado_pago: 'pendiente' | 'procesando' | 'aprobado' | 'rechazado' | 'cancelado' | 'reembolsado';
+  estado_pago_display?: string;
   repartidor?: number;
   subtotal: string;
   costo_delivery: string;
