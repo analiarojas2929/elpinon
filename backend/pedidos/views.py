@@ -25,9 +25,9 @@ class IsPedidoOwnerOrAdmin(permissions.BasePermission):
         # Admin puede todo
         if hasattr(request.user, 'profile') and request.user.profile.es_admin:
             return True
-        # Cliente solo puede ver sus propios pedidos
-        if hasattr(obj, 'cliente'):
-            return obj.cliente == request.user
+        # Cliente puede ver sus propios pedidos (comparar por email)
+        if hasattr(obj, 'cliente') and obj.cliente:
+            return obj.cliente.email == request.user.email
         return False
 
 class IsAdminOrRepartidor(permissions.BasePermission):
