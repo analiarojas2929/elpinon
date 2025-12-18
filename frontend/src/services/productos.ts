@@ -261,6 +261,10 @@ export const productoService = {
         if (value !== undefined && value !== null) {
           if (key === 'imagen' && value instanceof File) {
             formData.append(key, value);
+          } else if (key === 'precio_compra' || key === 'precio_venta') {
+            // Para precios, redondear a entero (sin decimales)
+            const roundedValue = Math.round(Number(value));
+            formData.append(key, roundedValue.toString());
           } else {
             formData.append(key, value.toString());
           }
@@ -289,9 +293,16 @@ export const productoService = {
             formData.append(key, value);
             console.log(`📎 FormData: ${key} = [File: ${value.name}]`);
           } else {
-            // Para otros valores, convertir a string
-            formData.append(key, value.toString());
-            console.log(`📎 FormData: ${key} = ${value}`);
+            // Para precios, redondear a entero (sin decimales)
+            if (key === 'precio_compra' || key === 'precio_venta') {
+              const roundedValue = Math.round(Number(value));
+              formData.append(key, roundedValue.toString());
+              console.log(`📎 FormData: ${key} = ${roundedValue} (redondeado de ${value})`);
+            } else {
+              // Para otros valores, convertir a string
+              formData.append(key, value.toString());
+              console.log(`📎 FormData: ${key} = ${value}`);
+            }
           }
         }
       });
