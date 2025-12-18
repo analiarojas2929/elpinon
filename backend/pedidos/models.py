@@ -98,6 +98,7 @@ class PedidoOnline(models.Model):
 
     ESTADO_PAGO_CHOICES = [
         ('pendiente', 'Pendiente'),
+        ('procesando', 'Procesando'),  # Para pagos en proceso (Flow, MP, etc.)
         ('aprobado', 'Aprobado'),
         ('rechazado', 'Rechazado'),
         ('cancelado', 'Cancelado'),

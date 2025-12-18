@@ -260,7 +260,17 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
             if 'descuento' not in validated_data or validated_data.get('descuento') is None:
                 validated_data['descuento'] = 0
             
-            logger.info(f"🔵 [PedidoOnlineCreateSerializer] Creando pedido con: cliente={validated_data['cliente'].id}, direccion={validated_data['direccion_entrega'].id}")
+            # Si el método de pago es Flow, Mercado Pago o similar, marcar como 'procesando'
+            metodo_pago = validated_data.get('metodo_pago', '')
+            if metodo_pago in ['flow', 'mercadopago', 'webpay', 'khipu']:
+                validated_data['estado_pago'] = 'procesando'
+                logger.info(f"🔵 [PedidoOnlineCreateSerializer] Método de pago {metodo_pago} - estado_pago: procesando")
+            else:
+                # Para otros métodos (whatsapp, efectivo, etc.) mantener como pendiente
+                if 'estado_pago' not in validated_data:
+                    validated_data['estado_pago'] = 'pendiente'
+            
+            logger.info(f"🔵 [PedidoOnlineCreateSerializer] Creando pedido con: cliente={validated_data['cliente'].id}, direccion={validated_data['direccion_entrega'].id}, estado_pago={validated_data.get('estado_pago', 'pendiente')}")
             
             pedido = PedidoOnline.objects.create(**validated_data)
             logger.info(f"🔵 [PedidoOnlineCreateSerializer] Pedido creado: {pedido.numero_pedido} (ID: {pedido.id})")

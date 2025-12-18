@@ -97,24 +97,40 @@ const FlowResult: React.FC = () => {
       }
 
       console.log('✅ Flow redirigió con token - Pago completado');
-      console.log('⏳ Esperando a que el webhook procese el pedido...');
+      console.log('⏳ Verificando estado del pedido...');
 
       try {
-        // Flow nos redirige aquí solo si el pago fue exitoso
-        // El webhook se encarga de crear el pedido automáticamente
-        // Solo necesitamos esperar un poco y mostrar éxito
+        // Flow nos redirige aquí cuando el pago fue exitoso
+        // Vamos a verificar el estado del pedido usando el order_id
+        const orderId = localStorage.getItem('flow_order_id');
         
-        // Esperar 2 segundos para dar tiempo al webhook
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        if (orderId) {
+          // Esperar 3 segundos para dar tiempo al webhook de Flow
+          await new Promise(resolve => setTimeout(resolve, 3000));
+          
+          // Verificar si el pedido existe y está pagado
+          try {
+            const pedidoResponse = await api.get(`/pedidos/pedidos-online/${orderId}/`);
+            console.log('📦 Estado del pedido:', pedidoResponse.data);
+            
+            if (pedidoResponse.data.pagado) {
+              console.log('✅ Pedido ya marcado como pagado por webhook');
+            } else {
+              console.log('⚠️ Pedido aún no marcado como pagado, webhook puede estar pendiente');
+            }
+          } catch (err) {
+            console.log('⚠️ No se pudo verificar estado del pedido, pero el pago se procesó');
+          }
+        }
         
         setStatus('success');
-        setMessage('¡Tu pago ha sido procesado exitosamente!');
+        setMessage('¡Tu pago ha sido procesado exitosamente! Tu pedido está siendo preparado.');
         setPaymentInfo({
           status: 2,
           status_text: 'Pago aprobado',
           amount: 0,
           flowOrder: '0',
-          commerceOrder: '',
+          commerceOrder: orderId || '',
           paymentMethod: '1',
           payer: '',
         });
