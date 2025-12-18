@@ -806,13 +806,16 @@ def flow_webhook(request):
         return Response({'status': 'ok', 'message': 'Webhook activo'})
     
     try:
-        # Flow envía el token en el webhook (puede venir en POST o data)
-        token = request.data.get('token', '') or request.POST.get('token', '') or request.GET.get('token', '')
+        # Flow envía el token como parámetro GET en la URL: /webhook/?token=abc123
+        # Primero intentar GET params, luego POST data, luego request body
+        token = request.GET.get('token', '') or request.POST.get('token', '') or request.data.get('token', '')
         
         logger.info(f"🔑 Token recibido: {token[:20] if token else 'NINGUNO'}...")
+        logger.info(f"🔑 Fuente del token: GET={bool(request.GET.get('token'))}, POST={bool(request.POST.get('token'))}, DATA={bool(request.data.get('token'))}")
         
         if not token:
             logger.error("❌ No se recibió token en el webhook")
+            logger.error(f"❌ Debugging - GET: {request.GET.dict()}, POST: {request.POST.dict()}, DATA: {request.data}")
             return Response({'error': 'Token no recibido'}, status=400)
         
         if not FLOW_API_KEY or not FLOW_SECRET_KEY:
