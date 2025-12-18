@@ -542,7 +542,11 @@ const CustomerOrders: React.FC = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                       <PaymentIcon fontSize="small" color="action" />
                       <Typography variant="body2">
-                        {order.pagado ? 'Pagado' : 'Pendiente'}
+                        {order.pagado && order.estado_pago === 'aprobado'
+                          ? 'Pagado'
+                          : order.estado_pago === 'procesando' && !order.pagado
+                            ? 'Procesando'
+                            : 'Pendiente'}
                       </Typography>
                     </Box>
                   </Box>
