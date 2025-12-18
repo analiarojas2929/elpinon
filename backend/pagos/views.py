@@ -791,7 +791,17 @@ def flow_webhook(request):
     from pedidos.models import PedidoOnline, SeguimientoPedido
     import requests as http_requests
     
-    # LOGS DETALLADOS PARA DEBUG
+    # LOGS DETALLADOS PARA DEBUG (usando print para Railway)
+    print("=" * 80)
+    print(f"🔔 WEBHOOK FLOW - Método: {request.method}")
+    print(f"🔔 URL completa: {request.build_absolute_uri()}")
+    print(f"🔔 Headers: {dict(request.headers)}")
+    print(f"🔔 GET params: {request.GET.dict()}")
+    print(f"🔔 POST data: {request.POST.dict()}")
+    print(f"🔔 Body data: {request.data}")
+    print(f"🔔 Content-Type: {request.content_type}")
+    print("=" * 80)
+    
     logger.info("=" * 80)
     logger.info(f"🔔 WEBHOOK FLOW - Método: {request.method}")
     logger.info(f"🔔 URL completa: {request.build_absolute_uri()}")
@@ -804,6 +814,7 @@ def flow_webhook(request):
     
     # Si es una verificación GET de Flow, responder OK
     if request.method == 'GET':
+        print("✅ Webhook Flow - Verificación GET recibida")
         logger.info("✅ Webhook Flow - Verificación GET recibida")
         return Response({'status': 'ok', 'message': 'Webhook activo'})
     
@@ -812,10 +823,15 @@ def flow_webhook(request):
         # Primero intentar GET params, luego POST data, luego request body
         token = request.GET.get('token', '') or request.POST.get('token', '') or request.data.get('token', '')
         
+        print(f"🔑 Token recibido: {token[:20] if token else 'NINGUNO'}...")
+        print(f"🔑 Fuente del token: GET={bool(request.GET.get('token'))}, POST={bool(request.POST.get('token'))}, DATA={bool(request.data.get('token'))}")
+        
         logger.info(f"🔑 Token recibido: {token[:20] if token else 'NINGUNO'}...")
         logger.info(f"🔑 Fuente del token: GET={bool(request.GET.get('token'))}, POST={bool(request.POST.get('token'))}, DATA={bool(request.data.get('token'))}")
         
         if not token:
+            print("❌ No se recibió token en el webhook")
+            print(f"❌ Debugging - GET: {request.GET.dict()}, POST: {request.POST.dict()}, DATA: {request.data}")
             logger.error("❌ No se recibió token en el webhook")
             logger.error(f"❌ Debugging - GET: {request.GET.dict()}, POST: {request.POST.dict()}, DATA: {request.data}")
             return Response({'error': 'Token no recibido'}, status=400)
@@ -993,17 +1009,24 @@ def flow_webhook(request):
             # Si existe el pedido, actualizarlo
             elif pedido:
                 try:
+                    print(f"🔄 ACTUALIZANDO PEDIDO EXISTENTE: {pedido.numero_pedido}")
+                    print(f"   Estado actual: {pedido.estado}, Estado pago: {pedido.estado_pago}, Pagado: {pedido.pagado}")
+                    
                     estado_anterior = pedido.estado
                     estado_pago_anterior = pedido.estado_pago
                     
                     # Flow status: 1=pendiente, 2=pagado, 3=rechazado, 4=anulado
                     if flow_status == 2:  # Pagado
+                        print(f"💰 Flow status=2 (PAGADO) - Actualizando pedido...")
+                        
                         pedido.pagado = True
                         pedido.estado_pago = 'aprobado'
                         pedido.estado = 'confirmado'
                         pedido.metodo_pago = 'flow'
                         pedido.referencia_pago = str(flow_order)
                         pedido.save()
+                        
+                        print(f"✅ Pedido actualizado: pagado={pedido.pagado}, estado_pago={pedido.estado_pago}, estado={pedido.estado}")
                         
                         SeguimientoPedido.objects.create(
                             pedido=pedido,
