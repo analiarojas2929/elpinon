@@ -794,10 +794,12 @@ def flow_webhook(request):
     # LOGS DETALLADOS PARA DEBUG
     logger.info("=" * 80)
     logger.info(f"🔔 WEBHOOK FLOW - Método: {request.method}")
+    logger.info(f"🔔 URL completa: {request.build_absolute_uri()}")
     logger.info(f"🔔 Headers: {dict(request.headers)}")
     logger.info(f"🔔 GET params: {request.GET.dict()}")
     logger.info(f"🔔 POST data: {request.POST.dict()}")
     logger.info(f"🔔 Body data: {request.data}")
+    logger.info(f"🔔 Content-Type: {request.content_type}")
     logger.info("=" * 80)
     
     # Si es una verificación GET de Flow, responder OK
