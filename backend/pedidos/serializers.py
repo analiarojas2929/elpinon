@@ -165,7 +165,11 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
             try:
                 if hasattr(request.user, 'profile') and request.user.profile:
                     telefono = request.user.profile.telefono
-                    rut = request.user.profile.rut
+                    rut_raw = request.user.profile.rut
+                    # Truncar RUT a 11 caracteres (límite del modelo Cliente)
+                    # Quitar puntos y guiones para dejar solo números y último dígito
+                    if rut_raw:
+                        rut = rut_raw.replace('.', '').replace('-', '')[:11]
                     logger.info(f"🔵 [PedidoOnlineCreateSerializer] Datos del perfil - telefono: {telefono}, rut: {rut}")
             except Exception as e:
                 logger.warning(f"⚠️ [PedidoOnlineCreateSerializer] Error al obtener perfil: {e}")
@@ -196,13 +200,14 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
                     cliente.apellido = apellido
                     updated = True
                 if not cliente.telefono and telefono:
-                    cliente.telefono = telefono
+                    cliente.telefono = telefono[:20]  # Truncar a 20 caracteres
                     updated = True
                 if not cliente.ruc and rut:
-                    cliente.ruc = rut
+                    cliente.ruc = rut[:11]  # Truncar a 11 caracteres
                     updated = True
                 if updated:
                     cliente.save()
+                    logger.info(f"🔵 [PedidoOnlineCreateSerializer] Cliente actualizado con nuevos datos")
             
             validated_data['cliente'] = cliente
             
