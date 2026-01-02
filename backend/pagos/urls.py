@@ -15,7 +15,4 @@ urlpatterns = [
     path('flow/webhook/', views.flow_webhook, name='flow-webhook'),
     path('flow/estado/', views.flow_status, name='flow-status'),
     path('flow/verificar-pedido/<int:pedido_id>/', views.verificar_estado_pago_flow, name='flow-verificar-pedido'),
-    
-    # Fix manual (emergencia)
-    path('fix-pedido/', views.fix_pedido_manual, name='fix-pedido-manual'),
 ]
