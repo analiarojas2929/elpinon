@@ -791,56 +791,25 @@ def flow_webhook(request):
     from pedidos.models import PedidoOnline, SeguimientoPedido
     import requests as http_requests
     
-    # LOGS DETALLADOS PARA DEBUG (usando print para Railway)
-    print("=" * 80)
-    print(f"🔔 WEBHOOK FLOW - Método: {request.method}")
-    print(f"🔔 URL completa: {request.build_absolute_uri()}")
-    print(f"🔔 Headers: {dict(request.headers)}")
-    print(f"🔔 GET params: {request.GET.dict()}")
-    print(f"🔔 POST data: {request.POST.dict()}")
-    print(f"🔔 Body data: {request.data}")
-    print(f"🔔 Content-Type: {request.content_type}")
-    print("=" * 80)
-    
-    logger.info("=" * 80)
-    logger.info(f"🔔 WEBHOOK FLOW - Método: {request.method}")
-    logger.info(f"🔔 URL completa: {request.build_absolute_uri()}")
-    logger.info(f"🔔 Headers: {dict(request.headers)}")
-    logger.info(f"🔔 GET params: {request.GET.dict()}")
-    logger.info(f"🔔 POST data: {request.POST.dict()}")
-    logger.info(f"🔔 Body data: {request.data}")
-    logger.info(f"🔔 Content-Type: {request.content_type}")
-    logger.info("=" * 80)
-    
     # Si es una verificación GET de Flow, responder OK
     if request.method == 'GET':
-        print("✅ Webhook Flow - Verificación GET recibida")
         logger.info("✅ Webhook Flow - Verificación GET recibida")
         return Response({'status': 'ok', 'message': 'Webhook activo'})
     
     try:
-        # Flow envía el token como parámetro GET en la URL: /webhook/?token=abc123
-        # Primero intentar GET params, luego POST data, luego request body
-        token = request.GET.get('token', '') or request.POST.get('token', '') or request.data.get('token', '')
+        # Flow envía el token en el webhook
+        token = request.data.get('token', '') or request.POST.get('token', '')
         
-        print(f"🔑 Token recibido: {token[:20] if token else 'NINGUNO'}...")
-        print(f"🔑 Fuente del token: GET={bool(request.GET.get('token'))}, POST={bool(request.POST.get('token'))}, DATA={bool(request.data.get('token'))}")
-        
-        logger.info(f"🔑 Token recibido: {token[:20] if token else 'NINGUNO'}...")
-        logger.info(f"🔑 Fuente del token: GET={bool(request.GET.get('token'))}, POST={bool(request.POST.get('token'))}, DATA={bool(request.data.get('token'))}")
+        logger.info(f"Webhook Flow recibido con token: {token[:20] if token else 'none'}...")
         
         if not token:
-            print("❌ No se recibió token en el webhook")
-            print(f"❌ Debugging - GET: {request.GET.dict()}, POST: {request.POST.dict()}, DATA: {request.data}")
-            logger.error("❌ No se recibió token en el webhook")
-            logger.error(f"❌ Debugging - GET: {request.GET.dict()}, POST: {request.POST.dict()}, DATA: {request.data}")
             return Response({'error': 'Token no recibido'}, status=400)
         
         if not FLOW_API_KEY or not FLOW_SECRET_KEY:
-            logger.warning("⚠️ Flow no configurado, ignorando webhook")
+            logger.warning("Flow no configurado, ignorando webhook")
             return Response({'status': 'ok', 'demo_mode': True})
         
-        # Obtener estado del pago desde Flow
+        # Obtener estado del pago
         params = {
             'apiKey': FLOW_API_KEY,
             'token': token,
@@ -848,36 +817,18 @@ def flow_webhook(request):
         params['s'] = flow_sign(params, FLOW_SECRET_KEY)
         
         url = f'{FLOW_API_URL}/payment/getStatus'
-        print(f"📡 Consultando estado a Flow API: {url}")
-        logger.info(f"📡 Consultando estado a Flow API: {url}")
-        
         response = http_requests.post(url, data=params)
-        print(f"📡 Flow API respondió con status: {response.status_code}")
-        logger.info(f"📡 Flow API respondió con status: {response.status_code}")
         
         if response.status_code == 200:
             result = response.json()
-            print(f"📡 Flow API response JSON: {result}")
-            
             flow_status = result.get('status')
             commerce_order = result.get('commerceOrder')
             amount = result.get('amount')
             flow_order = result.get('flowOrder')
             optional_data_str = result.get('optional', '{}')
             
-            print(f"🔔 DATOS DEL PAGO:")
-            print(f"   - Commerce Order (pedido_id): {commerce_order}")
-            print(f"   - Flow Status: {flow_status}")
-            print(f"   - Amount: ${amount}")
-            print(f"   - Flow Order: {flow_order}")
-            print(f"   - Optional data: {optional_data_str}")
-            
-            logger.info(f"🔔 DATOS DEL PAGO:")
-            logger.info(f"   - Commerce Order (pedido_id): {commerce_order}")
-            logger.info(f"   - Flow Status: {flow_status}")
-            logger.info(f"   - Amount: ${amount}")
-            logger.info(f"   - Flow Order: {flow_order}")
-            logger.info(f"   - Optional data: {optional_data_str}")
+            logger.info(f"🔔 Webhook Flow recibido: order={commerce_order}, status={flow_status}, amount={amount}, flowOrder={flow_order}")
+            logger.info(f"📦 Optional data: {optional_data_str}")
             
             # Parsear datos opcionales
             try:
@@ -886,28 +837,18 @@ def flow_webhook(request):
                 cart_data = optional_data.get('cart_data', [])
                 direccion_id = optional_data.get('direccion_id')
                 user_id = optional_data.get('user_id')
-                logger.info(f"📦 Optional parsed: cart_items={len(cart_data)}, direccion_id={direccion_id}, user_id={user_id}")
+                logger.info(f"📦 Parsed: cart_items={len(cart_data)}, direccion_id={direccion_id}, user_id={user_id}")
             except json.JSONDecodeError as e:
                 logger.warning(f"⚠️ Error parseando optional data: {e}")
                 cart_data = []
                 direccion_id = None
                 user_id = None
             
-            # Intentar encontrar pedido existente
+            # Intentar encontrar pedido existente (por si acaso commerce_order es un ID numérico)
             pedido = None
             if commerce_order:
-                print(f"🔍 Buscando pedido con ID: {commerce_order}")
-                logger.info(f"🔍 Buscando pedido con ID: {commerce_order}")
                 try:
                     pedido = PedidoOnline.objects.get(id=int(commerce_order))
-                    print(f"✅ Pedido encontrado: {pedido.numero_pedido} (ID: {pedido.id})")
-                    logger.info(f"✅ Pedido encontrado: {pedido.numero_pedido}")
-                except PedidoOnline.DoesNotExist:
-                    print(f"⚠️ No se encontró pedido con ID: {commerce_order}")
-                    logger.warning(f"⚠️ Pedido con ID {commerce_order} no encontrado")
-                except Exception as e:
-                    print(f"❌ Error buscando pedido: {str(e)}")
-                    logger.error(f"Error buscando pedido: {str(e)}")
                     logger.info(f"✅ Pedido existente encontrado: {pedido.numero_pedido}")
                 except (PedidoOnline.DoesNotExist, ValueError):
                     logger.info(f"🆕 No existe pedido con ID {commerce_order}, se creará uno nuevo si pago aprobado")
@@ -1029,24 +970,17 @@ def flow_webhook(request):
             # Si existe el pedido, actualizarlo
             elif pedido:
                 try:
-                    print(f"🔄 ACTUALIZANDO PEDIDO EXISTENTE: {pedido.numero_pedido}")
-                    print(f"   Estado actual: {pedido.estado}, Estado pago: {pedido.estado_pago}, Pagado: {pedido.pagado}")
-                    
                     estado_anterior = pedido.estado
                     estado_pago_anterior = pedido.estado_pago
                     
                     # Flow status: 1=pendiente, 2=pagado, 3=rechazado, 4=anulado
                     if flow_status == 2:  # Pagado
-                        print(f"💰 Flow status=2 (PAGADO) - Actualizando pedido...")
-                        
                         pedido.pagado = True
                         pedido.estado_pago = 'aprobado'
                         pedido.estado = 'confirmado'
                         pedido.metodo_pago = 'flow'
                         pedido.referencia_pago = str(flow_order)
                         pedido.save()
-                        
-                        print(f"✅ Pedido actualizado: pagado={pedido.pagado}, estado_pago={pedido.estado_pago}, estado={pedido.estado}")
                         
                         SeguimientoPedido.objects.create(
                             pedido=pedido,
@@ -1122,31 +1056,14 @@ def flow_webhook(request):
                         logger.warning(f"⚠️ Pedido {pedido.numero_pedido} - Estado de pago no reconocido: {flow_status}")
                         
                 except Exception as e:
-                    print(f"❌ Error actualizando pedido existente: {str(e)}")
                     logger.error(f"❌ Error actualizando pedido existente: {str(e)}")
                     logger.exception(e)
-        else:
-            print(f"❌ Flow API respondió con error {response.status_code}: {response.text}")
-            logger.error(f"❌ Flow API error {response.status_code}: {response.text}")
         
         return Response({'status': 'ok'})
         
     except Exception as e:
-        print("=" * 80)
-        print(f"❌ ERROR CRÍTICO EN WEBHOOK FLOW")
-        print(f"❌ Error: {str(e)}")
-        import traceback
-        print(traceback.format_exc())
-        print("=" * 80)
-        
-        logger.error("=" * 80)
-        logger.error(f"❌ ERROR CRÍTICO EN WEBHOOK FLOW")
-        logger.error(f"❌ Error: {str(e)}")
-        logger.error("❌ Traceback completo:")
-        logger.error(traceback.format_exc())
-        logger.error("=" * 80)
-        # Siempre retornar 200 a Flow para que no reintente
-        return Response({'status': 'error', 'message': str(e)}, status=200)
+        logger.error(f"Error en webhook Flow: {str(e)}")
+        return Response({'error': str(e)}, status=500)
 
 
 @api_view(['GET'])
@@ -1470,96 +1387,3 @@ def verificar_pedido_flow_interno(pedido):
             'error': str(e),
             'actualizado': False
         }
-
-
-@api_view(['POST'])
-@permission_classes([AllowAny])
-def fix_pedido_manual(request):
-    """
-    ENDPOINT DE EMERGENCIA: Actualizar manualmente un pedido que fue pagado 
-    pero el webhook no se ejecutó correctamente.
-    
-    POST /api/pagos/fix-pedido/
-    Body: {
-        "pedido_id": 48,
-        "flow_order": "154193483",
-        "secret": "fix_webhook_2025"
-    }
-    """
-    from pedidos.models import PedidoOnline, SeguimientoPedido
-    
-    try:
-        data = request.data
-        pedido_id = data.get('pedido_id')
-        flow_order = data.get('flow_order')
-        secret = data.get('secret')
-        
-        # Validar secreto de seguridad
-        if secret != 'fix_webhook_2025':
-            return Response({'error': 'Secreto inválido'}, status=403)
-        
-        if not pedido_id:
-            return Response({'error': 'pedido_id requerido'}, status=400)
-        
-        # Buscar el pedido
-        pedido = PedidoOnline.objects.get(id=pedido_id)
-        
-        logger.info(f"🔧 FIX MANUAL - Actualizando pedido {pedido.numero_pedido}")
-        
-        # Guardar estados anteriores
-        estado_anterior = pedido.estado
-        estado_pago_anterior = pedido.estado_pago
-        pagado_anterior = pedido.pagado
-        
-        # Actualizar a pagado/aprobado
-        pedido.pagado = True
-        pedido.estado_pago = 'aprobado'
-        pedido.estado = 'confirmado'
-        pedido.referencia_pago = str(flow_order) if flow_order else 'MANUAL_FIX'
-        pedido.save()
-        
-        logger.info(f"✅ Pedido {pedido.numero_pedido} actualizado manualmente")
-        
-        # Crear seguimiento
-        SeguimientoPedido.objects.create(
-            pedido=pedido,
-            estado_anterior=estado_anterior,
-            estado_nuevo='confirmado',
-            notas=f"Pago APROBADO manualmente (Fix webhook). Flow Order: {flow_order}. "
-                  f"Estados anteriores - Estado: {estado_anterior}, Estado Pago: {estado_pago_anterior}, Pagado: {pagado_anterior}"
-        )
-        
-        # Intentar enviar email
-        try:
-            from pedidos.emails import enviar_email_cambio_estado
-            enviar_email_cambio_estado(pedido)
-            logger.info(f"📧 Email enviado a {pedido.cliente_detalle.email}")
-            email_enviado = True
-        except Exception as e:
-            logger.error(f"❌ Error enviando email: {e}")
-            email_enviado = False
-        
-        return Response({
-            'success': True,
-            'mensaje': f'Pedido {pedido.numero_pedido} actualizado exitosamente',
-            'pedido': {
-                'id': pedido.id,
-                'numero_pedido': pedido.numero_pedido,
-                'estado_anterior': estado_anterior,
-                'estado_nuevo': pedido.estado,
-                'estado_pago_anterior': estado_pago_anterior,
-                'estado_pago_nuevo': pedido.estado_pago,
-                'pagado_anterior': pagado_anterior,
-                'pagado_nuevo': pedido.pagado,
-                'referencia_pago': pedido.referencia_pago,
-            },
-            'email_enviado': email_enviado
-        })
-        
-    except PedidoOnline.DoesNotExist:
-        return Response({'error': f'Pedido {pedido_id} no encontrado'}, status=404)
-    except Exception as e:
-        logger.error(f"❌ Error en fix_pedido_manual: {str(e)}")
-        import traceback
-        logger.error(traceback.format_exc())
-        return Response({'error': str(e)}, status=500)

@@ -83,6 +83,7 @@ const FlowResult: React.FC = () => {
   const [status, setStatus] = useState<'success' | 'pending' | 'error' | null>(null);
   const [message, setMessage] = useState('');
   const [paymentInfo, setPaymentInfo] = useState<FlowResult | null>(null);
+  const [countdown, setCountdown] = useState<number | null>(null);
 
   useEffect(() => {
     const verifyPayment = async () => {
@@ -98,6 +99,13 @@ const FlowResult: React.FC = () => {
         // Limpiar carrito de todas formas
         clearCart();
         localStorage.removeItem('flow_token');
+        
+        // Iniciar countdown y redirigir a "Mis Pedidos" después de 5 segundos
+        setCountdown(5);
+        setTimeout(() => {
+          navigate('/mi-cuenta/pedidos');
+        }, 5000);
+        
         return;
       }
 
@@ -124,6 +132,13 @@ const FlowResult: React.FC = () => {
               paymentMethod: '1',
               payer: '',
             });
+            
+            // Iniciar countdown y redirigir automáticamente después de 5 segundos
+            setCountdown(5);
+            setTimeout(() => {
+              navigate('/mi-cuenta/pedidos');
+            }, 5000);
+            
           } else if (pedidoResponse.data.estado_pago === 'procesando') {
             setStatus('pending');
             setMessage('Tu pago está siendo procesado. Te enviaremos un correo cuando se confirme.');
@@ -136,6 +151,13 @@ const FlowResult: React.FC = () => {
               paymentMethod: '1',
               payer: '',
             });
+            
+            // Iniciar countdown y redirigir a "Mis Pedidos" después de 8 segundos
+            setCountdown(8);
+            setTimeout(() => {
+              navigate('/mi-cuenta/pedidos');
+            }, 8000);
+            
           } else {
             setStatus('success');
             setMessage('Tu pedido ha sido registrado. Revisa tu correo para más detalles.');
@@ -148,6 +170,12 @@ const FlowResult: React.FC = () => {
               paymentMethod: '1',
               payer: '',
             });
+            
+            // Iniciar countdown y redirigir automáticamente después de 5 segundos
+            setCountdown(5);
+            setTimeout(() => {
+              navigate('/mi-cuenta/pedidos');
+            }, 5000);
           }
         } catch (err) {
           console.log('⚠️ No se pudo verificar estado del pedido:', err);
@@ -199,7 +227,17 @@ const FlowResult: React.FC = () => {
     };
 
     verifyPayment();
-  }, [searchParams, clearCart]);
+  }, [searchParams, clearCart, navigate]);
+
+  // Countdown effect
+  useEffect(() => {
+    if (countdown !== null && countdown > 0) {
+      const timer = setTimeout(() => {
+        setCountdown(countdown - 1);
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [countdown]);
 
   const handleGoHome = () => {
     navigate('/');
@@ -425,6 +463,15 @@ const FlowResult: React.FC = () => {
 
         {/* Botones de acción */}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {/* Mensaje de redirección automática */}
+          {countdown !== null && countdown > 0 && (
+            <Alert severity="info" sx={{ borderRadius: '12px' }}>
+              <Typography variant="body2">
+                Serás redirigido a "Mis Pedidos" en <strong>{countdown}</strong> segundo{countdown !== 1 ? 's' : ''}...
+              </Typography>
+            </Alert>
+          )}
+          
           {status === 'success' || status === 'pending' ? (
             <>
               <Button
