@@ -70,118 +70,8 @@ import {
 } from '../../services/pedidos';
 import { Region, Comuna, getRegiones, getComunas, getComunasByRegion as getComunasByRegionAPI } from '../../services/regiones';
 
-// ========== TIPOS DE MARCAS DE TARJETA ==========
-type CardBrand = 'visa' | 'mastercard' | 'amex' | 'discover' | 'diners' | 'jcb' | 'unionpay' | 'maestro' | 'unknown';
-
-interface CardBrandInfo {
-  name: string;
-  color: string;
-  bgColor: string;
-  cvvLength: number;
-  maxLength: number;
-}
-
-// ========== INFORMACIÓN DE MARCAS DE TARJETA ==========
-const CARD_BRANDS: Record<CardBrand, CardBrandInfo> = {
-  visa: { name: 'Visa', color: '#1A1F71', bgColor: '#1A1F71', cvvLength: 3, maxLength: 16 },
-  mastercard: { name: 'Mastercard', color: '#EB001B', bgColor: 'linear-gradient(135deg, #EB001B 0%, #F79E1B 100%)', cvvLength: 3, maxLength: 16 },
-  amex: { name: 'American Express', color: '#006FCF', bgColor: '#006FCF', cvvLength: 4, maxLength: 15 },
-  discover: { name: 'Discover', color: '#FF6000', bgColor: '#FF6000', cvvLength: 3, maxLength: 16 },
-  diners: { name: 'Diners Club', color: '#0079BE', bgColor: '#0079BE', cvvLength: 3, maxLength: 14 },
-  jcb: { name: 'JCB', color: '#0E4C96', bgColor: 'linear-gradient(135deg, #0E4C96 0%, #BC9B1A 100%)', cvvLength: 3, maxLength: 16 },
-  unionpay: { name: 'UnionPay', color: '#E21836', bgColor: 'linear-gradient(135deg, #E21836 0%, #002B5C 100%)', cvvLength: 3, maxLength: 19 },
-  maestro: { name: 'Maestro', color: '#0066CC', bgColor: 'linear-gradient(135deg, #0066CC 0%, #CC0000 100%)', cvvLength: 3, maxLength: 19 },
-  unknown: { name: 'Tarjeta', color: '#666666', bgColor: '#666666', cvvLength: 3, maxLength: 19 }
-};
-
-// ========== FUNCIÓN PARA DETECTAR MARCA DE TARJETA ==========
-const detectCardBrand = (cardNumber: string): CardBrand => {
-  const cleanNumber = cardNumber.replace(/[\s-]/g, '');
-  if (!cleanNumber || cleanNumber.length < 1) return 'unknown';
-  
-  if (/^4/.test(cleanNumber)) return 'visa';
-  if (/^5[1-5]/.test(cleanNumber) || /^2(22[1-9]|2[3-9]\d|[3-6]\d{2}|7[01]\d|720)/.test(cleanNumber)) return 'mastercard';
-  if (/^3[47]/.test(cleanNumber)) return 'amex';
-  if (/^(6011|65|64[4-9]|622(12[6-9]|1[3-9]\d|[2-8]\d{2}|9[01]\d|92[0-5]))/.test(cleanNumber)) return 'discover';
-  if (/^(30[0-5]|309|36|3[89])/.test(cleanNumber)) return 'diners';
-  if (/^35(2[89]|[3-8]\d)/.test(cleanNumber)) return 'jcb';
-  if (/^62(?!(2(12[6-9]|1[3-9]\d|[2-8]\d{2}|9[01]\d|92[0-5])))/.test(cleanNumber)) return 'unionpay';
-  if (/^(50|5[6-9]|6[0-9])/.test(cleanNumber) && !/^(6011|65|64[4-9])/.test(cleanNumber)) return 'maestro';
-  
-  return 'unknown';
-};
-
-// ========== COMPONENTE VISUAL DE MARCA DE TARJETA ==========
-const CardBrandBadge: React.FC<{ brand: CardBrand; size?: 'small' | 'medium' | 'large' }> = ({ brand, size = 'medium' }) => {
-  const brandInfo = CARD_BRANDS[brand];
-  const sizes = {
-    small: { width: 40, height: 26, fontSize: '0.6rem' },
-    medium: { width: 56, height: 35, fontSize: '0.7rem' },
-    large: { width: 70, height: 44, fontSize: '0.8rem' }
-  };
-  const sizeConfig = sizes[size];
-  
-  if (brand === 'unknown') {
-    return (
-      <Box sx={{
-        width: sizeConfig.width,
-        height: sizeConfig.height,
-        borderRadius: '4px',
-        bgcolor: '#f0f0f0',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        border: '1px solid #ddd'
-      }}>
-        <CreditCardIcon sx={{ fontSize: sizeConfig.fontSize === '0.6rem' ? 16 : 20, color: '#999' }} />
-      </Box>
-    );
-  }
-  
-  return (
-    <Box sx={{
-      width: sizeConfig.width,
-      height: sizeConfig.height,
-      borderRadius: '6px',
-      background: brandInfo.bgColor,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      color: 'white',
-      fontWeight: 'bold',
-      fontSize: sizeConfig.fontSize,
-      letterSpacing: '0.5px',
-      boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
-      textTransform: 'uppercase'
-    }}>
-      {brand === 'visa' && 'VISA'}
-      {brand === 'mastercard' && (
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: '#EB001B', mr: '-4px' }} />
-          <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: '#F79E1B' }} />
-        </Box>
-      )}
-      {brand === 'amex' && 'AMEX'}
-      {brand === 'discover' && 'DISC'}
-      {brand === 'diners' && 'DC'}
-      {brand === 'jcb' && 'JCB'}
-      {brand === 'unionpay' && 'UP'}
-      {brand === 'maestro' && 'Maestro'}
-    </Box>
-  );
-};
-
-// ========== FUNCIÓN PARA DETECTAR MARCA DESDE ÚLTIMOS 4 DÍGITOS Y BANCO ==========
-const detectBrandFromCard = (ultimos_digitos?: string, banco?: string): CardBrand => {
-  // Intentar detectar por banco si está disponible
-  if (banco) {
-    const bancoLower = banco.toLowerCase();
-    if (bancoLower.includes('visa')) return 'visa';
-    if (bancoLower.includes('mastercard') || bancoLower.includes('master')) return 'mastercard';
-    if (bancoLower.includes('amex') || bancoLower.includes('american')) return 'amex';
-  }
-  return 'unknown';
-};
+// COMENTADO: Código de tarjetas eliminado - Solo pagos presenciales/transferencia por WhatsApp
+// Tipos, funciones y componentes de marcas de tarjeta removidos
 
 // Helper functions locales
 const formatPrice = (price: number): string => {
@@ -337,41 +227,7 @@ const Checkout: React.FC = () => {
     severity: 'success' as 'success' | 'error' | 'warning' | 'info'
   });
 
-  // Estados para el formulario de tarjeta
-  const [dialogTarjetaOpen, setDialogTarjetaOpen] = useState(false);
-  const [tipoTarjeta, setTipoTarjeta] = useState<'tarjeta_credito' | 'tarjeta_debito'>('tarjeta_credito');
-  const [cardNumber, setCardNumber] = useState('');
-  const [cvv, setCvv] = useState('');
-  const [savingCard, setSavingCard] = useState(false);
-  const [formTarjeta, setFormTarjeta] = useState({
-    titular: '',
-    banco: '',
-    mes_expiracion: '',
-    anio_expiracion: '',
-    apodo: '',
-  });
-
-  // Detectar marca de tarjeta
-  const detectedCardBrand = useMemo(() => detectCardBrand(cardNumber), [cardNumber]);
-  const cardBrandInfo = CARD_BRANDS[detectedCardBrand];
-
-  // Lista de bancos chilenos
-  const bancos = [
-    'Banco de Chile',
-    'Banco Estado',
-    'Banco Santander',
-    'BCI',
-    'Banco Falabella',
-    'Banco Ripley',
-    'Scotiabank',
-    'Banco BICE',
-    'Banco Security',
-    'Banco Itaú',
-    'Banco Consorcio',
-    'Banco Internacional',
-    'HSBC',
-    'Otro'
-  ];
+  // COMENTADO: Estados de tarjetas eliminados - Solo pagos por WhatsApp
 
   // Cargar regiones y comunas desde la BD
   useEffect(() => {
@@ -430,21 +286,7 @@ const Checkout: React.FC = () => {
           setSelectedAddress(direccionesArray[0].id);
         }
 
-        // Cargar métodos de pago desde Django
-        const metodosData = await getMetodosPago();
-        console.log('Métodos de pago cargados:', metodosData);
-        
-        // Asegurarnos de que sea un array
-        const metodosArray = Array.isArray(metodosData) ? metodosData : [];
-        setMetodosPago(metodosArray);
-
-        // Seleccionar el método de pago predeterminado o el primero
-        const defaultMetodo = metodosArray.find(m => m.es_principal);
-        if (defaultMetodo) {
-          setSelectedPaymentMethod(defaultMetodo.id);
-        } else if (metodosArray.length > 0) {
-          setSelectedPaymentMethod(metodosArray[0].id);
-        }
+        // COMENTADO: Carga de métodos de pago eliminada - Solo WhatsApp
 
       } catch (error) {
         console.error('Error al cargar datos del usuario:', error);
@@ -487,154 +329,7 @@ const Checkout: React.FC = () => {
     }
   }, [formDireccion.region, regiones, comunas]);
 
-  // ========== FUNCIONES PARA TARJETAS ==========
-  const handleOpenDialogTarjeta = (tipo: 'tarjeta_credito' | 'tarjeta_debito') => {
-    setTipoTarjeta(tipo);
-    setCardNumber('');
-    setCvv('');
-    setFormTarjeta({
-      titular: '',
-      banco: '',
-      mes_expiracion: '',
-      anio_expiracion: '',
-      apodo: '',
-    });
-    setDialogTarjetaOpen(true);
-  };
-
-  const handleCloseDialogTarjeta = () => {
-    setDialogTarjetaOpen(false);
-    setCardNumber('');
-    setCvv('');
-  };
-
-  // Validar número de tarjeta con algoritmo de Luhn
-  const validateCardNumber = (number: string): boolean => {
-    const digits = number.replace(/\D/g, '');
-    if (digits.length < 13 || digits.length > 19) return false;
-    
-    let sum = 0;
-    let isEven = false;
-    
-    for (let i = digits.length - 1; i >= 0; i--) {
-      let digit = parseInt(digits[i], 10);
-      
-      if (isEven) {
-        digit *= 2;
-        if (digit > 9) digit -= 9;
-      }
-      
-      sum += digit;
-      isEven = !isEven;
-    }
-    
-    return sum % 10 === 0;
-  };
-
-  const handleCardNumberChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    let value = event.target.value.replace(/\s/g, '');
-    if (!/^\d*$/.test(value)) return;
-    if (value.length > 16) return;
-    const formatted = value.replace(/(\d{4})/g, '$1 ').trim();
-    setCardNumber(formatted);
-  };
-
-  const handleCvvChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    let value = event.target.value;
-    if (!/^\d*$/.test(value)) return;
-    if (value.length > 4) return;
-    setCvv(value);
-  };
-
-  const handleSaveTarjeta = async () => {
-    if (!user) return;
-
-    // Validaciones
-    const cleanCardNumber = cardNumber.replace(/[\s-]/g, '');
-    
-    if (!validateCardNumber(cleanCardNumber)) {
-      setSnackbar({
-        open: true,
-        message: '⚠️ Número de tarjeta inválido',
-        severity: 'error'
-      });
-      return;
-    }
-
-    if (!cvv || cvv.length < 3 || cvv.length > 4) {
-      setSnackbar({
-        open: true,
-        message: '⚠️ CVV inválido (3 o 4 dígitos)',
-        severity: 'error'
-      });
-      return;
-    }
-
-    if (!formTarjeta.titular || !formTarjeta.banco || !formTarjeta.mes_expiracion || !formTarjeta.anio_expiracion) {
-      setSnackbar({
-        open: true,
-        message: '⚠️ Por favor completa todos los campos obligatorios',
-        severity: 'error'
-      });
-      return;
-    }
-
-    // Validar fecha de expiración
-    const currentYear = new Date().getFullYear() % 100;
-    const currentMonth = new Date().getMonth() + 1;
-    const expYear = parseInt(formTarjeta.anio_expiracion);
-    const expMonth = parseInt(formTarjeta.mes_expiracion);
-
-    if (expYear < currentYear || (expYear === currentYear && expMonth < currentMonth)) {
-      setSnackbar({
-        open: true,
-        message: '⚠️ La tarjeta está vencida',
-        severity: 'error'
-      });
-      return;
-    }
-
-    try {
-      setSavingCard(true);
-
-      const newMethodData = {
-        tipo: tipoTarjeta,
-        titular: formTarjeta.titular.toUpperCase(),
-        banco: formTarjeta.banco,
-        ultimos_digitos: cleanCardNumber.slice(-4),
-        mes_expiracion: formTarjeta.mes_expiracion,
-        anio_expiracion: formTarjeta.anio_expiracion,
-        apodo: formTarjeta.apodo || `${tipoTarjeta === 'tarjeta_credito' ? 'Crédito' : 'Débito'} ${formTarjeta.banco}`,
-        es_principal: metodosPago.length === 0,
-        verificado: false,
-      };
-
-      console.log('💳 Guardando tarjeta:', newMethodData);
-      
-      const newMethod = await createMetodoPago(newMethodData);
-      
-      // Actualizar lista de métodos de pago
-      setMetodosPago(prev => [...prev, newMethod]);
-      setSelectedPaymentMethod(newMethod.id);
-      
-      setSnackbar({
-        open: true,
-        message: `✅ ${tipoTarjeta === 'tarjeta_credito' ? 'Tarjeta de crédito' : 'Tarjeta de débito'} agregada exitosamente`,
-        severity: 'success'
-      });
-
-      handleCloseDialogTarjeta();
-    } catch (error: any) {
-      console.error('❌ Error al guardar tarjeta:', error);
-      setSnackbar({
-        open: true,
-        message: `❌ Error: ${error.message || 'Error al guardar la tarjeta'}`,
-        severity: 'error'
-      });
-    } finally {
-      setSavingCard(false);
-    }
-  };
+  // COMENTADO: Funciones de manejo de tarjetas eliminadas - Solo pagos por WhatsApp
 
   // ========== FUNCIONES PARA DIRECCIONES ==========
   const handleOpenDialogDireccion = () => {
@@ -1199,417 +894,67 @@ const Checkout: React.FC = () => {
         return (
           <Box>
             <Typography variant="h6" sx={{ mb: 3, fontWeight: 'bold' }}>
-              Selecciona cómo deseas realizar tu pedido
+              Realizar Pedido por WhatsApp
             </Typography>
 
-            {/* Selector de método de pedido (responsive) */}
-            <Box sx={{ mb: 4 }}>
-              <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 2 }}>
-                <Box sx={{ flex: 1 }}>
-                  <Card
-                    onClick={() => setPaymentMethod('whatsapp')}
-                    sx={{
-                      cursor: 'pointer',
-                      border: paymentMethod === 'whatsapp' ? '3px solid #25D366' : '2px solid #e0e0e0',
-                      borderRadius: '15px',
-                      transition: 'all 0.3s ease',
-                      height: '100%',
-                      '&:hover': {
-                        boxShadow: '0 8px 25px rgba(37, 211, 102, 0.2)',
-                        transform: 'translateY(-2px)',
-                      },
-                      display: 'flex',
-                      alignItems: 'stretch',
-                    }}
-                  >
-                    <CardContent sx={{ textAlign: 'center', p: 3 }}>
-                      <Avatar
-                        sx={{
-                          width: { xs: 56, sm: 70 },
-                          height: { xs: 56, sm: 70 },
-                          bgcolor: '#25D366',
-                          margin: '0 auto 16px',
-                        }}
-                      >
-                        <WhatsAppIcon sx={{ fontSize: 40 }} />
-                      </Avatar>
-                      <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>
-                        Pedir por WhatsApp
-                      </Typography>
-                      <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
-                        Envía tu pedido directamente y coordina el pago con nosotros
-                      </Typography>
-                      <Chip
-                        label="Recomendado"
-                        size="small"
-                        sx={{
-                          bgcolor: '#25D366',
-                          color: 'white',
-                          fontWeight: 'bold',
-                        }}
-                      />
-                    </CardContent>
-                  </Card>
-                </Box>
+            {/* Solo pedidos por WhatsApp */}
+            <Card
+              sx={{
+                border: '3px solid #25D366',
+                borderRadius: '15px',
+                mb: 3
+              }}
+            >
+              <CardContent sx={{ textAlign: 'center', p: 3 }}>
+                <Avatar
+                  sx={{
+                    width: 70,
+                    height: 70,
+                    bgcolor: '#25D366',
+                    margin: '0 auto 16px',
+                  }}
+                >
+                  <WhatsAppIcon sx={{ fontSize: 40 }} />
+                </Avatar>
+                <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>
+                  Pedir por WhatsApp
+                </Typography>
+                <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
+                  Envía tu pedido y coordina el pago (efectivo o transferencia) con nosotros
+                </Typography>
+                <Chip
+                  label="Pago al recibir o por transferencia"
+                  size="small"
+                  sx={{
+                    bgcolor: '#25D366',
+                    color: 'white',
+                    fontWeight: 'bold',
+                  }}
+                />
+              </CardContent>
+            </Card>
 
-                <Box sx={{ flex: 1 }}>
-                  <Card
-                    onClick={() => setPaymentMethod('online')}
-                    sx={{
-                      cursor: 'pointer',
-                      border: paymentMethod === 'online' ? '3px solid #2e5a33' : '2px solid #e0e0e0',
-                      borderRadius: '15px',
-                      transition: 'all 0.3s ease',
-                      height: '100%',
-                      '&:hover': {
-                        boxShadow: '0 8px 25px rgba(46, 90, 51, 0.2)',
-                        transform: 'translateY(-2px)',
-                      },
-                      display: 'flex',
-                      alignItems: 'stretch',
-                    }}
-                  >
-                    <CardContent sx={{ textAlign: 'center', p: 3 }}>
-                      <Avatar
-                        sx={{
-                          width: { xs: 56, sm: 70 },
-                          height: { xs: 56, sm: 70 },
-                          bgcolor: '#2e5a33',
-                          margin: '0 auto 16px',
-                        }}
-                      >
-                        <PaymentIcon sx={{ fontSize: 40 }} />
-                      </Avatar>
-                      <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>
-                        Pagar en Línea
-                      </Typography>
-                      <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
-                        Completa tu compra de forma segura con tarjeta o MercadoPago
-                      </Typography>
-                      <Chip
-                        label="Pago Seguro"
-                        size="small"
-                        sx={{
-                          bgcolor: '#2e5a33',
-                          color: 'white',
-                          fontWeight: 'bold',
-                        }}
-                      />
-                    </CardContent>
-                  </Card>
-                </Box>
-              </Box>
+            {/* COMENTADO: Sección de métodos de pago eliminada - Solo WhatsApp */}
+
+            <Alert severity="info" sx={{ mb: 2 }}>
+              📱 <strong>Pedidos solo por WhatsApp</strong> - Pago presencial o por transferencia. Confirma tu pedido y coordinaremos la entrega contigo.
+            </Alert>
+
+            {/* Información de seguridad */}
+            <Box sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
+              mt: 3,
+              p: 2,
+              bgcolor: '#f5f5f5',
+              borderRadius: 2
+            }}>
+              <SecurityIcon sx={{ color: '#2e5a33' }} />
+              <Typography variant="caption" color="textSecondary">
+                Todos los pagos son 100% seguros. Tus datos están protegidos.
+              </Typography>
             </Box>
-
-            {/* Mostrar métodos de pago solo si se seleccionó "Pagar en Línea" */}
-            {paymentMethod === 'online' && (
-              <Box>
-                <Divider sx={{ my: 3 }} />
-                <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold' }}>
-                  Método de Pago
-                </Typography>
-                <Typography variant="body2" color="textSecondary" sx={{ mb: 3 }}>
-                  Selecciona tu método de pago preferido
-                </Typography>
-
-                {loading ? (
-                  <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
-                    <CircularProgress />
-                  </Box>
-                ) : metodosPago.length > 0 ? (
-                  <Box sx={{ mb: 3 }}>
-                    <Alert severity="info" sx={{ mb: 3, borderRadius: '12px' }}>
-                      <Typography variant="body2" sx={{ fontWeight: 'bold', mb: 0.5 }}>
-                        ℹ️ Tarjetas guardadas
-                      </Typography>
-                      <Typography variant="body2">
-                        Las tarjetas son solo de referencia. Al confirmar, serás redirigido a MercadoPago para procesar el pago de forma segura.
-                      </Typography>
-                    </Alert>
-                    
-                    <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold' }}>
-                      Mis Métodos de Pago
-                    </Typography>
-                    <RadioGroup
-                      value={selectedPaymentMethod}
-                      onChange={(e) => setSelectedPaymentMethod(parseInt(e.target.value))}
-                    >
-                      {metodosPago.map((metodo) => (
-                        <Card
-                          key={metodo.id}
-                          sx={{
-                            mb: 2,
-                            border: selectedPaymentMethod === metodo.id ? '2px solid #2e5a33' : '1px solid #e0e0e0',
-                            borderRadius: '12px',
-                            cursor: 'pointer',
-                            transition: 'all 0.3s ease',
-                            '&:hover': {
-                              boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                            },
-                          }}
-                          onClick={() => setSelectedPaymentMethod(metodo.id)}
-                        >
-                          <CardContent sx={{ display: 'flex', alignItems: 'center', py: 2 }}>
-                            <FormControlLabel
-                              value={metodo.id}
-                              control={<Radio />}
-                              label=""
-                              sx={{ m: 0, mr: 2 }}
-                            />
-                            <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', gap: 2 }}>
-                              {(metodo.tipo === 'tarjeta_credito' || metodo.tipo === 'tarjeta_debito') ? (
-                                <>
-                                  <CardBrandBadge 
-                                    brand={detectBrandFromCard(metodo.ultimos_digitos, metodo.banco)} 
-                                    size="medium" 
-                                  />
-                                  <Box sx={{ flex: 1 }}>
-                                    <Typography variant="body1" sx={{ fontWeight: 'bold' }}>
-                                      {metodo.apodo || metodo.banco}
-                                    </Typography>
-                                    <Typography variant="body2" color="textSecondary">
-                                      •••• {metodo.ultimos_digitos}
-                                    </Typography>
-                                  </Box>
-                                </>
-                              ) : metodo.tipo === 'google_pay' ? (
-                                <>
-                                  <Box sx={{
-                                    width: 56,
-                                    height: 35,
-                                    borderRadius: '6px',
-                                    bgcolor: '#000',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
-                                  }}>
-                                    <Typography sx={{ color: 'white', fontWeight: 'bold', fontSize: '0.65rem' }}>
-                                      G Pay
-                                    </Typography>
-                                  </Box>
-                                  <Box sx={{ flex: 1 }}>
-                                    <Typography variant="body1" sx={{ fontWeight: 'bold' }}>
-                                      Google Pay
-                                    </Typography>
-                                    <Typography variant="body2" color="textSecondary">
-                                      {metodo.email_wallet}
-                                    </Typography>
-                                  </Box>
-                                </>
-                              ) : (
-                                <>
-                                  <Box sx={{
-                                    width: 56,
-                                    height: 35,
-                                    borderRadius: '6px',
-                                    bgcolor: '#00a8ff',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
-                                  }}>
-                                    <Typography sx={{ color: 'white', fontWeight: 'bold', fontSize: '0.55rem' }}>
-                                      MP
-                                    </Typography>
-                                  </Box>
-                                  <Box sx={{ flex: 1 }}>
-                                    <Typography variant="body1" sx={{ fontWeight: 'bold' }}>
-                                      MercadoPago
-                                    </Typography>
-                                    <Typography variant="body2" color="textSecondary">
-                                      {metodo.email_wallet}
-                                    </Typography>
-                                  </Box>
-                                </>
-                              )}
-                              {metodo.es_principal && (
-                                <Chip
-                                  label="Principal"
-                                  size="small"
-                                  sx={{
-                                    bgcolor: '#2e5a33',
-                                    color: 'white',
-                                    fontWeight: 'bold',
-                                  }}
-                                />
-                              )}
-                            </Box>
-                          </CardContent>
-                        </Card>
-                      ))}
-                    </RadioGroup>
-
-                    {/* Botones para agregar tarjetas */}
-                    <Box sx={{ mt: 3 }}>
-                      <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold', color: '#555' }}>
-                        Agregar nueva tarjeta
-                      </Typography>
-                      <Box sx={{ display: 'flex', gap: 2, flexDirection: { xs: 'column', sm: 'row' } }}>
-                        <Button
-                          variant="outlined"
-                          fullWidth
-                          onClick={() => handleOpenDialogTarjeta('tarjeta_credito')}
-                          startIcon={<CreditCardIcon />}
-                          sx={{
-                            borderColor: '#2e5a33',
-                            color: '#2e5a33',
-                            borderWidth: 2,
-                            py: 1.5,
-                            borderRadius: '12px',
-                            '&:hover': {
-                              borderColor: '#1a3d1e',
-                              bgcolor: 'rgba(46, 90, 51, 0.04)',
-                              borderWidth: 2,
-                            },
-                          }}
-                        >
-                          + Tarjeta de Crédito
-                        </Button>
-                        <Button
-                          variant="outlined"
-                          fullWidth
-                          onClick={() => handleOpenDialogTarjeta('tarjeta_debito')}
-                          startIcon={<CreditCardIcon />}
-                          sx={{
-                            borderColor: '#4a7c59',
-                            color: '#4a7c59',
-                            borderWidth: 2,
-                            py: 1.5,
-                            borderRadius: '12px',
-                            '&:hover': {
-                              borderColor: '#2e5a33',
-                              bgcolor: 'rgba(74, 124, 89, 0.04)',
-                              borderWidth: 2,
-                            },
-                          }}
-                        >
-                          + Tarjeta de Débito
-                        </Button>
-                      </Box>
-                    </Box>
-
-                    <Divider sx={{ my: 3 }} />
-                    <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold' }}>
-                      O paga ahora con
-                    </Typography>
-                  </Box>
-                ) : (
-                  // Si no hay métodos de pago guardados, mostrar opciones para agregar
-                  <Box sx={{ mb: 3 }}>
-                    <Alert severity="info" sx={{ mb: 3, borderRadius: '12px' }}>
-                      <Typography variant="body2">
-                        No tienes métodos de pago guardados. Puedes agregar una tarjeta o pagar directamente con MercadoPago o Google Pay.
-                      </Typography>
-                    </Alert>
-                    
-                    <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold', color: '#555' }}>
-                      Agregar tarjeta
-                    </Typography>
-                    <Box sx={{ display: 'flex', gap: 2, flexDirection: { xs: 'column', sm: 'row' }, mb: 3 }}>
-                      <Button
-                        variant="outlined"
-                        fullWidth
-                        onClick={() => handleOpenDialogTarjeta('tarjeta_credito')}
-                        startIcon={<CreditCardIcon />}
-                        sx={{
-                          borderColor: '#2e5a33',
-                          color: '#2e5a33',
-                          borderWidth: 2,
-                          py: 1.5,
-                          borderRadius: '12px',
-                          '&:hover': {
-                            borderColor: '#1a3d1e',
-                            bgcolor: 'rgba(46, 90, 51, 0.04)',
-                            borderWidth: 2,
-                          },
-                        }}
-                      >
-                        + Tarjeta de Crédito
-                      </Button>
-                      <Button
-                        variant="outlined"
-                        fullWidth
-                        onClick={() => handleOpenDialogTarjeta('tarjeta_debito')}
-                        startIcon={<CreditCardIcon />}
-                        sx={{
-                          borderColor: '#4a7c59',
-                          color: '#4a7c59',
-                          borderWidth: 2,
-                          py: 1.5,
-                          borderRadius: '12px',
-                          '&:hover': {
-                            borderColor: '#2e5a33',
-                            bgcolor: 'rgba(74, 124, 89, 0.04)',
-                            borderWidth: 2,
-                          },
-                        }}
-                      >
-                        + Tarjeta de Débito
-                      </Button>
-                    </Box>
-
-                    <Divider sx={{ my: 3 }} />
-                    <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold' }}>
-                      O paga ahora con
-                    </Typography>
-                  </Box>
-                )}
-
-                {/* Botón de MercadoPago */}
-                {/* COMENTADO: Pago con tarjeta - ahora solo WhatsApp con pago presencial/transferencia */}
-                {/*
-                <Box sx={{ mb: 2 }}>
-                  <MercadoPagoButton
-                    amount={getTotalPrice()}
-                    items={items}
-                    disabled={!selectedAddress}
-                    onBeforePayment={createPedidoForMercadoPago}
-                    onError={(error) => {
-                      setSnackbar({
-                        open: true,
-                        message: error,
-                        severity: 'error'
-                      });
-                    }}
-                  />
-                  {!selectedAddress && (
-                    <Alert severity="info" sx={{ mt: 1 }}>
-                      Selecciona una dirección de envío para continuar con el pago
-                    </Alert>
-                  )}
-                </Box>
-                */}
-
-                <Alert severity="info" sx={{ mb: 2 }}>
-                  📱 <strong>Pedidos solo por WhatsApp</strong> - Pago presencial o por transferencia. Confirma tu pedido y coordinaremos la entrega contigo.
-                </Alert>
-
-                {/* Separador */}
-                <Box sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  my: 3
-                }}>
-                  </Box>
-
-                {/* Información de seguridad */}
-                <Box sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1,
-                  mt: 3,
-                  p: 2,
-                  bgcolor: '#f5f5f5',
-                  borderRadius: 2
-                }}>
-                  <SecurityIcon sx={{ color: '#2e5a33' }} />
-                  <Typography variant="caption" color="textSecondary">
-                    Todos los pagos son 100% seguros. Tus datos están protegidos.
-                  </Typography>
-                </Box>
-              </Box>
-            )}
           </Box>
         );
 
@@ -1689,69 +1034,14 @@ const Checkout: React.FC = () => {
             <Card sx={{ borderRadius: '15px' }}>
               <CardContent>
                 <Typography variant="subtitle1" sx={{ fontWeight: 'bold', mb: 2 }}>
-                  {paymentMethod === 'whatsapp' ? '💬 Método de Contacto' : '💳 Método de Pago'}
+                  💬 Método de Contacto
                 </Typography>
-                {paymentMethod === 'whatsapp' ? (
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Avatar sx={{ bgcolor: '#25D366', width: 24, height: 24 }}>
-                      <WhatsAppIcon fontSize="small" />
-                    </Avatar>
-                    <Typography variant="body2">WhatsApp - Coordinar pago</Typography>
-                  </Box>
-                ) : selectedPaymentMethod ? (
-                  (() => {
-                    const metodo = metodosPago.find(m => m.id === selectedPaymentMethod);
-                    if (metodo) {
-                      if (metodo.tipo === 'tarjeta_credito' || metodo.tipo === 'tarjeta_debito') {
-                        return (
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                            <CardBrandBadge 
-                              brand={detectBrandFromCard(metodo.ultimos_digitos, metodo.banco)} 
-                              size="small" 
-                            />
-                            <Box>
-                              <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-                                {metodo.apodo || metodo.banco}
-                              </Typography>
-                              <Typography variant="body2" color="textSecondary">
-                                •••• {metodo.ultimos_digitos}
-                              </Typography>
-                            </Box>
-                          </Box>
-                        );
-                      } else if (metodo.tipo === 'google_pay') {
-                        return (
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <Avatar sx={{ bgcolor: '#000', width: 24, height: 24 }}>
-                              <Typography sx={{ fontSize: '0.6rem', color: 'white', fontWeight: 'bold' }}>
-                                G
-                              </Typography>
-                            </Avatar>
-                            <Typography variant="body2">Google Pay - {metodo.email_wallet}</Typography>
-                          </Box>
-                        );
-                      } else {
-                        return (
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <Avatar sx={{ bgcolor: '#00a8ff', width: 24, height: 24 }}>
-                              <AccountBalanceWalletIcon fontSize="small" />
-                            </Avatar>
-                            <Typography variant="body2">MercadoPago - {metodo.email_wallet}</Typography>
-                          </Box>
-                        );
-                      }
-                    }
-                    return (
-                      <Typography variant="body2" color="error">
-                        No se ha seleccionado un método de pago
-                      </Typography>
-                    );
-                  })()
-                ) : (
-                  <Typography variant="body2" color="error">
-                    No se ha seleccionado un método de pago
-                  </Typography>
-                )}
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Avatar sx={{ bgcolor: '#25D366', width: 24, height: 24 }}>
+                    <WhatsAppIcon fontSize="small" />
+                  </Avatar>
+                  <Typography variant="body2">WhatsApp - Pago al recibir o transferencia</Typography>
+                </Box>
               </CardContent>
             </Card>
           </Box>
@@ -1821,43 +1111,28 @@ const Checkout: React.FC = () => {
                   Atrás
                 </Button>
                 
-                {/* Mostrar botón Continuar/Confirmar Compra */}
-                {/* Ocultar solo si está en pago online Y no ha seleccionado una tarjeta guardada */}
-                {!(activeStep === steps.length - 1 && paymentMethod === 'online' && !selectedPaymentMethod) && (
-                  <Button
-                    variant="contained"
-                    onClick={handleNext}
-                    disabled={processing || (activeStep === steps.length - 1 && paymentMethod === 'online' && !selectedPaymentMethod)}
-                    startIcon={
-                      activeStep === steps.length - 1 ? 
-                        paymentMethod === 'whatsapp' ? <WhatsAppIcon /> : 
-                        paymentMethod === 'online' && selectedPaymentMethod ? <CreditCardIcon /> :
-                        null : 
-                      null
-                    }
-                    sx={{
+                <Button
+                  variant="contained"
+                  onClick={handleNext}
+                  disabled={processing}
+                  startIcon={
+                    activeStep === steps.length - 1 && <WhatsAppIcon />
+                  }
+                  sx={{
+                    background: activeStep === steps.length - 1 ?
+                      'linear-gradient(45deg, #25D366, #128C7E)' :
+                      'linear-gradient(45deg, #2e5a33, #4a7c59)',
+                    '&:hover': {
                       background: activeStep === steps.length - 1 ?
-                        paymentMethod === 'whatsapp' ?
-                          'linear-gradient(45deg, #25D366, #128C7E)' :
-                          'linear-gradient(45deg, #4caf50, #66bb6a)' :
-                        'linear-gradient(45deg, #2e5a33, #4a7c59)',
-                      '&:hover': {
-                        background: activeStep === steps.length - 1 ?
-                          paymentMethod === 'whatsapp' ?
-                            'linear-gradient(45deg, #128C7E, #075E54)' :
-                            'linear-gradient(45deg, #388e3c, #4caf50)' :
-                          'linear-gradient(45deg, #1a3d1e, #2e5a33)',
-                      },
-                    }}
-                  >
+                        'linear-gradient(45deg, #128C7E, #075E54)' :
+                        'linear-gradient(45deg, #1a3d1e, #2e5a33)',
+                    },
+                  }}
+                >
                     {processing ? 'Procesando...' :
-                      activeStep === steps.length - 1 ?
-                        paymentMethod === 'whatsapp' ? 'Enviar Pedido por WhatsApp' : 
-                        selectedPaymentMethod ? 'Ir a Pagar' :
-                        'Confirmar Compra' :
-                        'Continuar'}
-                  </Button>
-                )}
+                      activeStep === steps.length - 1 ? 'Confirmar Pedido por WhatsApp' :
+                      'Continuar'}
+                </Button>
               </Box>
             </CardContent>
           </StepCard>
@@ -2175,225 +1450,7 @@ const Checkout: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      {/* Dialog para agregar tarjeta */}
-      <Dialog
-        open={dialogTarjetaOpen}
-        onClose={handleCloseDialogTarjeta}
-        maxWidth="sm"
-        fullWidth
-        PaperProps={{
-          sx: {
-            borderRadius: { xs: '16px', sm: '20px' },
-            boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
-          }
-        }}
-      >
-        <DialogTitle sx={{ 
-          pb: 2, 
-          pt: 3,
-          background: tipoTarjeta === 'tarjeta_credito' 
-            ? 'linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%)'
-            : 'linear-gradient(135deg, #4a7c59 0%, #6b9b6f 100%)',
-          color: 'white',
-        }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <CreditCardIcon sx={{ fontSize: 32 }} />
-            <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
-              Agregar {tipoTarjeta === 'tarjeta_credito' ? 'Tarjeta de Crédito' : 'Tarjeta de Débito'}
-            </Typography>
-          </Box>
-        </DialogTitle>
-        <DialogContent sx={{ pt: 3, pb: 2 }}>
-          <Grid container spacing={3} sx={{ mt: 0.5 }}>
-            {/* Número de tarjeta con detección de marca */}
-            <Grid size={{ xs: 12 }}>
-              <TextField
-                fullWidth
-                label="Número de tarjeta *"
-                value={cardNumber}
-                onChange={handleCardNumberChange}
-                placeholder="1234 5678 9012 3456"
-                inputProps={{ maxLength: 19 }}
-                helperText={
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <span>Solo se guardarán los últimos 4 dígitos</span>
-                    {detectedCardBrand !== 'unknown' && (
-                      <Chip 
-                        label={CARD_BRANDS[detectedCardBrand].name} 
-                        size="small" 
-                        sx={{ 
-                          bgcolor: cardBrandInfo.color,
-                          color: 'white',
-                          fontWeight: 'bold',
-                          fontSize: '0.7rem'
-                        }} 
-                      />
-                    )}
-                  </Box>
-                }
-                InputProps={{
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <CardBrandBadge brand={detectedCardBrand} size="medium" />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={textFieldStyles}
-              />
-            </Grid>
-
-            {/* CVV */}
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                fullWidth
-                label="CVV *"
-                value={cvv}
-                onChange={handleCvvChange}
-                type="password"
-                placeholder={cardBrandInfo.cvvLength === 4 ? '1234' : '123'}
-                inputProps={{ maxLength: cardBrandInfo.cvvLength }}
-                helperText={`${cardBrandInfo.cvvLength} dígitos - No se guarda`}
-                sx={textFieldStyles}
-              />
-            </Grid>
-
-            {/* Banco */}
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                fullWidth
-                select
-                label="Banco *"
-                value={formTarjeta.banco}
-                onChange={(e) => setFormTarjeta({ ...formTarjeta, banco: e.target.value })}
-                sx={textFieldStyles}
-              >
-                {bancos.map((banco) => (
-                  <MenuItem key={banco} value={banco}>
-                    {banco}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-
-            {/* Titular */}
-            <Grid size={{ xs: 12 }}>
-              <TextField
-                fullWidth
-                label="Nombre del titular *"
-                value={formTarjeta.titular}
-                onChange={(e) => setFormTarjeta({ ...formTarjeta, titular: e.target.value.toUpperCase() })}
-                placeholder="JUAN PÉREZ"
-                inputProps={{ style: { textTransform: 'uppercase' } }}
-                sx={textFieldStyles}
-              />
-            </Grid>
-
-            {/* Fecha de expiración */}
-            <Grid size={{ xs: 6 }}>
-              <TextField
-                fullWidth
-                select
-                label="Mes *"
-                value={formTarjeta.mes_expiracion}
-                onChange={(e) => setFormTarjeta({ ...formTarjeta, mes_expiracion: e.target.value })}
-                sx={textFieldStyles}
-              >
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
-                  <MenuItem key={month} value={month.toString().padStart(2, '0')}>
-                    {month.toString().padStart(2, '0')}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-
-            <Grid size={{ xs: 6 }}>
-              <TextField
-                fullWidth
-                select
-                label="Año *"
-                value={formTarjeta.anio_expiracion}
-                onChange={(e) => setFormTarjeta({ ...formTarjeta, anio_expiracion: e.target.value })}
-                sx={textFieldStyles}
-              >
-                {Array.from({ length: 10 }, (_, i) => new Date().getFullYear() % 100 + i).map((year) => (
-                  <MenuItem key={year} value={year.toString()}>
-                    {year}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-
-            {/* Apodo opcional */}
-            <Grid size={{ xs: 12 }}>
-              <TextField
-                fullWidth
-                label="Apodo (opcional)"
-                value={formTarjeta.apodo}
-                onChange={(e) => setFormTarjeta({ ...formTarjeta, apodo: e.target.value })}
-                placeholder="Mi tarjeta principal"
-                sx={textFieldStyles}
-              />
-            </Grid>
-          </Grid>
-
-          <Alert 
-            severity="info" 
-            sx={{ 
-              mt: 3,
-              borderRadius: '12px',
-              border: '2px solid #2196f3',
-              backgroundColor: '#e3f2fd',
-            }}
-          >
-            <Typography variant="body2">
-              🔒 <strong>Seguridad:</strong> Solo almacenamos los últimos 4 dígitos de tu tarjeta. El número completo y CVV nunca se guardan en nuestros servidores.
-            </Typography>
-          </Alert>
-        </DialogContent>
-        <DialogActions sx={{ 
-          px: 3, 
-          py: 2, 
-          backgroundColor: '#f8f9fa',
-          gap: 1.5,
-          flexDirection: { xs: 'column', sm: 'row' }
-        }}>
-          <Button 
-            onClick={handleCloseDialogTarjeta}
-            fullWidth={true}
-            sx={{
-              borderRadius: '12px',
-              px: 3,
-              py: 1,
-              order: { xs: 2, sm: 1 }
-            }}
-          >
-            Cancelar
-          </Button>
-          <Button
-            onClick={handleSaveTarjeta}
-            variant="contained"
-            disabled={savingCard}
-            fullWidth={true}
-            startIcon={savingCard ? <CircularProgress size={20} color="inherit" /> : <CreditCardIcon />}
-            sx={{
-              borderRadius: '12px',
-              px: 3,
-              py: 1,
-              order: { xs: 1, sm: 2 },
-              background: tipoTarjeta === 'tarjeta_credito' 
-                ? 'linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%)'
-                : 'linear-gradient(135deg, #4a7c59 0%, #6b9b6f 100%)',
-              '&:hover': {
-                background: tipoTarjeta === 'tarjeta_credito' 
-                  ? 'linear-gradient(135deg, #1a3d1e 0%, #2e5a33 100%)'
-                  : 'linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%)',
-              },
-            }}
-          >
-            {savingCard ? 'Guardando...' : 'Agregar Tarjeta'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {/* COMENTADO: Dialog para agregar tarjeta eliminado - Solo pagos por WhatsApp */}
 
       <Snackbar
         open={snackbar.open}
