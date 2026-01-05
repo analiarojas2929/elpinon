@@ -12,7 +12,7 @@
  * 
  * IMPORTANTE: Asegúrate de que el número esté correcto y tenga WhatsApp activo
  */
-export const WHATSAPP_BUSINESS_NUMBER = '56949275045';
+export const WHATSAPP_BUSINESS_NUMBER = '56945613334';
 
 /**
  * Nombre del negocio para los mensajes

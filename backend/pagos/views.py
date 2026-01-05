@@ -9,9 +9,9 @@ logger = logging.getLogger(__name__)
 # ============================================================
 # PAGOS CON TARJETA DESHABILITADO
 # ============================================================
-# Todo el código de MercadoPago/Flow ha sido eliminado
+# Todo el cï¿½digo de MercadoPago/Flow ha sido eliminado
 # Ahora solo se procesan pedidos por WhatsApp con pago presencial o transferencia
-# Los pedidos se registran en el dashboard para confirmación manual del pago
+# Los pedidos se registran en el dashboard para confirmaciï¿½n manual del pago
 
-# Si necesitas reactivar pagos con tarjeta, recupera el código desde el commit:
+# Si necesitas reactivar pagos con tarjeta, recupera el cï¿½digo desde el commit:
 # git show ede79d3:backend/pagos/views.py > backend/pagos/views.py
