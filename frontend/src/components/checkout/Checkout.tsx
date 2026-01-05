@@ -51,7 +51,6 @@ import { Producto } from '../../services/productos';
 import { useAuth } from '../../hooks/useAuth';
 import { WHATSAPP_BUSINESS_NUMBER } from '../../config/whatsapp';
 import MercadoPagoButton from './MercadoPagoButton';
-import FlowButton from './FlowButton';
 import { 
   getDirecciones,
   createDireccion,
@@ -817,7 +816,7 @@ const Checkout: React.FC = () => {
   };
 
   // Función genérica para crear pedido antes de pagar con pasarela
-  const createPedidoForPaymentGateway = async (paymentType: 'mercadopago' | 'webpay' | 'khipu' | 'flow'): Promise<string | number> => {
+  const createPedidoForPaymentGateway = async (paymentType: 'mercadopago' | 'webpay' | 'khipu'): Promise<string | number> => {
     // Validar que se haya seleccionado dirección
     if (!selectedAddress) {
       throw new Error('Por favor selecciona una dirección de envío');
@@ -852,11 +851,6 @@ const Checkout: React.FC = () => {
   // Función para crear pedido antes de pagar con MercadoPago
   const createPedidoForMercadoPago = async (): Promise<string | number> => {
     return createPedidoForPaymentGateway('mercadopago');
-  };
-
-  // Función para crear pedido antes de pagar con Flow
-  const createPedidoForFlow = async (): Promise<string | number> => {
-    return createPedidoForPaymentGateway('flow');
   };
 
   const handleCompletePurchase = async () => {
@@ -915,15 +909,15 @@ const Checkout: React.FC = () => {
         setProcessing(false);
         setSnackbar({
           open: true,
-          message: '⚠️ Las tarjetas guardadas son solo de referencia. Por favor usa los botones de MercadoPago o Flow para procesar el pago.',
+          message: '⚠️ Las tarjetas guardadas son solo de referencia. Por favor usa el botón de MercadoPago para procesar el pago.',
           severity: 'warning'
         });
         setActiveStep(2); // Volver al paso de pago
         return;
       } else if (tipoMetodo === 'mercado_pago') {
         metodoPagoString = 'mercadopago';
-      } else if (tipoMetodo === 'webpay' || tipoMetodo === 'flow') {
-        metodoPagoString = 'flow';
+      } else if (tipoMetodo === 'webpay') {
+        metodoPagoString = 'webpay';
       } else if (tipoMetodo === 'google_pay' || tipoMetodo === 'khipu') {
         metodoPagoString = 'digital';
       }
@@ -1342,7 +1336,7 @@ const Checkout: React.FC = () => {
                         ℹ️ Tarjetas guardadas
                       </Typography>
                       <Typography variant="body2">
-                        Las tarjetas son solo de referencia. Al confirmar, serás redirigido a MercadoPago o Flow para procesar el pago de forma segura.
+                        Las tarjetas son solo de referencia. Al confirmar, serás redirigido a MercadoPago para procesar el pago de forma segura.
                       </Typography>
                     </Alert>
                     
@@ -1603,27 +1597,7 @@ const Checkout: React.FC = () => {
                   alignItems: 'center',
                   my: 3
                 }}>
-                  <Box sx={{ flex: 1, height: '1px', bgcolor: 'divider' }} />
-                  <Typography sx={{ px: 2, color: 'text.secondary', fontSize: '0.875rem' }}>
-                    o
-                  </Typography>
-                  <Box sx={{ flex: 1, height: '1px', bgcolor: 'divider' }} />
-                </Box>
-
-                {/* Botón de Flow (Pasarela de pago chilena) */}
-                <FlowButton
-                  amount={getTotalPrice()}
-                  items={items}
-                  disabled={!selectedAddress}
-                  onBeforePayment={createPedidoForFlow}
-                  onError={(error) => {
-                    setSnackbar({
-                      open: true,
-                      message: error,
-                      severity: 'error'
-                    });
-                  }}
-                />
+                  </Box>
 
                 {/* Información de seguridad */}
                 <Box sx={{
