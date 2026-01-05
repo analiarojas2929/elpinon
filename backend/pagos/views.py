@@ -1,27 +1,39 @@
 import os
 import logging
-import hashlib
-import hmac
-# import mercadopago  # COMENTADO: Solo pagos presenciales/transferencia
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+
+logger = logging.getLogger(__name__)
+
+# ============================================================
+# PAGOS CON TARJETA COMENTADO
+# ============================================================
+# Todo el código de MercadoPago/Flow ha sido comentado
+# Ahora solo se procesan pedidos por WhatsApp con pago presencial o transferencia
+# Los pedidos se registran en el dashboard para confirmación manual
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def health_check(request):
+    """Health check endpoint para Railway"""
+    return Response({'status': 'ok', 'message': 'Pagos deshabilitados - Solo WhatsApp'})
+
+"""
+CODIGO COMENTADO DE MERCADOPAGO - Para reactivar, descomentar desde aquí hasta el final del archivo
+
+import mercadopago
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework.response import Response
 from dotenv import load_dotenv
 
 load_dotenv()
-logger = logging.getLogger(__name__)
 
-# COMENTADO: Configuración de MercadoPago - ahora solo WhatsApp con pago presencial/transferencia
-# MERCADOPAGO_ACCESS_TOKEN = os.getenv('MERCADOPAGO_ACCESS_TOKEN')
-# MERCADOPAGO_PUBLIC_KEY = os.getenv('MERCADOPAGO_PUBLIC_KEY')
-# sdk = None
-# if MERCADOPAGO_ACCESS_TOKEN:
-#     sdk = mercadopago.SDK(MERCADOPAGO_ACCESS_TOKEN)
-
-"""
-# COMENTADO: Funciones de pago con tarjeta - ahora solo WhatsApp con pago presencial/transferencia
+MERCADOPAGO_ACCESS_TOKEN = os.getenv('MERCADOPAGO_ACCESS_TOKEN')
+MERCADOPAGO_PUBLIC_KEY = os.getenv('MERCADOPAGO_PUBLIC_KEY')
+sdk = None
+if MERCADOPAGO_ACCESS_TOKEN:
+    sdk = mercadopago.SDK(MERCADOPAGO_ACCESS_TOKEN)
 
 
 @api_view(['GET'])
