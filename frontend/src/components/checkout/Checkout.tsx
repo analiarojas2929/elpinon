@@ -536,6 +536,12 @@ const Checkout: React.FC = () => {
   */
 
   const handleCompletePurchase = async () => {
+    // SOLO WhatsApp - redirigir directamente
+    handleWhatsAppOrder();
+    return;
+
+    // COMENTADO: Código de validación de métodos de pago eliminado - Solo WhatsApp
+    /*
     if (paymentMethod === 'whatsapp') {
       handleWhatsAppOrder();
       return;
@@ -672,6 +678,7 @@ const Checkout: React.FC = () => {
     } finally {
       setProcessing(false);
     }
+    */
   };
 
   const handleWhatsAppOrder = () => {
