@@ -50,7 +50,7 @@ import { useCart } from '../../context/CartContext';
 import { Producto } from '../../services/productos';
 import { useAuth } from '../../hooks/useAuth';
 import { WHATSAPP_BUSINESS_NUMBER } from '../../config/whatsapp';
-import MercadoPagoButton from './MercadoPagoButton';
+// import MercadoPagoButton from './MercadoPagoButton'; // COMENTADO: Solo pagos presenciales/transferencia
 import { 
   getDirecciones,
   createDireccion,
@@ -815,43 +815,30 @@ const Checkout: React.FC = () => {
     setActiveStep((prevStep) => prevStep - 1);
   };
 
-  // Función genérica para crear pedido antes de pagar con pasarela
+  // COMENTADO: Funciones de pago con tarjeta - ahora solo WhatsApp con pago presencial/transferencia
+  /*
   const createPedidoForPaymentGateway = async (paymentType: 'mercadopago' | 'webpay' | 'khipu'): Promise<string | number> => {
-    // Validar que se haya seleccionado dirección
     if (!selectedAddress) {
       throw new Error('Por favor selecciona una dirección de envío');
     }
-
-    // Preparar items para el pedido
     const itemsData = items.map(item => ({
       producto: item.product.id,
       cantidad: item.quantity,
       precio_unitario: parseFloat(item.product.precio_venta.toString())
     }));
-
-    // Crear datos del pedido con el método de pago correspondiente
     const pedidoData: CrearPedidoData = {
       direccion_id: selectedAddress,
       metodo_pago: paymentType,
       notas_cliente: '',
       items: itemsData,
     };
-
-    console.log(`📝 Creando pedido para ${paymentType}:`, pedidoData);
-
-    // Crear el pedido en Django (se crea con estado 'pendiente' y pagado=false)
     const pedido = await createPedido(pedidoData);
-    
-    console.log('✅ Pedido creado:', pedido);
-
-    // Retornar el ID del pedido para usar como referencia
     return pedido.id;
   };
-
-  // Función para crear pedido antes de pagar con MercadoPago
   const createPedidoForMercadoPago = async (): Promise<string | number> => {
     return createPedidoForPaymentGateway('mercadopago');
   };
+  */
 
   const handleCompletePurchase = async () => {
     if (paymentMethod === 'whatsapp') {
@@ -1570,6 +1557,8 @@ const Checkout: React.FC = () => {
                 )}
 
                 {/* Botón de MercadoPago */}
+                {/* COMENTADO: Pago con tarjeta - ahora solo WhatsApp con pago presencial/transferencia */}
+                {/*
                 <Box sx={{ mb: 2 }}>
                   <MercadoPagoButton
                     amount={getTotalPrice()}
@@ -1590,6 +1579,11 @@ const Checkout: React.FC = () => {
                     </Alert>
                   )}
                 </Box>
+                */}
+
+                <Alert severity="info" sx={{ mb: 2 }}>
+                  📱 <strong>Pedidos solo por WhatsApp</strong> - Pago presencial o por transferencia. Confirma tu pedido y coordinaremos la entrega contigo.
+                </Alert>
 
                 {/* Separador */}
                 <Box sx={{

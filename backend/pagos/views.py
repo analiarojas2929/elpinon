@@ -2,7 +2,7 @@ import os
 import logging
 import hashlib
 import hmac
-import mercadopago
+# import mercadopago  # COMENTADO: Solo pagos presenciales/transferencia
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework.decorators import api_view, permission_classes
@@ -13,14 +13,15 @@ from dotenv import load_dotenv
 load_dotenv()
 logger = logging.getLogger(__name__)
 
-# Configuración de MercadoPago
-MERCADOPAGO_ACCESS_TOKEN = os.getenv('MERCADOPAGO_ACCESS_TOKEN')
-MERCADOPAGO_PUBLIC_KEY = os.getenv('MERCADOPAGO_PUBLIC_KEY')
+# COMENTADO: Configuración de MercadoPago - ahora solo WhatsApp con pago presencial/transferencia
+# MERCADOPAGO_ACCESS_TOKEN = os.getenv('MERCADOPAGO_ACCESS_TOKEN')
+# MERCADOPAGO_PUBLIC_KEY = os.getenv('MERCADOPAGO_PUBLIC_KEY')
+# sdk = None
+# if MERCADOPAGO_ACCESS_TOKEN:
+#     sdk = mercadopago.SDK(MERCADOPAGO_ACCESS_TOKEN)
 
-# Inicializar SDK de MercadoPago
-sdk = None
-if MERCADOPAGO_ACCESS_TOKEN:
-    sdk = mercadopago.SDK(MERCADOPAGO_ACCESS_TOKEN)
+"""
+# COMENTADO: Funciones de pago con tarjeta - ahora solo WhatsApp con pago presencial/transferencia
 
 
 @api_view(['GET'])
