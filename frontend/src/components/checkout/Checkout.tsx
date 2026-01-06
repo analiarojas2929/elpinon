@@ -681,55 +681,123 @@ const Checkout: React.FC = () => {
     */
   };
 
-  const handleWhatsAppOrder = () => {
-    const selectedAddr = direcciones.find(addr => addr.id === selectedAddress);
-
-    // Construir el mensaje de WhatsApp
-    let message = `¡Hola! 👋 Quisiera hacer un pedido:\n\n`;
-    message += `*PRODUCTOS:*\n`;
-
-    items.forEach((item, index) => {
-      message += `${index + 1}. ${item.product.nombre}\n`;
-      message += `   Cantidad: ${item.quantity}\n`;
-      message += `   Precio: ${formatPrice(item.product.precio_venta)} c/u\n`;
-      message += `   Subtotal: ${formatPrice(Number(item.product.precio_venta) * item.quantity)}\n\n`;
-    });
-
-    message += `*DIRECCIÓN DE ENVÍO:*\n`;
-    message += `📍 ${selectedAddr?.apodo || 'Dirección'}\n`;
-    message += `📍 ${selectedAddr?.calle} ${selectedAddr?.numero}\n`;
-    message += `📍 ${selectedAddr?.comuna}, ${selectedAddr?.region}\n`;
-    message += `📞 ${selectedAddr?.telefono}\n`;
-    if (selectedAddr?.referencia) {
-      message += `📝 ${selectedAddr.referencia}\n`;
+  const handleWhatsAppOrder = async () => {
+    // Validar que haya dirección seleccionada
+    if (!selectedAddress) {
+      setSnackbar({
+        open: true,
+        message: 'Por favor selecciona una dirección de envío',
+        severity: 'warning'
+      });
+      return;
     }
-    message += `\n`;
 
-    message += `*TOTAL A PAGAR:* ${formatPrice(getTotalPrice())}\n\n`;
-    message += `Usuario: ${user?.email || 'Cliente'}\n`;
-    message += `Fecha: ${new Date().toLocaleDateString('es-CL')}\n`;
+    setProcessing(true);
 
-    // Codificar el mensaje para URL
-    const encodedMessage = encodeURIComponent(message);
+    try {
+      // Primero crear el pedido en la base de datos
+      const itemsData = items.map(item => ({
+        producto: item.product.id,
+        cantidad: item.quantity,
+        precio_unitario: parseFloat(item.product.precio_venta.toString())
+      }));
 
-    // Crear el enlace de WhatsApp
-    const whatsappUrl = `https://wa.me/${WHATSAPP_BUSINESS_NUMBER}?text=${encodedMessage}`;
+      const pedidoData: CrearPedidoData = {
+        items: itemsData,
+        direccion_id: selectedAddress,
+        metodo_pago: 'whatsapp' as any, // Método de pago WhatsApp
+        notas_cliente: 'Pedido realizado por WhatsApp - Pago pendiente de confirmar',
+      };
 
-    // Abrir WhatsApp en una nueva ventana
-    window.open(whatsappUrl, '_blank');
+      console.log('📝 Creando pedido WhatsApp:', pedidoData);
 
-    // Mostrar mensaje de confirmación
-    setSnackbar({
-      open: true,
-      message: 'Te redirigimos a WhatsApp para completar tu pedido 📱',
-      severity: 'info'
-    });
+      // Crear el pedido en Django
+      const pedido = await createPedido(pedidoData);
 
-    // Opcional: Limpiar el carrito después de enviar a WhatsApp
-    setTimeout(() => {
-      clearCart();
-      navigate('/');
-    }, 2000);
+      console.log('✅ Pedido creado:', pedido);
+
+      // Ahora construir el mensaje de WhatsApp con el número de pedido
+      const selectedAddr = direcciones.find(addr => addr.id === selectedAddress);
+
+      let message = `¡Hola! 👋 Quisiera confirmar mi pedido:\n\n`;
+      message += `*PEDIDO #${pedido.numero_pedido}*\n\n`;
+      message += `*PRODUCTOS:*\n`;
+
+      items.forEach((item, index) => {
+        message += `${index + 1}. ${item.product.nombre}\n`;
+        message += `   Cantidad: ${item.quantity}\n`;
+        message += `   Precio: ${formatPrice(item.product.precio_venta)} c/u\n`;
+        message += `   Subtotal: ${formatPrice(Number(item.product.precio_venta) * item.quantity)}\n\n`;
+      });
+
+      message += `*DIRECCIÓN DE ENVÍO:*\n`;
+      message += `📍 ${selectedAddr?.apodo || 'Dirección'}\n`;
+      message += `📍 ${selectedAddr?.calle} ${selectedAddr?.numero}\n`;
+      message += `📍 ${selectedAddr?.comuna}, ${selectedAddr?.region}\n`;
+      message += `📞 ${selectedAddr?.telefono}\n`;
+      if (selectedAddr?.referencia) {
+        message += `📝 ${selectedAddr.referencia}\n`;
+      }
+      message += `\n`;
+
+      message += `*TOTAL A PAGAR:* ${formatPrice(getTotalPrice())}\n\n`;
+      message += `Usuario: ${user?.email || 'Cliente'}\n`;
+      message += `Fecha: ${new Date().toLocaleDateString('es-CL')}\n\n`;
+      message += `¿Cómo desean realizar el pago? (Efectivo al recibir o transferencia)`;
+
+      // Codificar el mensaje para URL
+      const encodedMessage = encodeURIComponent(message);
+
+      // Crear el enlace de WhatsApp
+      const whatsappUrl = `https://wa.me/${WHATSAPP_BUSINESS_NUMBER}?text=${encodedMessage}`;
+
+      // Abrir WhatsApp en una nueva ventana
+      window.open(whatsappUrl, '_blank');
+
+      // Mostrar mensaje de confirmación
+      setSnackbar({
+        open: true,
+        message: `✅ Pedido #${pedido.numero_pedido} creado. Te redirigimos a WhatsApp 📱`,
+        severity: 'success'
+      });
+
+      // Limpiar el carrito después de enviar a WhatsApp
+      setTimeout(() => {
+        clearCart();
+        navigate('/');
+      }, 2000);
+
+    } catch (error: any) {
+      console.error('❌ Error al crear pedido WhatsApp:', error);
+      
+      let errorMessage = 'Error al crear el pedido. Intenta nuevamente.';
+      
+      if (error?.response?.data) {
+        if (typeof error.response.data === 'object') {
+          const errores = Object.entries(error.response.data)
+            .map(([campo, mensajes]: [string, any]) => {
+              if (Array.isArray(mensajes)) {
+                return `${campo}: ${mensajes.join(', ')}`;
+              }
+              return `${campo}: ${mensajes}`;
+            })
+            .join(' | ');
+          errorMessage = errores || errorMessage;
+        } else if (typeof error.response.data === 'string') {
+          errorMessage = error.response.data;
+        }
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+      
+      setSnackbar({
+        open: true,
+        message: errorMessage,
+        severity: 'error'
+      });
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const renderStepContent = (step: number) => {
