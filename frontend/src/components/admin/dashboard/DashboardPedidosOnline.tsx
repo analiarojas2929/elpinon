@@ -62,8 +62,12 @@ import {
   MoreVert,
   Receipt,
   Download,
+  Remove,
 } from '@mui/icons-material';
-import { Pedido, EstadoPedido, getPedidos, cambiarEstadoPedido, getPedidoById } from '../../../services/pedidos';
+import { Pedido, EstadoPedido, getPedidos, cambiarEstadoPedido, getPedidoById, createPedido, CrearPedidoData } from '../../../services/pedidos';
+import { productoService } from '../../../services/productos';
+import { Producto } from '../../../types';
+import { getClientes, Cliente, getDireccionesCliente, DireccionEntrega } from '../../../services/clientes';
 
 // Styled Components con diseño El Piñón
 const DashboardContainer = styled(Box)({
@@ -157,6 +161,21 @@ const DashboardPedidosOnline: React.FC = () => {
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
   const [dialogConfirmacion, setDialogConfirmacion] = useState(false);
   const [generandoBoleta, setGenerandoBoleta] = useState(false);
+  
+  // Estados para crear pedido
+  const [dialogCrearPedido, setDialogCrearPedido] = useState(false);
+  const [creandoPedido, setCreandoPedido] = useState(false);
+  const [productosDisponibles, setProductosDisponibles] = useState<Producto[]>([]);
+  const [clientesDisponibles, setClientesDisponibles] = useState<Cliente[]>([]);
+  const [direccionesCliente, setDireccionesCliente] = useState<DireccionEntrega[]>([]);
+  
+  // Form states para nuevo pedido
+  const [clienteSeleccionado, setClienteSeleccionado] = useState<number | null>(null);
+  const [direccionSeleccionada, setDireccionSeleccionada] = useState<number | null>(null);
+  const [metodoPagoSeleccionado, setMetodoPagoSeleccionado] = useState<string>('whatsapp');
+  const [notasPedido, setNotasPedido] = useState('');
+  const [productosCarrito, setProductosCarrito] = useState<Array<{producto: Producto, cantidad: number}>>([]);
+  const [busquedaProducto, setBusquedaProducto] = useState('');
   
   // Paginación
   const [currentPage, setCurrentPage] = useState(1);
@@ -458,6 +477,124 @@ const DashboardPedidosOnline: React.FC = () => {
     }
   };
 
+  // Cargar productos disponibles
+  const cargarProductos = async () => {
+    try {
+      const data = await productoService.getProductos({ activo: true });
+      setProductosDisponibles(data);
+    } catch (err: any) {
+      console.error('Error al cargar productos:', err);
+    }
+  };
+
+  // Cargar clientes disponibles
+  const cargarClientes = async () => {
+    try {
+      const data = await getClientes();
+      setClientesDisponibles(data);
+    } catch (err: any) {
+      console.error('Error al cargar clientes:', err);
+    }
+  };
+
+  // Cargar direcciones del cliente seleccionado
+  const cargarDireccionesCliente = async (clienteId: number) => {
+    try {
+      const data = await getDireccionesCliente(clienteId);
+      setDireccionesCliente(data);
+    } catch (err: any) {
+      console.error('Error al cargar direcciones:', err);
+    }
+  };
+
+  // Abrir diálogo de crear pedido
+  const handleAbrirCrearPedido = () => {
+    setDialogCrearPedido(true);
+    cargarProductos();
+    cargarClientes();
+  };
+
+  // Agregar producto al carrito
+  const agregarProductoCarrito = (producto: Producto) => {
+    const existe = productosCarrito.find(p => p.producto.id === producto.id);
+    if (existe) {
+      setProductosCarrito(productosCarrito.map(p => 
+        p.producto.id === producto.id 
+          ? { ...p, cantidad: p.cantidad + 1 }
+          : p
+      ));
+    } else {
+      setProductosCarrito([...productosCarrito, { producto, cantidad: 1 }]);
+    }
+  };
+
+  // Modificar cantidad de producto en carrito
+  const modificarCantidadCarrito = (productoId: number, cantidad: number) => {
+    if (cantidad <= 0) {
+      setProductosCarrito(productosCarrito.filter(p => p.producto.id !== productoId));
+    } else {
+      setProductosCarrito(productosCarrito.map(p => 
+        p.producto.id === productoId 
+          ? { ...p, cantidad }
+          : p
+      ));
+    }
+  };
+
+  // Calcular total del carrito
+  const calcularTotalCarrito = () => {
+    return productosCarrito.reduce((total, item) => 
+      total + (parseFloat(item.producto.precio_venta.toString()) * item.cantidad), 0
+    );
+  };
+
+  // Crear pedido
+  const handleCrearPedido = async () => {
+    if (!clienteSeleccionado || !direccionSeleccionada || productosCarrito.length === 0) {
+      setError('Por favor completa todos los campos requeridos');
+      return;
+    }
+
+    try {
+      setCreandoPedido(true);
+      setError(null);
+
+      const itemsData = productosCarrito.map(item => ({
+        producto: item.producto.id,
+        cantidad: item.cantidad,
+        precio_unitario: parseFloat(item.producto.precio_venta.toString())
+      }));
+
+      const pedidoData: CrearPedidoData = {
+        items: itemsData,
+        direccion_id: direccionSeleccionada,
+        metodo_pago: metodoPagoSeleccionado as any,
+        notas_cliente: notasPedido || 'Pedido creado manualmente desde dashboard'
+      };
+
+      await createPedido(pedidoData);
+      
+      // Resetear formulario
+      setDialogCrearPedido(false);
+      setClienteSeleccionado(null);
+      setDireccionSeleccionada(null);
+      setMetodoPagoSeleccionado('whatsapp');
+      setNotasPedido('');
+      setProductosCarrito([]);
+      setBusquedaProducto('');
+      
+      // Recargar pedidos
+      await cargarPedidos();
+      
+      setError(null);
+    } catch (err: any) {
+      console.error('Error al crear pedido:', err);
+      setError(err.message || 'Error al crear el pedido');
+    } finally {
+      setCreandoPedido(false);
+    }
+  };
+
   // Cargar detalle completo de un pedido
   const cargarDetallePedido = async (pedidoId: number) => {
     try {
@@ -711,6 +848,7 @@ const DashboardPedidosOnline: React.FC = () => {
           </Badge>
           <ActionButton
             startIcon={<Add />}
+            onClick={handleAbrirCrearPedido}
             sx={{ backgroundColor: 'rgba(255,255,255,0.2)' }}
           >
             Nuevo Pedido
@@ -1329,6 +1467,285 @@ const DashboardPedidosOnline: React.FC = () => {
           >
             {actualizandoEstado ? <CircularProgress size={20} sx={{ color: 'white', mr: 1 }} /> : null}
             {actualizandoEstado ? 'Actualizando...' : 'Confirmar'}
+          </ActionButton>
+        </DialogActions>
+      </Dialog>
+
+      {/* Diálogo para crear nuevo pedido */}
+      <Dialog
+        open={dialogCrearPedido}
+        onClose={() => !creandoPedido && setDialogCrearPedido(false)}
+        maxWidth="lg"
+        fullWidth
+      >
+        <DialogTitle>
+          <Box display="flex" alignItems="center" gap={2}>
+            <Avatar sx={{ backgroundColor: '#2e5a33', color: 'white' }}>
+              <Add />
+            </Avatar>
+            <Typography variant="h5" fontWeight={600}>
+              Crear Nuevo Pedido Manual
+            </Typography>
+          </Box>
+        </DialogTitle>
+        <DialogContent>
+          <Box sx={{ pt: 2 }}>
+            {/* Selección de Cliente */}
+            <Box marginBottom={3}>
+              <Typography variant="h6" marginBottom={2} color="#2e5a33">
+                1. Seleccionar Cliente
+              </Typography>
+              <FormControl fullWidth>
+                <InputLabel>Cliente</InputLabel>
+                <Select
+                  value={clienteSeleccionado || ''}
+                  label="Cliente"
+                  onChange={(e) => {
+                    const clienteId = e.target.value as number;
+                    setClienteSeleccionado(clienteId);
+                    setDireccionSeleccionada(null);
+                    if (clienteId) {
+                      cargarDireccionesCliente(clienteId);
+                    }
+                  }}
+                  disabled={creandoPedido}
+                >
+                  {clientesDisponibles.map((cliente) => (
+                    <MenuItem key={cliente.id} value={cliente.id}>
+                      <Box>
+                        <Typography variant="body1">
+                          {cliente.nombre} {cliente.apellido}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {cliente.email}
+                        </Typography>
+                      </Box>
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
+
+            {/* Selección de Dirección */}
+            {clienteSeleccionado && (
+              <Box marginBottom={3}>
+                <Typography variant="h6" marginBottom={2} color="#2e5a33">
+                  2. Seleccionar Dirección de Entrega
+                </Typography>
+                <FormControl fullWidth>
+                  <InputLabel>Dirección</InputLabel>
+                  <Select
+                    value={direccionSeleccionada || ''}
+                    label="Dirección"
+                    onChange={(e) => setDireccionSeleccionada(e.target.value as number)}
+                    disabled={creandoPedido}
+                  >
+                    {direccionesCliente.map((direccion) => (
+                      <MenuItem key={direccion.id} value={direccion.id}>
+                        <Box>
+                          <Typography variant="body2">
+                            {direccion.direccion_linea1}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {direccion.ciudad} - {direccion.telefono_contacto}
+                          </Typography>
+                        </Box>
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              </Box>
+            )}
+
+            {/* Selección de Productos */}
+            <Box marginBottom={3}>
+              <Typography variant="h6" marginBottom={2} color="#2e5a33">
+                3. Agregar Productos
+              </Typography>
+              
+              {/* Búsqueda de productos */}
+              <TextField
+                fullWidth
+                placeholder="Buscar productos..."
+                value={busquedaProducto}
+                onChange={(e) => setBusquedaProducto(e.target.value)}
+                InputProps={{
+                  startAdornment: <Search sx={{ mr: 1, color: '#2e5a33' }} />
+                }}
+                sx={{ marginBottom: 2 }}
+                disabled={creandoPedido}
+              />
+              
+              {/* Lista de productos disponibles */}
+              <Box sx={{ 
+                maxHeight: '200px', 
+                overflowY: 'auto', 
+                border: '1px solid #e8f5e8', 
+                borderRadius: '12px',
+                marginBottom: 2
+              }}>
+                {productosDisponibles
+                  .filter(p => 
+                    p.nombre.toLowerCase().includes(busquedaProducto.toLowerCase()) &&
+                    p.stock_actual > 0
+                  )
+                  .map((producto) => (
+                    <ListItem
+                      key={producto.id}
+                      sx={{
+                        borderBottom: '1px solid #e8f5e8',
+                        '&:hover': { backgroundColor: 'rgba(46, 90, 51, 0.05)' }
+                      }}
+                    >
+                      <ListItemAvatar>
+                        <Avatar src={producto.imagen} sx={{ backgroundColor: '#e8f5e8' }}>
+                          <Inventory2 sx={{ color: '#2e5a33' }} />
+                        </Avatar>
+                      </ListItemAvatar>
+                      <ListItemText
+                        primary={producto.nombre}
+                        secondary={`Stock: ${producto.stock_actual} • ${formatCurrency(producto.precio_venta)}`}
+                      />
+                      <IconButton
+                        onClick={() => agregarProductoCarrito(producto)}
+                        sx={{ color: '#2e5a33' }}
+                        disabled={creandoPedido}
+                      >
+                        <Add />
+                      </IconButton>
+                    </ListItem>
+                  ))}
+              </Box>
+
+              {/* Carrito de productos */}
+              {productosCarrito.length > 0 && (
+                <Box sx={{ 
+                  border: '2px solid #2e5a33', 
+                  borderRadius: '12px', 
+                  padding: 2,
+                  backgroundColor: '#f8fffe'
+                }}>
+                  <Typography variant="subtitle1" fontWeight={600} marginBottom={2}>
+                    🛒 Productos en el Pedido ({productosCarrito.length})
+                  </Typography>
+                  <List>
+                    {productosCarrito.map((item) => (
+                      <ListItem
+                        key={item.producto.id}
+                        sx={{ borderBottom: '1px solid #e8f5e8' }}
+                      >
+                        <ListItemAvatar>
+                          <Avatar src={item.producto.imagen} sx={{ backgroundColor: '#e8f5e8' }}>
+                            <Inventory2 sx={{ color: '#2e5a33' }} />
+                          </Avatar>
+                        </ListItemAvatar>
+                        <ListItemText
+                          primary={item.producto.nombre}
+                          secondary={formatCurrency(item.producto.precio_venta)}
+                        />
+                        <Box display="flex" alignItems="center" gap={1}>
+                          <IconButton
+                            size="small"
+                            onClick={() => modificarCantidadCarrito(item.producto.id, item.cantidad - 1)}
+                            disabled={creandoPedido}
+                          >
+                            <Remove />
+                          </IconButton>
+                          <Typography fontWeight={600} sx={{ minWidth: '40px', textAlign: 'center' }}>
+                            {item.cantidad}
+                          </Typography>
+                          <IconButton
+                            size="small"
+                            onClick={() => modificarCantidadCarrito(item.producto.id, item.cantidad + 1)}
+                            disabled={creandoPedido || item.cantidad >= item.producto.stock_actual}
+                          >
+                            <Add />
+                          </IconButton>
+                          <Typography fontWeight={700} color="#2e5a33" sx={{ minWidth: '100px', textAlign: 'right' }}>
+                            {formatCurrency(parseFloat(item.producto.precio_venta.toString()) * item.cantidad)}
+                          </Typography>
+                          <IconButton
+                            size="small"
+                            onClick={() => modificarCantidadCarrito(item.producto.id, 0)}
+                            sx={{ color: '#f44336' }}
+                            disabled={creandoPedido}
+                          >
+                            <Delete />
+                          </IconButton>
+                        </Box>
+                      </ListItem>
+                    ))}
+                  </List>
+                  <Divider sx={{ my: 2 }} />
+                  <Box display="flex" justifyContent="space-between" alignItems="center">
+                    <Typography variant="h6" fontWeight={700}>
+                      TOTAL:
+                    </Typography>
+                    <Typography variant="h5" fontWeight={700} color="#2e5a33">
+                      {formatCurrency(calcularTotalCarrito())}
+                    </Typography>
+                  </Box>
+                </Box>
+              )}
+            </Box>
+
+            {/* Método de Pago */}
+            <Box marginBottom={3}>
+              <Typography variant="h6" marginBottom={2} color="#2e5a33">
+                4. Método de Pago
+              </Typography>
+              <FormControl fullWidth>
+                <InputLabel>Método de Pago</InputLabel>
+                <Select
+                  value={metodoPagoSeleccionado}
+                  label="Método de Pago"
+                  onChange={(e) => setMetodoPagoSeleccionado(e.target.value)}
+                  disabled={creandoPedido}
+                >
+                  <MenuItem value="whatsapp">WhatsApp</MenuItem>
+                  <MenuItem value="efectivo">Efectivo</MenuItem>
+                  <MenuItem value="transferencia">Transferencia Bancaria</MenuItem>
+                  <MenuItem value="tarjeta">Tarjeta</MenuItem>
+                </Select>
+              </FormControl>
+            </Box>
+
+            {/* Notas del Pedido */}
+            <Box marginBottom={2}>
+              <Typography variant="h6" marginBottom={2} color="#2e5a33">
+                5. Notas Especiales (Opcional)
+              </Typography>
+              <TextField
+                fullWidth
+                multiline
+                rows={3}
+                placeholder="Ej: Cliente llamó por teléfono, pedido urgente, etc."
+                value={notasPedido}
+                onChange={(e) => setNotasPedido(e.target.value)}
+                disabled={creandoPedido}
+              />
+            </Box>
+
+            {error && (
+              <Alert severity="error" sx={{ marginTop: 2 }}>
+                {error}
+              </Alert>
+            )}
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ padding: 3 }}>
+          <Button 
+            onClick={() => setDialogCrearPedido(false)}
+            disabled={creandoPedido}
+          >
+            Cancelar
+          </Button>
+          <ActionButton
+            onClick={handleCrearPedido}
+            disabled={creandoPedido || !clienteSeleccionado || !direccionSeleccionada || productosCarrito.length === 0}
+            startIcon={creandoPedido ? <CircularProgress size={20} sx={{ color: 'white' }} /> : <Add />}
+          >
+            {creandoPedido ? 'Creando Pedido...' : 'Crear Pedido'}
           </ActionButton>
         </DialogActions>
       </Dialog>
