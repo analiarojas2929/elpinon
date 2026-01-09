@@ -78,18 +78,18 @@ export const updateCliente = async (id: number, data: Partial<Cliente>): Promise
 // Obtener direcciones de un cliente (del modelo auth_app) - Estas son las que usa el backend para crear pedidos
 export const getDireccionesAuthCliente = async (clienteEmail: string): Promise<DireccionAuth[]> => {
   try {
-    // Obtener direcciones directamente del endpoint de auth-app
-    const response = await api.get(`/auth-app/direcciones/por-email/`, {
+    // Obtener direcciones directamente del endpoint de auth (no auth-app)
+    const response = await api.get(`/auth/direcciones/por-email/`, {
       params: { email: clienteEmail }
     });
     const data = response.data;
-    console.log('📍 Respuesta de direcciones auth_app:', data);
+    console.log('📍 Respuesta de direcciones auth:', data);
     return Array.isArray(data) ? data : (data.results || []);
   } catch (error) {
-    console.error('Error al obtener direcciones de auth_app:', error);
+    console.error('Error al obtener direcciones de auth:', error);
     // Si el endpoint no existe, intentar obtener todas las direcciones del usuario
     try {
-      const response = await api.get(`/auth-app/direcciones/`);
+      const response = await api.get(`/auth/direcciones/`);
       const data = response.data;
       return Array.isArray(data) ? data : (data.results || []);
     } catch (err) {
