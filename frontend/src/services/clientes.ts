@@ -32,6 +32,24 @@ export interface DireccionEntrega {
   fecha_actualizacion: string;
 }
 
+// Interface para Direccion (del modelo auth_app) - Esta es la que usa el backend para crear pedidos
+export interface DireccionAuth {
+  id: number;
+  user: number;
+  apodo: string;
+  calle: string;
+  numero: string;
+  referencia?: string;
+  ciudad: string;
+  comuna: string;
+  codigo_postal?: string;
+  telefono?: string;
+  es_principal: boolean;
+  activa: boolean;
+  fecha_creacion: string;
+  fecha_actualizacion: string;
+}
+
 // Obtener todos los clientes
 export const getClientes = async (): Promise<Cliente[]> => {
   const response = await api.get('/ventas/clientes/');
@@ -57,7 +75,22 @@ export const updateCliente = async (id: number, data: Partial<Cliente>): Promise
   return response.data;
 };
 
-// Obtener direcciones de un cliente
+// Obtener direcciones de un cliente (del modelo auth_app) - Estas son las que usa el backend para crear pedidos
+export const getDireccionesAuthCliente = async (clienteEmail: string): Promise<DireccionAuth[]> => {
+  try {
+    // Primero obtener el user ID por email
+    const response = await api.get(`/auth-app/direcciones/`, {
+      params: { user_email: clienteEmail }
+    });
+    const data = response.data;
+    return Array.isArray(data) ? data : (data.results || []);
+  } catch (error) {
+    console.error('Error al obtener direcciones de auth_app:', error);
+    return [];
+  }
+};
+
+// Obtener direcciones de un cliente (del modelo pedidos - DEPRECATED, usar getDireccionesAuthCliente)
 export const getDireccionesCliente = async (clienteId: number): Promise<DireccionEntrega[]> => {
   const response = await api.get(`/pedidos/direcciones-entrega/`, {
     params: { cliente: clienteId }

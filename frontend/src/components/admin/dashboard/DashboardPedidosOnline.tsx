@@ -67,7 +67,7 @@ import {
 import { Pedido, EstadoPedido, getPedidos, cambiarEstadoPedido, getPedidoById, createPedido, CrearPedidoData } from '../../../services/pedidos';
 import { productoService } from '../../../services/productos';
 import { Producto } from '../../../types';
-import { getClientes, Cliente, getDireccionesCliente, DireccionEntrega } from '../../../services/clientes';
+import { getClientes, Cliente, getDireccionesAuthCliente, DireccionAuth } from '../../../services/clientes';
 
 // Styled Components con diseño El Piñón
 const DashboardContainer = styled(Box)({
@@ -167,7 +167,7 @@ const DashboardPedidosOnline: React.FC = () => {
   const [creandoPedido, setCreandoPedido] = useState(false);
   const [productosDisponibles, setProductosDisponibles] = useState<Producto[]>([]);
   const [clientesDisponibles, setClientesDisponibles] = useState<Cliente[]>([]);
-  const [direccionesCliente, setDireccionesCliente] = useState<DireccionEntrega[]>([]);
+  const [direccionesCliente, setDireccionesCliente] = useState<DireccionAuth[]>([]);
   
   // Form states para nuevo pedido
   const [clienteSeleccionado, setClienteSeleccionado] = useState<number | null>(null);
@@ -500,9 +500,17 @@ const DashboardPedidosOnline: React.FC = () => {
   // Cargar direcciones del cliente seleccionado
   const cargarDireccionesCliente = async (clienteId: number) => {
     try {
-      const data = await getDireccionesCliente(clienteId);
+      // Obtener el cliente para conseguir su email
+      const cliente = clientesDisponibles.find(c => c.id === clienteId);
+      if (!cliente || !cliente.email) {
+        setError('El cliente seleccionado no tiene un email registrado');
+        setDireccionesCliente([]);
+        return;
+      }
+
+      const data = await getDireccionesAuthCliente(cliente.email);
       setDireccionesCliente(data);
-      console.log('📍 Direcciones cargadas para cliente', clienteId, ':', data);
+      console.log('📍 Direcciones auth_app cargadas para cliente', cliente.email, ':', data);
       
       if (data.length === 0) {
         setError('El cliente seleccionado no tiene direcciones registradas. Por favor, registra una dirección primero.');
@@ -1607,10 +1615,10 @@ const DashboardPedidosOnline: React.FC = () => {
                         <MenuItem key={direccion.id} value={direccion.id}>
                           <Box>
                             <Typography variant="body2">
-                              {direccion.nombre ? `${direccion.nombre} - ` : ''}{direccion.direccion_linea1}
+                              {direccion.apodo ? `${direccion.apodo} - ` : ''}{direccion.calle} {direccion.numero}
                             </Typography>
                             <Typography variant="caption" color="text.secondary">
-                              {direccion.ciudad}{direccion.distrito ? `, ${direccion.distrito}` : ''} - Tel: {direccion.telefono_contacto}
+                              {direccion.ciudad}{direccion.comuna ? `, ${direccion.comuna}` : ''}{direccion.telefono ? ` - Tel: ${direccion.telefono}` : ''}
                             </Typography>
                           </Box>
                         </MenuItem>
