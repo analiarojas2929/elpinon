@@ -82,6 +82,7 @@ export interface CrearPedidoData {
   direccion_id: number;  // ID de la dirección del modelo auth_app.Direccion
   metodo_pago: MetodoPago;
   notas_cliente?: string;
+  cliente_id?: number;  // ID del cliente (opcional, solo para admins creando pedidos para otros clientes)
   items: Array<{
     producto: number;
     cantidad: number;

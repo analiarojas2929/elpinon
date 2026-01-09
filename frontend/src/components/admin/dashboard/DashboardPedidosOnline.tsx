@@ -568,6 +568,7 @@ const DashboardPedidosOnline: React.FC = () => {
       const pedidoData: CrearPedidoData = {
         items: itemsData,
         direccion_id: direccionSeleccionada,
+        cliente_id: clienteSeleccionado,  // Agregar cliente_id para admins
         metodo_pago: metodoPagoSeleccionado as any,
         notas_cliente: notasPedido || 'Pedido creado manualmente desde dashboard'
       };

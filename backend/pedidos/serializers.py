@@ -122,6 +122,7 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
     costo_delivery = serializers.DecimalField(max_digits=8, decimal_places=2, read_only=True)
     descuento = serializers.DecimalField(max_digits=8, decimal_places=2, read_only=True)
     total = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    cliente_id = serializers.IntegerField(required=False, write_only=True, allow_null=True)
     
     class Meta:
         model = PedidoOnline
@@ -129,7 +130,7 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
             'id', 'numero_pedido', 'codigo_seguimiento', 'estado',
             'direccion_entrega', 'direccion_id', 'metodo_pago', 'estado_pago',
             'notas_cliente', 'items', 'subtotal', 'costo_delivery', 
-            'descuento', 'total'
+            'descuento', 'total', 'cliente_id'
         ]
         extra_kwargs = {
             'direccion_entrega': {'required': False},
@@ -149,14 +150,22 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
             direccion_id = validated_data.pop('direccion_id', None)
             logger.info(f"🔵 [PedidoOnlineCreateSerializer] direccion_id: {direccion_id}")
             
-            # Obtener el cliente del usuario autenticado
+            cliente_id = validated_data.pop('cliente_id', None)
+            logger.info(f"🔵 [PedidoOnlineCreateSerializer] cliente_id: {cliente_id}")
+            
+            # Obtener el usuario y request
             request = self.context.get('request')
             if not request or not request.user.is_authenticated:
                 logger.error(f"❌ [PedidoOnlineCreateSerializer] Usuario no autenticado")
                 raise serializers.ValidationError({'error': 'Usuario no autenticado'})
             
             logger.info(f"🔵 [PedidoOnlineCreateSerializer] Usuario autenticado: {request.user.email}")
-            # Buscar o crear el cliente asociado al usuario por email
+            
+            # Verificar si es admin y está creando pedido para otro cliente
+            es_admin = hasattr(request.user, 'profile') and request.user.profile.es_admin
+            logger.info(f"🔵 [PedidoOnlineCreateSerializer] Es admin: {es_admin}")
+            
+            # Buscar o crear el cliente
             from ventas.models import Cliente
             
             # Obtener datos del perfil del usuario si existe
@@ -174,40 +183,50 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
             except Exception as e:
                 logger.warning(f"⚠️ [PedidoOnlineCreateSerializer] Error al obtener perfil: {e}")
             
-            # Separar nombre y apellido del full_name
-            full_name = request.user.get_full_name() or request.user.username
-            nombre_parts = full_name.split(' ', 1)
-            nombre = nombre_parts[0]
-            apellido = nombre_parts[1] if len(nombre_parts) > 1 else ''
-            
-            logger.info(f"🔵 [PedidoOnlineCreateSerializer] Buscando/creando cliente para email: {request.user.email}")
-            
-            cliente, created = Cliente.objects.get_or_create(
-                email=request.user.email,
-                defaults={
-                    'nombre': nombre,
-                    'apellido': apellido,
-                    'telefono': telefono or '',
-                    'ruc': rut or '',  # En Chile usamos RUT, guardado en campo ruc
-                }
-            )
-            logger.info(f"🔵 [PedidoOnlineCreateSerializer] Cliente {'creado' if created else 'obtenido'}: {cliente.id} - {cliente.nombre} {cliente.apellido}")
-            
-            # Si el cliente ya existía, actualizar datos si están vacíos
-            if not created:
-                updated = False
-                if not cliente.apellido and apellido:
-                    cliente.apellido = apellido
-                    updated = True
-                if not cliente.telefono and telefono:
-                    cliente.telefono = telefono[:20]  # Truncar a 20 caracteres
-                    updated = True
-                if not cliente.ruc and rut:
-                    cliente.ruc = rut[:11]  # Truncar a 11 caracteres
-                    updated = True
-                if updated:
-                    cliente.save()
-                    logger.info(f"🔵 [PedidoOnlineCreateSerializer] Cliente actualizado con nuevos datos")
+            # Si es admin y se proporcionó cliente_id, obtener ese cliente
+            if es_admin and cliente_id:
+                try:
+                    cliente = Cliente.objects.get(id=cliente_id)
+                    logger.info(f"🔵 [PedidoOnlineCreateSerializer] Cliente obtenido por ID (admin): {cliente.id} - {cliente.nombre} {cliente.apellido}")
+                except Cliente.DoesNotExist:
+                    logger.error(f"❌ [PedidoOnlineCreateSerializer] Cliente {cliente_id} no encontrado")
+                    raise serializers.ValidationError({'cliente_id': 'Cliente no encontrado'})
+            else:
+                # Cliente normal o admin sin cliente_id: usar usuario autenticado
+                # Separar nombre y apellido del full_name
+                full_name = request.user.get_full_name() or request.user.username
+                nombre_parts = full_name.split(' ', 1)
+                nombre = nombre_parts[0]
+                apellido = nombre_parts[1] if len(nombre_parts) > 1 else ''
+                
+                logger.info(f"🔵 [PedidoOnlineCreateSerializer] Buscando/creando cliente para email: {request.user.email}")
+                
+                cliente, created = Cliente.objects.get_or_create(
+                    email=request.user.email,
+                    defaults={
+                        'nombre': nombre,
+                        'apellido': apellido,
+                        'telefono': telefono or '',
+                        'ruc': rut or '',  # En Chile usamos RUT, guardado en campo ruc
+                    }
+                )
+                logger.info(f"🔵 [PedidoOnlineCreateSerializer] Cliente {'creado' if created else 'obtenido'}: {cliente.id} - {cliente.nombre} {cliente.apellido}")
+                
+                # Si el cliente ya existía, actualizar datos si están vacíos
+                if not created:
+                    updated = False
+                    if not cliente.apellido and apellido:
+                        cliente.apellido = apellido
+                        updated = True
+                    if not cliente.telefono and telefono:
+                        cliente.telefono = telefono[:20]  # Truncar a 20 caracteres
+                        updated = True
+                    if not cliente.ruc and rut:
+                        cliente.ruc = rut[:11]  # Truncar a 11 caracteres
+                        updated = True
+                    if updated:
+                        cliente.save()
+                        logger.info(f"🔵 [PedidoOnlineCreateSerializer] Cliente actualizado con nuevos datos")
             
             validated_data['cliente'] = cliente
             
@@ -218,8 +237,22 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
             
             from auth_app.models import Direccion as AuthDireccion
             try:
-                auth_direccion = AuthDireccion.objects.get(id=direccion_id, user=request.user)
-                logger.info(f"🔵 [PedidoOnlineCreateSerializer] Dirección auth encontrada: {auth_direccion.calle} {auth_direccion.numero}")
+                # Si es admin creando para otro cliente, buscar por el user del cliente
+                if es_admin and cliente_id:
+                    # Obtener el user del cliente por su email
+                    from django.contrib.auth import get_user_model
+                    User = get_user_model()
+                    try:
+                        cliente_user = User.objects.get(email=cliente.email)
+                        auth_direccion = AuthDireccion.objects.get(id=direccion_id, user=cliente_user)
+                        logger.info(f"🔵 [PedidoOnlineCreateSerializer] Dirección auth encontrada (admin para cliente {cliente.email}): {auth_direccion.calle} {auth_direccion.numero}")
+                    except User.DoesNotExist:
+                        logger.error(f"❌ [PedidoOnlineCreateSerializer] User con email {cliente.email} no encontrado")
+                        raise serializers.ValidationError({'cliente_id': f'Usuario con email {cliente.email} no encontrado'})
+                else:
+                    # Cliente normal: buscar por request.user
+                    auth_direccion = AuthDireccion.objects.get(id=direccion_id, user=request.user)
+                    logger.info(f"🔵 [PedidoOnlineCreateSerializer] Dirección auth encontrada: {auth_direccion.calle} {auth_direccion.numero}")
                 
                 # Buscar o crear DireccionEntrega equivalente
                 direccion_entrega, _ = DireccionEntrega.objects.get_or_create(
