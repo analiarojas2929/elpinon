@@ -550,8 +550,14 @@ const DashboardPedidosOnline: React.FC = () => {
 
   // Crear pedido
   const handleCrearPedido = async () => {
-    if (!clienteSeleccionado || !direccionSeleccionada || productosCarrito.length === 0) {
-      setError('Por favor completa todos los campos requeridos');
+    // Validación mejorada: verificar que sean números válidos, no solo truthy
+    if (clienteSeleccionado === null || direccionSeleccionada === null) {
+      setError('Por favor selecciona un cliente y una dirección de entrega');
+      return;
+    }
+    
+    if (productosCarrito.length === 0) {
+      setError('Por favor agrega al menos un producto al pedido');
       return;
     }
 
@@ -567,12 +573,13 @@ const DashboardPedidosOnline: React.FC = () => {
 
       const pedidoData: CrearPedidoData = {
         items: itemsData,
-        direccion_id: direccionSeleccionada,
-        cliente_id: clienteSeleccionado,  // Agregar cliente_id para admins
+        direccion_id: Number(direccionSeleccionada), // Asegurar que sea número
+        cliente_id: Number(clienteSeleccionado),  // Asegurar que sea número
         metodo_pago: metodoPagoSeleccionado as any,
         notas_cliente: notasPedido || 'Pedido creado manualmente desde dashboard'
       };
 
+      console.log('Enviando pedido:', pedidoData); // Debug
       await createPedido(pedidoData);
       
       // Resetear formulario
@@ -590,7 +597,34 @@ const DashboardPedidosOnline: React.FC = () => {
       setError(null);
     } catch (err: any) {
       console.error('Error al crear pedido:', err);
-      setError(err.message || 'Error al crear el pedido');
+      console.error('Detalles del error:', err.response?.data); // Debug
+      
+      // Mostrar errores específicos del backend
+      if (err.response?.data) {
+        const errorData = err.response.data;
+        const errorMessages = [];
+        
+        if (errorData.direccion_id) {
+          errorMessages.push(`Dirección: ${Array.isArray(errorData.direccion_id) ? errorData.direccion_id.join(', ') : errorData.direccion_id}`);
+        }
+        if (errorData.cliente_id) {
+          errorMessages.push(`Cliente: ${Array.isArray(errorData.cliente_id) ? errorData.cliente_id.join(', ') : errorData.cliente_id}`);
+        }
+        if (errorData.items) {
+          errorMessages.push(`Items: ${Array.isArray(errorData.items) ? errorData.items.join(', ') : errorData.items}`);
+        }
+        if (errorData.detail) {
+          errorMessages.push(errorData.detail);
+        }
+        
+        if (errorMessages.length > 0) {
+          setError(errorMessages.join(' | '));
+        } else {
+          setError(JSON.stringify(errorData));
+        }
+      } else {
+        setError(err.message || 'Error al crear el pedido');
+      }
     } finally {
       setCreandoPedido(false);
     }
@@ -1743,7 +1777,7 @@ const DashboardPedidosOnline: React.FC = () => {
           </Button>
           <ActionButton
             onClick={handleCrearPedido}
-            disabled={creandoPedido || !clienteSeleccionado || !direccionSeleccionada || productosCarrito.length === 0}
+            disabled={creandoPedido || clienteSeleccionado === null || direccionSeleccionada === null || productosCarrito.length === 0}
             startIcon={creandoPedido ? <CircularProgress size={20} sx={{ color: 'white' }} /> : <Add />}
           >
             {creandoPedido ? 'Creando Pedido...' : 'Crear Pedido'}
