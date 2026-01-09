@@ -481,6 +481,28 @@ class DireccionViewSet(viewsets.ModelViewSet):
         """Asociar la dirección al usuario autenticado"""
         serializer.save(user=self.request.user)
 
+    @action(detail=False, methods=['get'], url_path='por-email')
+    def por_email(self, request):
+        """Obtener direcciones de un usuario por su email (solo para admins)"""
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        
+        email = request.query_params.get('email')
+        if not email:
+            return Response({'error': 'Email es requerido'}, status=400)
+        
+        # Solo permitir a admins o al propio usuario
+        if not request.user.is_staff and request.user.email != email:
+            return Response({'error': 'No tienes permiso para ver estas direcciones'}, status=403)
+        
+        try:
+            user = User.objects.get(email=email)
+            direcciones = Direccion.objects.filter(user=user, activa=True)
+            serializer = self.get_serializer(direcciones, many=True)
+            return Response(serializer.data)
+        except User.DoesNotExist:
+            return Response({'error': 'Usuario no encontrado'}, status=404)
+
     @action(detail=True, methods=['post'])
     def set_principal(self, request, pk=None):
         """Marcar una dirección como principal"""
