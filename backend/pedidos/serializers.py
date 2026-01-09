@@ -247,8 +247,10 @@ class PedidoOnlineCreateSerializer(serializers.ModelSerializer):
                         auth_direccion = AuthDireccion.objects.get(id=direccion_id, user=cliente_user)
                         logger.info(f"🔵 [PedidoOnlineCreateSerializer] Dirección auth encontrada (admin para cliente {cliente.email}): {auth_direccion.calle} {auth_direccion.numero}")
                     except User.DoesNotExist:
-                        logger.error(f"❌ [PedidoOnlineCreateSerializer] User con email {cliente.email} no encontrado")
-                        raise serializers.ValidationError({'cliente_id': f'Usuario con email {cliente.email} no encontrado'})
+                        # Si no existe el user, buscar la dirección sin filtrar por user (solo por ID)
+                        logger.warning(f"⚠️ [PedidoOnlineCreateSerializer] User con email {cliente.email} no encontrado, buscando dirección por ID solamente")
+                        auth_direccion = AuthDireccion.objects.get(id=direccion_id)
+                        logger.info(f"🔵 [PedidoOnlineCreateSerializer] Dirección auth encontrada por ID: {auth_direccion.calle} {auth_direccion.numero}")
                 else:
                     # Cliente normal: buscar por request.user
                     auth_direccion = AuthDireccion.objects.get(id=direccion_id, user=request.user)

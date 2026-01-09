@@ -502,8 +502,16 @@ const DashboardPedidosOnline: React.FC = () => {
     try {
       const data = await getDireccionesCliente(clienteId);
       setDireccionesCliente(data);
+      console.log('📍 Direcciones cargadas para cliente', clienteId, ':', data);
+      
+      if (data.length === 0) {
+        setError('El cliente seleccionado no tiene direcciones registradas. Por favor, registra una dirección primero.');
+      } else {
+        setError(null);
+      }
     } catch (err: any) {
       console.error('Error al cargar direcciones:', err);
+      setError('Error al cargar las direcciones del cliente');
     }
   };
 
@@ -561,6 +569,13 @@ const DashboardPedidosOnline: React.FC = () => {
       return;
     }
 
+    // Verificar que la dirección pertenezca al cliente seleccionado
+    const direccionValida = direccionesCliente.find(d => d.id === direccionSeleccionada);
+    if (!direccionValida) {
+      setError('La dirección seleccionada no es válida para este cliente');
+      return;
+    }
+
     try {
       setCreandoPedido(true);
       setError(null);
@@ -573,13 +588,21 @@ const DashboardPedidosOnline: React.FC = () => {
 
       const pedidoData: CrearPedidoData = {
         items: itemsData,
-        direccion_id: Number(direccionSeleccionada), // Asegurar que sea número
-        cliente_id: Number(clienteSeleccionado),  // Asegurar que sea número
+        direccion_id: Number(direccionSeleccionada),
+        cliente_id: Number(clienteSeleccionado),
         metodo_pago: metodoPagoSeleccionado as any,
         notas_cliente: notasPedido || 'Pedido creado manualmente desde dashboard'
       };
 
-      console.log('Enviando pedido:', pedidoData); // Debug
+      console.log('📦 Datos del pedido a enviar:');
+      console.log('- Cliente ID:', pedidoData.cliente_id, 'Tipo:', typeof pedidoData.cliente_id);
+      console.log('- Cliente seleccionado:', clientesDisponibles.find(c => c.id === clienteSeleccionado));
+      console.log('- Dirección ID:', pedidoData.direccion_id, 'Tipo:', typeof pedidoData.direccion_id);
+      console.log('- Dirección válida:', direccionValida);
+      console.log('- Direcciones disponibles:', direccionesCliente);
+      console.log('- Items:', itemsData);
+      console.log('- Pedido completo:', JSON.stringify(pedidoData, null, 2));
+      
       await createPedido(pedidoData);
       
       // Resetear formulario
@@ -1567,28 +1590,34 @@ const DashboardPedidosOnline: React.FC = () => {
                 <Typography variant="h6" marginBottom={2} color="#2e5a33">
                   2. Seleccionar Dirección de Entrega
                 </Typography>
-                <FormControl fullWidth>
-                  <InputLabel>Dirección</InputLabel>
-                  <Select
-                    value={direccionSeleccionada || ''}
-                    label="Dirección"
-                    onChange={(e) => setDireccionSeleccionada(e.target.value as number)}
-                    disabled={creandoPedido}
-                  >
-                    {direccionesCliente.map((direccion) => (
-                      <MenuItem key={direccion.id} value={direccion.id}>
-                        <Box>
-                          <Typography variant="body2">
-                            {direccion.direccion_linea1}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {direccion.ciudad} - {direccion.telefono_contacto}
-                          </Typography>
-                        </Box>
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
+                {direccionesCliente.length === 0 ? (
+                  <Alert severity="warning" sx={{ borderRadius: '12px' }}>
+                    Este cliente no tiene direcciones registradas. Por favor, registra una dirección antes de crear el pedido.
+                  </Alert>
+                ) : (
+                  <FormControl fullWidth>
+                    <InputLabel>Dirección</InputLabel>
+                    <Select
+                      value={direccionSeleccionada || ''}
+                      label="Dirección"
+                      onChange={(e) => setDireccionSeleccionada(e.target.value as number)}
+                      disabled={creandoPedido}
+                    >
+                      {direccionesCliente.map((direccion) => (
+                        <MenuItem key={direccion.id} value={direccion.id}>
+                          <Box>
+                            <Typography variant="body2">
+                              {direccion.nombre ? `${direccion.nombre} - ` : ''}{direccion.direccion_linea1}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              {direccion.ciudad}{direccion.distrito ? `, ${direccion.distrito}` : ''} - Tel: {direccion.telefono_contacto}
+                            </Typography>
+                          </Box>
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                )}
               </Box>
             )}
 
