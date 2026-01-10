@@ -166,6 +166,15 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [forgotPasswordMode, setForgotPasswordMode] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetSuccess, setResetSuccess] = useState(false);
+  const [resetStep, setResetStep] = useState<'email' | 'code' | 'password'>('email');
+  const [verificationCode, setVerificationCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const { login, loginWithGoogle } = useAuth();
 
@@ -238,6 +247,137 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
     setError('Error al iniciar sesión con Google. Por favor intenta de nuevo.');
   };
 
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    
+    const emailError = validateEmail(resetEmail);
+    if (emailError) {
+      setError(emailError);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // Enviar código de verificación al email
+      const response = await fetch('/api/auth/send-reset-code/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email: resetEmail }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || 'Error al enviar el código de verificación');
+      }
+
+      setResetStep('code');
+      setError('');
+    } catch (err: any) {
+      setError(err.message || 'Error al enviar el código de verificación');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    
+    if (!verificationCode || verificationCode.length !== 6) {
+      setError('Por favor ingresa un código válido de 6 dígitos');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // Verificar el código
+      const response = await fetch('/api/auth/verify-reset-code/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          email: resetEmail,
+          code: verificationCode 
+        }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || 'Código inválido o expirado');
+      }
+
+      setResetStep('password');
+      setError('');
+    } catch (err: any) {
+      setError(err.message || 'Código inválido o expirado');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    
+    if (!newPassword || newPassword.length < 6) {
+      setError('La contraseña debe tener al menos 6 caracteres');
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setError('Las contraseñas no coinciden');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // Cambiar la contraseña
+      const response = await fetch('/api/auth/reset-password/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          email: resetEmail,
+          code: verificationCode,
+          new_password: newPassword 
+        }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || 'Error al restablecer la contraseña');
+      }
+
+      setResetSuccess(true);
+      setError('');
+      
+      // Volver al login después de 3 segundos
+      setTimeout(() => {
+        handleBackToLogin();
+      }, 3000);
+    } catch (err: any) {
+      setError(err.message || 'Error al restablecer la contraseña');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleBackToLogin = () => {
+    setForgotPasswordMode(false);
+    setResetEmail('');
+    setResetSuccess(false);
+    setResetStep('email');
+    setVerificationCode('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setError('');
+  };
+
   if (!open) return null;
 
   return (
@@ -264,7 +404,12 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
                 textAlign: 'center',
               }}
             >
-              Bienvenido
+              {forgotPasswordMode 
+                ? (resetStep === 'email' ? 'Recuperar Contraseña' 
+                   : resetStep === 'code' ? 'Verificar Código' 
+                   : 'Nueva Contraseña') 
+                : 'Bienvenido'
+              }
             </Typography>
             <Typography
               variant="body2"
@@ -274,7 +419,12 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
                 marginTop: '5px',
               }}
             >
-              Ingresa a tu cuenta de El Piñón
+              {forgotPasswordMode 
+                ? (resetStep === 'email' ? 'Ingresa tu correo para recibir un código' 
+                   : resetStep === 'code' ? `Código enviado a ${resetEmail}` 
+                   : 'Ingresa tu nueva contraseña') 
+                : 'Ingresa a tu cuenta de El Piñón'
+              }
             </Typography>
           </LogoContainer>
 
@@ -284,80 +434,288 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
             </Alert>
           )}
 
-          <form onSubmit={handleSubmit}>
-            <StyledTextField
-              fullWidth
-              type="email"
-              label="Correo electrónico"
-              value={formData.email}
-              onChange={(e) => handleInputChange('email', e.target.value)}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Email sx={{ color: '#666' }} />
-                  </InputAdornment>
-                ),
-              }}
-            />
+          {resetSuccess && (
+            <Alert severity="success" sx={{ marginBottom: '20px', borderRadius: '12px' }}>
+              ¡Contraseña restablecida con éxito! Redirigiendo al inicio de sesión...
+            </Alert>
+          )}
 
-            <StyledTextField
-              fullWidth
-              type={showPassword ? 'text' : 'password'}
-              label="Contraseña"
-              value={formData.password}
-              onChange={(e) => handleInputChange('password', e.target.value)}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Lock sx={{ color: '#666' }} />
-                  </InputAdornment>
-                ),
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton
-                      onClick={() => setShowPassword(!showPassword)}
-                      edge="end"
-                    >
-                      {showPassword ? <VisibilityOff /> : <Visibility />}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              }}
-            />
+          {forgotPasswordMode ? (
+            // Formulario de recuperación de contraseña
+            <>
+              {resetStep === 'email' && (
+                <form onSubmit={handleForgotPassword}>
+                  <StyledTextField
+                    fullWidth
+                    type="email"
+                    label="Correo electrónico"
+                    value={resetEmail}
+                    onChange={(e) => {
+                      setResetEmail(e.target.value);
+                      setError('');
+                    }}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Email sx={{ color: '#666' }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                    disabled={loading}
+                  />
 
-            <LoginButton
-              type="submit"
-              fullWidth
-              variant="contained"
-              disabled={loading}
-              sx={{ marginBottom: '15px' }}
-            >
-              {loading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
-            </LoginButton>
-          </form>
+                  <LoginButton
+                    type="submit"
+                    fullWidth
+                    variant="contained"
+                    disabled={loading}
+                    sx={{ marginBottom: '15px' }}
+                  >
+                    {loading ? 'Enviando código...' : 'Enviar código de verificación'}
+                  </LoginButton>
 
-          <Box textAlign="center" sx={{ marginBottom: '20px' }}>
-            <Link
-              href="#"
-              sx={{
-                color: '#2e5a33',
-                fontSize: '14px',
-                fontWeight: 500,
-                textDecoration: 'none',
-                '&:hover': {
-                  textDecoration: 'underline',
-                },
-              }}
-            >
-              ¿Olvidaste tu contraseña?
-            </Link>
-          </Box>
+                  <Button
+                    fullWidth
+                    onClick={handleBackToLogin}
+                    sx={{
+                      color: '#2e5a33',
+                      textTransform: 'none',
+                      fontWeight: 500,
+                      '&:hover': {
+                        backgroundColor: 'rgba(46, 90, 51, 0.05)',
+                      },
+                    }}
+                  >
+                    Volver al inicio de sesión
+                  </Button>
+                </form>
+              )}
 
-          <Divider sx={{ marginBottom: '20px', color: '#ccc' }}>
-            <Typography variant="body2" color="textSecondary">
-              o continúa con
-            </Typography>
-          </Divider>
+              {resetStep === 'code' && (
+                <form onSubmit={handleVerifyCode}>
+                  <Alert severity="info" sx={{ marginBottom: '20px', borderRadius: '12px' }}>
+                    Hemos enviado un código de 6 dígitos a tu correo electrónico.
+                  </Alert>
+
+                  <StyledTextField
+                    fullWidth
+                    type="text"
+                    label="Código de verificación"
+                    value={verificationCode}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/\D/g, '').slice(0, 6);
+                      setVerificationCode(value);
+                      setError('');
+                    }}
+                    placeholder="000000"
+                    inputProps={{
+                      maxLength: 6,
+                      style: { textAlign: 'center', fontSize: '24px', letterSpacing: '8px' }
+                    }}
+                    disabled={loading}
+                  />
+
+                  <LoginButton
+                    type="submit"
+                    fullWidth
+                    variant="contained"
+                    disabled={loading || verificationCode.length !== 6}
+                    sx={{ marginBottom: '15px' }}
+                  >
+                    {loading ? 'Verificando...' : 'Verificar código'}
+                  </LoginButton>
+
+                  <Button
+                    fullWidth
+                    onClick={() => setResetStep('email')}
+                    sx={{
+                      color: '#2e5a33',
+                      textTransform: 'none',
+                      fontWeight: 500,
+                      marginBottom: '10px',
+                      '&:hover': {
+                        backgroundColor: 'rgba(46, 90, 51, 0.05)',
+                      },
+                    }}
+                  >
+                    Reenviar código
+                  </Button>
+
+                  <Button
+                    fullWidth
+                    onClick={handleBackToLogin}
+                    sx={{
+                      color: '#666',
+                      textTransform: 'none',
+                      fontSize: '14px',
+                      '&:hover': {
+                        backgroundColor: 'rgba(0, 0, 0, 0.05)',
+                      },
+                    }}
+                  >
+                    Cancelar
+                  </Button>
+                </form>
+              )}
+
+              {resetStep === 'password' && !resetSuccess && (
+                <form onSubmit={handleResetPassword}>
+                  <StyledTextField
+                    fullWidth
+                    type={showNewPassword ? 'text' : 'password'}
+                    label="Nueva contraseña"
+                    value={newPassword}
+                    onChange={(e) => {
+                      setNewPassword(e.target.value);
+                      setError('');
+                    }}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Lock sx={{ color: '#666' }} />
+                        </InputAdornment>
+                      ),
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton
+                            onClick={() => setShowNewPassword(!showNewPassword)}
+                            edge="end"
+                          >
+                            {showNewPassword ? <VisibilityOff /> : <Visibility />}
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    }}
+                    disabled={loading}
+                  />
+
+                  <StyledTextField
+                    fullWidth
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    label="Confirmar contraseña"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      setError('');
+                    }}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Lock sx={{ color: '#666' }} />
+                        </InputAdornment>
+                      ),
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton
+                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                            edge="end"
+                          >
+                            {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    }}
+                    disabled={loading}
+                  />
+
+                  <LoginButton
+                    type="submit"
+                    fullWidth
+                    variant="contained"
+                    disabled={loading}
+                    sx={{ marginBottom: '15px' }}
+                  >
+                    {loading ? 'Restableciendo...' : 'Restablecer contraseña'}
+                  </LoginButton>
+                </form>
+              )}
+            </>
+          ) : (
+            // Formulario de login normal
+            <>
+              <form onSubmit={handleSubmit}>
+                <StyledTextField
+                  fullWidth
+                  type="email"
+                  label="Correo electrónico"
+                  value={formData.email}
+                  onChange={(e) => handleInputChange('email', e.target.value)}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Email sx={{ color: '#666' }} />
+                      </InputAdornment>
+                    ),
+                  }}
+                />
+
+                <StyledTextField
+                  fullWidth
+                  type={showPassword ? 'text' : 'password'}
+                  label="Contraseña"
+                  value={formData.password}
+                  onChange={(e) => handleInputChange('password', e.target.value)}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Lock sx={{ color: '#666' }} />
+                      </InputAdornment>
+                    ),
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          onClick={() => setShowPassword(!showPassword)}
+                          edge="end"
+                        >
+                          {showPassword ? <VisibilityOff /> : <Visibility />}
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  }}
+                />
+
+                <LoginButton
+                  type="submit"
+                  fullWidth
+                  variant="contained"
+                  disabled={loading}
+                  sx={{ marginBottom: '15px' }}
+                >
+                  {loading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
+                </LoginButton>
+              </form>
+
+              <Box textAlign="center" sx={{ marginBottom: '20px' }}>
+                <Link
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setForgotPasswordMode(true);
+                    setError('');
+                  }}
+                  sx={{
+                    color: '#2e5a33',
+                    fontSize: '14px',
+                    fontWeight: 500,
+                    textDecoration: 'none',
+                    '&:hover': {
+                      textDecoration: 'underline',
+                    },
+                  }}
+                >
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              </Box>
+            </>
+          )}
+
+          {!forgotPasswordMode && (
+            <>
+              <Divider sx={{ marginBottom: '20px', color: '#ccc' }}>
+                <Typography variant="body2" color="textSecondary">
+                  o continúa con
+                </Typography>
+              </Divider>
 
           <Box sx={{ 
             display: 'flex', 
@@ -403,34 +761,36 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
             </SocialButton>
           </Box>
 
-          <Box
-            sx={{
-              textAlign: 'center',
-              paddingTop: '20px',
-              borderTop: '1px solid #e0e0e0',
-              color: '#666',
-              fontSize: '14px',
-            }}
-          >
-            ¿No tienes cuenta?{' '}
-            <Link
-              href="#"
-              onClick={(e) => {
-                e.preventDefault();
-                onSwitchToRegister();
-              }}
-              sx={{
-                color: '#2e5a33',
-                fontWeight: 600,
-                textDecoration: 'none',
-                '&:hover': {
-                  textDecoration: 'underline',
-                },
-              }}
-            >
-              Regístrate aquí
-            </Link>
-          </Box>
+              <Box
+                sx={{
+                  textAlign: 'center',
+                  paddingTop: '20px',
+                  borderTop: '1px solid #e0e0e0',
+                  color: '#666',
+                  fontSize: '14px',
+                }}
+              >
+                ¿No tienes cuenta?{' '}
+                <Link
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onSwitchToRegister();
+                  }}
+                  sx={{
+                    color: '#2e5a33',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                    '&:hover': {
+                      textDecoration: 'underline',
+                    },
+                  }}
+                >
+                  Regístrate aquí
+                </Link>
+              </Box>
+            </>
+          )}
         </CardContent>
       </LoginCard>
     </LoginContainer>
