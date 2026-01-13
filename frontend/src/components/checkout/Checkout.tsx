@@ -751,21 +751,42 @@ const Checkout: React.FC = () => {
       // Crear el enlace de WhatsApp
       const whatsappUrl = `https://wa.me/${WHATSAPP_BUSINESS_NUMBER}?text=${encodedMessage}`;
 
-      // Abrir WhatsApp en una nueva ventana
-      window.open(whatsappUrl, '_blank');
+      console.log('📱 Redirigiendo a WhatsApp:', whatsappUrl);
 
-      // Mostrar mensaje de confirmación
+      // Mostrar mensaje de confirmación primero
       setSnackbar({
         open: true,
         message: `✅ Pedido #${pedido.numero_pedido} creado. Te redirigimos a WhatsApp 📱`,
         severity: 'success'
       });
 
-      // Limpiar el carrito después de enviar a WhatsApp
+      // Intentar múltiples métodos de redirección para máxima compatibilidad
+      try {
+        // Método 1: Usar window.location.href (más confiable en móviles)
+        if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) {
+          // En móviles, usar location.href directamente
+          window.location.href = whatsappUrl;
+        } else {
+          // En desktop, intentar abrir en nueva pestaña
+          const newWindow = window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+          
+          // Si el popup fue bloqueado, usar location.href como fallback
+          if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') {
+            console.warn('⚠️ Popup bloqueado, usando redirección directa');
+            window.location.href = whatsappUrl;
+          }
+        }
+      } catch (error) {
+        console.error('❌ Error al abrir WhatsApp:', error);
+        // Fallback final: usar location.href
+        window.location.href = whatsappUrl;
+      }
+
+      // Limpiar el carrito después de enviar a WhatsApp (con delay mayor)
       setTimeout(() => {
         clearCart();
-        navigate('/');
-      }, 2000);
+        // No redirigir al home automáticamente para dar tiempo a WhatsApp
+      }, 3000);
 
     } catch (error: any) {
       console.error('❌ Error al crear pedido WhatsApp:', error);
