@@ -759,7 +759,15 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
             <Box 
               sx={{ 
                 position: 'relative',
+                display: 'flex',
+                justifyContent: 'center',
+                width: '100%',
                 '& > div': {
+                  width: '100% !important',
+                  display: 'flex !important',
+                  justifyContent: 'center !important',
+                },
+                '& > div > div': {
                   width: '100% !important',
                 },
                 '& iframe': {
@@ -775,7 +783,6 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
                 size="large"
                 text="continue_with"
                 shape="rectangular"
-                width="400"
               />
             </Box>
 
