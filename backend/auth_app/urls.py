@@ -5,6 +5,7 @@ from .views import (
     LoginView, RegisterView, UserProfileView,
     ChangePasswordView, LogoutView, check_auth, check_username, check_email,
     send_verification_code, verify_code,
+    send_reset_code, verify_reset_code, reset_password,
     repartidores_disponibles, todos_repartidores, 
     actualizar_ubicacion_repartidor, usuarios_list, usuario_update,
     DireccionViewSet, MetodoPagoViewSet, RegionViewSet, ComunaViewSet
@@ -39,6 +40,11 @@ urlpatterns = [
     path('check-email/', check_email, name='check-email'),
     path('send-verification-code/', send_verification_code, name='send-verification-code'),
     path('verify-code/', verify_code, name='verify-code'),
+    
+    # Recuperación de contraseña
+    path('send-reset-code/', send_reset_code, name='send-reset-code'),
+    path('verify-reset-code/', verify_reset_code, name='verify-reset-code'),
+    path('reset-password/', reset_password, name='reset-password'),
     
     # Gestión de repartidores
     path('repartidores/disponibles/', repartidores_disponibles, name='repartidores-disponibles'),

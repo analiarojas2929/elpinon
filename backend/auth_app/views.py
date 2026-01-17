@@ -235,6 +235,190 @@ def send_verification_code(request):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+def send_reset_code(request):
+    """Enviar código de verificación para recuperación de contraseña"""
+    from .emails import send_password_reset_email
+    from django.conf import settings
+    import threading
+    
+    email = request.data.get('email', '')
+    
+    if not email:
+        return Response({
+            'error': 'Email requerido'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Verificar si el email existe en el sistema
+    if not User.objects.filter(email=email).exists():
+        return Response({
+            'error': 'No existe una cuenta con este email'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Generar código de 6 dígitos
+    codigo = ''.join(random.choices(string.digits, k=6))
+    
+    # Invalidar códigos anteriores para este email
+    CodigoVerificacion.objects.filter(email=email, usado=False).update(usado=True)
+    
+    # Crear nuevo código (expira en 15 minutos)
+    expiracion = timezone.now() + timedelta(minutes=15)
+    CodigoVerificacion.objects.create(
+        email=email,
+        codigo=codigo,
+        expira=expiracion
+    )
+    
+    # Log de configuración de email para debugging
+    print(f"📧 Enviando código de recuperación a {email}")
+    
+    # Enviar email en un thread separado para no bloquear la respuesta
+    def send_email_async():
+        try:
+            print(f"🔄 Iniciando envío de código de recuperación a {email}...")
+            send_password_reset_email(email, codigo)
+            print(f"✅ Código {codigo} enviado exitosamente a {email}")
+        except Exception as e:
+            import traceback
+            print(f"❌ Error al enviar código a {email}: {str(e)}")
+            print(f"❌ Traceback: {traceback.format_exc()}")
+    
+    # Iniciar el envío en segundo plano
+    email_thread = threading.Thread(target=send_email_async)
+    email_thread.daemon = True
+    email_thread.start()
+    
+    # Responder inmediatamente
+    return Response({
+        'message': 'Código de recuperación enviado correctamente',
+        'email': email,
+        'debug_code': codigo if settings.DEBUG else None  # Solo en desarrollo
+    })
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def verify_reset_code(request):
+    """Verificar código de recuperación de contraseña"""
+    email = request.data.get('email', '')
+    codigo = request.data.get('code', '')
+    
+    if not email or not codigo:
+        return Response({
+            'error': 'Email y código son requeridos'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Buscar código válido
+    try:
+        verificacion = CodigoVerificacion.objects.filter(
+            email=email,
+            usado=False
+        ).latest('creado')
+    except CodigoVerificacion.DoesNotExist:
+        return Response({
+            'error': 'No hay código de verificación pendiente para este email',
+            'valid': False
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Verificar si expiró
+    if verificacion.expira < timezone.now():
+        return Response({
+            'error': 'El código ha expirado. Solicita uno nuevo.',
+            'valid': False
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Incrementar intentos
+    verificacion.intentos += 1
+    verificacion.save()
+    
+    # Verificar máximo de intentos
+    if verificacion.intentos > 5:
+        return Response({
+            'error': 'Demasiados intentos. Solicita un nuevo código.',
+            'valid': False
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Verificar código
+    if verificacion.codigo != codigo:
+        return Response({
+            'error': 'Código incorrecto',
+            'valid': False,
+            'intentos_restantes': 5 - verificacion.intentos
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Código válido - NO marcar como usado todavía (se usará en reset-password)
+    return Response({
+        'message': 'Código verificado correctamente',
+        'valid': True
+    })
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def reset_password(request):
+    """Restablecer contraseña con código verificado"""
+    email = request.data.get('email', '')
+    codigo = request.data.get('code', '')
+    new_password = request.data.get('new_password', '')
+    
+    if not email or not codigo or not new_password:
+        return Response({
+            'error': 'Email, código y nueva contraseña son requeridos'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Validar longitud de contraseña
+    if len(new_password) < 6:
+        return Response({
+            'error': 'La contraseña debe tener al menos 6 caracteres'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Verificar que el usuario existe
+    try:
+        user = User.objects.get(email=email)
+    except User.DoesNotExist:
+        return Response({
+            'error': 'No existe una cuenta con este email'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Buscar código válido
+    try:
+        verificacion = CodigoVerificacion.objects.filter(
+            email=email,
+            usado=False
+        ).latest('creado')
+    except CodigoVerificacion.DoesNotExist:
+        return Response({
+            'error': 'No hay código de verificación pendiente para este email'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Verificar si expiró
+    if verificacion.expira < timezone.now():
+        return Response({
+            'error': 'El código ha expirado. Solicita uno nuevo.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Verificar código
+    if verificacion.codigo != codigo:
+        return Response({
+            'error': 'Código incorrecto'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Cambiar la contraseña
+    user.set_password(new_password)
+    user.save()
+    
+    # Marcar código como usado
+    verificacion.usado = True
+    verificacion.save()
+    
+    print(f"✅ Contraseña restablecida para {email}")
+    
+    return Response({
+        'message': 'Contraseña restablecida exitosamente'
+    })
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
 def verify_code(request):
     """Verificar código de verificación"""
     email = request.data.get('email', '')

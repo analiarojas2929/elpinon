@@ -572,3 +572,173 @@ def send_verification_code_email(email, codigo):
         print(f"❌ Error al enviar código: {str(e)}")
         print(f"❌ Traceback completo: {traceback.format_exc()}")
         raise e
+
+
+def send_password_reset_email(email, codigo):
+    """
+    Envía un correo con el código de recuperación de contraseña
+    """
+    try:
+        subject = f'Recuperación de contraseña - {settings.STORE_NAME}'
+        
+        html_content = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <style>
+                body {{
+                    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                    line-height: 1.6;
+                    color: #333;
+                    max-width: 600px;
+                    margin: 0 auto;
+                    padding: 20px;
+                    background-color: #f5f5f5;
+                }}
+                .container {{
+                    background: #fff;
+                    border-radius: 12px;
+                    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+                    overflow: hidden;
+                }}
+                .header {{
+                    background: linear-gradient(135deg, #2e5a33 0%, #4a7c59 100%);
+                    color: white;
+                    padding: 30px;
+                    text-align: center;
+                }}
+                .header h1 {{
+                    margin: 0;
+                    font-size: 24px;
+                }}
+                .content {{
+                    padding: 30px;
+                    text-align: center;
+                }}
+                .code-box {{
+                    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+                    border: 2px dashed #dc3545;
+                    border-radius: 12px;
+                    padding: 25px;
+                    margin: 25px 0;
+                }}
+                .code {{
+                    font-size: 36px;
+                    font-weight: bold;
+                    color: #dc3545;
+                    letter-spacing: 8px;
+                    font-family: 'Courier New', monospace;
+                }}
+                .warning {{
+                    background: #fff3cd;
+                    border-left: 4px solid #ffc107;
+                    padding: 12px 15px;
+                    margin: 20px 0;
+                    text-align: left;
+                    border-radius: 0 8px 8px 0;
+                    font-size: 14px;
+                }}
+                .security-note {{
+                    background: #f8d7da;
+                    border-left: 4px solid #dc3545;
+                    padding: 12px 15px;
+                    margin: 20px 0;
+                    text-align: left;
+                    border-radius: 0 8px 8px 0;
+                    font-size: 14px;
+                }}
+                .footer {{
+                    background: #f8f9fa;
+                    padding: 20px;
+                    text-align: center;
+                    font-size: 12px;
+                    color: #666;
+                }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h1>🔒 Recuperación de Contraseña</h1>
+                </div>
+                <div class="content">
+                    <p>Hola,</p>
+                    <p>Has solicitado recuperar tu contraseña en <strong>{settings.STORE_NAME}</strong>.</p>
+                    <p>Tu código de verificación es:</p>
+                    
+                    <div class="code-box">
+                        <div class="code">{codigo}</div>
+                    </div>
+                    
+                    <div class="warning">
+                        ⏱️ <strong>Este código expira en 15 minutos.</strong><br>
+                        Tienes un máximo de 5 intentos para ingresar el código correcto.
+                    </div>
+                    
+                    <div class="security-note">
+                        🔐 <strong>Nota de seguridad:</strong><br>
+                        Si no solicitaste recuperar tu contraseña, ignora este correo y considera cambiar tu contraseña por seguridad.
+                    </div>
+                    
+                    <p>Ingresa este código en el formulario de recuperación para continuar.</p>
+                </div>
+                <div class="footer">
+                    <p>© {settings.STORE_NAME} - Hacienda Las Araucarias</p>
+                    <p>Este es un correo automático, por favor no respondas.</p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        
+        text_content = f"""
+        Recuperación de contraseña - {settings.STORE_NAME}
+        
+        Has solicitado recuperar tu contraseña.
+        
+        Tu código de verificación es: {codigo}
+        
+        Este código expira en 15 minutos.
+        Tienes un máximo de 5 intentos para ingresar el código.
+        
+        Si no solicitaste recuperar tu contraseña, ignora este correo y considera cambiar tu contraseña por seguridad.
+        
+        Saludos,
+        El equipo de {settings.STORE_NAME}
+        """
+        
+        print(f"📤 Preparando email de recuperación para {email}...")
+        print(f"📤 FROM: {settings.DEFAULT_FROM_EMAIL}")
+        
+        # Intentar primero con SendGrid API (más rápido)
+        result = send_email_sendgrid(email, subject, html_content, text_content)
+        if result is True:
+            logger.info(f"✅ Código de recuperación enviado a {email} via SendGrid API")
+            return True
+        elif result is False:
+            raise Exception("Error al enviar via SendGrid API")
+        
+        # Fallback a SMTP si SendGrid API no está disponible
+        print(f"📤 Enviando via SMTP...")
+        msg = EmailMultiAlternatives(
+            subject=subject,
+            body=text_content,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[email]
+        )
+        msg.attach_alternative(html_content, "text/html")
+        
+        result = msg.send(fail_silently=False)
+        print(f"📤 Resultado del envío SMTP: {result}")
+        
+        logger.info(f"✅ Código de recuperación enviado a {email}")
+        print(f"✅ Código de recuperación enviado exitosamente a {email}")
+        return True
+        
+    except Exception as e:
+        import traceback
+        logger.error(f"❌ Error al enviar código de recuperación a {email}: {str(e)}")
+        print(f"❌ Error al enviar código de recuperación: {str(e)}")
+        print(f"❌ Traceback completo: {traceback.format_exc()}")
+        raise e
