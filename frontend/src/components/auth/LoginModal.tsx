@@ -289,8 +289,15 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
 
     setLoading(true);
     try {
+      // Obtener la URL del backend
+      const API_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000/api';
+      const url = `${API_URL}/auth/send-reset-code/`;
+      
+      console.log('🔄 Enviando código de recuperación a:', resetEmail);
+      console.log('🌐 URL:', url);
+      
       // Enviar código de verificación al email
-      const response = await fetch('/api/auth/send-reset-code/', {
+      const response = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -298,14 +305,20 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
         body: JSON.stringify({ email: resetEmail }),
       });
 
+      console.log('📡 Respuesta status:', response.status);
+      
+      const data = await response.json();
+      console.log('📡 Respuesta data:', data);
+
       if (!response.ok) {
-        const data = await response.json();
         throw new Error(data.error || 'Error al enviar el código de verificación');
       }
 
+      console.log('✅ Código enviado exitosamente');
       setResetStep('code');
       setError('');
     } catch (err: any) {
+      console.error('❌ Error:', err);
       setError(err.message || 'Error al enviar el código de verificación');
     } finally {
       setLoading(false);
@@ -323,8 +336,14 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
 
     setLoading(true);
     try {
+      const API_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000/api';
+      const url = `${API_URL}/auth/verify-reset-code/`;
+      
+      console.log('🔄 Verificando código:', verificationCode);
+      console.log('🌐 URL:', url);
+      
       // Verificar el código
-      const response = await fetch('/api/auth/verify-reset-code/', {
+      const response = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -335,14 +354,18 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
         }),
       });
 
+      const data = await response.json();
+      console.log('📡 Respuesta:', data);
+
       if (!response.ok) {
-        const data = await response.json();
         throw new Error(data.error || 'Código inválido o expirado');
       }
 
+      console.log('✅ Código verificado');
       setResetStep('password');
       setError('');
     } catch (err: any) {
+      console.error('❌ Error:', err);
       setError(err.message || 'Código inválido o expirado');
     } finally {
       setLoading(false);
@@ -365,8 +388,14 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
 
     setLoading(true);
     try {
+      const API_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000/api';
+      const url = `${API_URL}/auth/reset-password/`;
+      
+      console.log('🔄 Restableciendo contraseña');
+      console.log('🌐 URL:', url);
+      
       // Cambiar la contraseña
-      const response = await fetch('/api/auth/reset-password/', {
+      const response = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -378,11 +407,14 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
         }),
       });
 
+      const data = await response.json();
+      console.log('📡 Respuesta:', data);
+
       if (!response.ok) {
-        const data = await response.json();
         throw new Error(data.error || 'Error al restablecer la contraseña');
       }
 
+      console.log('✅ Contraseña restablecida');
       setResetSuccess(true);
       setError('');
       
@@ -391,6 +423,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegist
         handleBackToLogin();
       }, 3000);
     } catch (err: any) {
+      console.error('❌ Error:', err);
       setError(err.message || 'Error al restablecer la contraseña');
     } finally {
       setLoading(false);
