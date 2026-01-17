@@ -240,25 +240,39 @@ def send_reset_code(request):
     from .emails import send_password_reset_email
     from django.conf import settings
     import threading
+    import time
+    
+    print("=" * 80)
+    print("🚀 ENDPOINT send_reset_code LLAMADO")
+    print("=" * 80)
     
     email = request.data.get('email', '')
+    print(f"📥 Email recibido: {email}")
     
     if not email:
+        print("❌ Email vacío")
         return Response({
             'error': 'Email requerido'
         }, status=status.HTTP_400_BAD_REQUEST)
     
     # Verificar si el email existe en el sistema
-    if not User.objects.filter(email=email).exists():
+    user_exists = User.objects.filter(email=email).exists()
+    print(f"👤 Usuario existe: {user_exists}")
+    
+    if not user_exists:
+        print(f"❌ No existe cuenta con email: {email}")
         return Response({
             'error': 'No existe una cuenta con este email'
         }, status=status.HTTP_400_BAD_REQUEST)
     
     # Generar código de 6 dígitos
     codigo = ''.join(random.choices(string.digits, k=6))
+    print(f"🔢 Código generado: {codigo}")
     
     # Invalidar códigos anteriores para este email
+    old_codes = CodigoVerificacion.objects.filter(email=email, usado=False).count()
     CodigoVerificacion.objects.filter(email=email, usado=False).update(usado=True)
+    print(f"🗑️  Códigos anteriores invalidados: {old_codes}")
     
     # Crear nuevo código (expira en 15 minutos)
     expiracion = timezone.now() + timedelta(minutes=15)
@@ -267,25 +281,37 @@ def send_reset_code(request):
         codigo=codigo,
         expira=expiracion
     )
+    print(f"💾 Código guardado en BD - Expira: {expiracion}")
     
     # Log de configuración de email para debugging
-    print(f"📧 Enviando código de recuperación a {email}")
+    print(f"📧 EMAIL_BACKEND: {getattr(settings, 'EMAIL_BACKEND', 'no configurado')}")
+    print(f"📧 SENDGRID_API_KEY configurado: {'Sí' if getattr(settings, 'SENDGRID_API_KEY', '') else 'No'}")
     
     # Enviar email en un thread separado para no bloquear la respuesta
     def send_email_async():
         try:
-            print(f"🔄 Iniciando envío de código de recuperación a {email}...")
+            print(f"🔄 [THREAD] Iniciando envío de código a {email}...")
+            print(f"🔄 [THREAD] Llamando send_password_reset_email({email}, {codigo})")
+            
             send_password_reset_email(email, codigo)
-            print(f"✅ Código {codigo} enviado exitosamente a {email}")
+            
+            print(f"✅ [THREAD] Código {codigo} enviado exitosamente a {email}")
         except Exception as e:
             import traceback
-            print(f"❌ Error al enviar código a {email}: {str(e)}")
-            print(f"❌ Traceback: {traceback.format_exc()}")
+            print(f"❌ [THREAD] Error al enviar código a {email}: {str(e)}")
+            print(f"❌ [THREAD] Traceback: {traceback.format_exc()}")
     
-    # Iniciar el envío en segundo plano
+    print("🧵 Creando thread para envío de email...")
     email_thread = threading.Thread(target=send_email_async)
     email_thread.daemon = True
     email_thread.start()
+    print("🧵 Thread iniciado")
+    
+    # Dar tiempo al thread para que se ejecute antes de responder
+    time.sleep(0.5)
+    
+    print("✅ Respuesta enviada al cliente")
+    print("=" * 80)
     
     # Responder inmediatamente
     return Response({
