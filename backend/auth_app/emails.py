@@ -268,9 +268,10 @@ def send_welcome_email(user):
         return False
 
 
-def send_password_reset_email(user, reset_url):
+def send_password_reset_link_email(user, reset_url):
     """
-    Envía un correo para restablecer la contraseña
+    Envía un correo con enlace para restablecer la contraseña (método antiguo con link)
+    NOTA: Esta función está deprecada, usa send_password_reset_email con código
     """
     try:
         subject = f'Restablecer contraseña - {settings.STORE_NAME}'
