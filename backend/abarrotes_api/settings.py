@@ -288,10 +288,14 @@ if not DEBUG:
 
 SENDGRID_API_KEY = os.getenv('SENDGRID_API_KEY', '')
 
-if DEBUG:
+# Permitir forzar el envío real de emails en desarrollo
+FORCE_REAL_EMAILS = os.getenv('FORCE_REAL_EMAILS', 'False') == 'True'
+
+if DEBUG and not FORCE_REAL_EMAILS:
     # Desarrollo: mostrar en consola
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-    print("📧 Email Backend: CONSOLE (desarrollo)")
+    print("📧 Email Backend: CONSOLE (desarrollo) - Los emails se muestran en consola")
+    print("💡 Para enviar emails reales en desarrollo, configura FORCE_REAL_EMAILS=True")
 elif SENDGRID_API_KEY:
     # Producción con SendGrid (preferido)
     EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
@@ -309,7 +313,12 @@ else:
     EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True') == 'True'
     EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', 'admin@elpinon.almacenlocal.com')
     EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
-    print(f"📧 Email Backend: SMTP ({EMAIL_HOST})")
+    
+    if not EMAIL_HOST_PASSWORD:
+        print("⚠️  EMAIL_HOST_PASSWORD no está configurado")
+        print("📧 Email Backend: SMTP (PERO SIN CONTRASEÑA - Los envíos fallarán)")
+    else:
+        print(f"📧 Email Backend: SMTP ({EMAIL_HOST})")
 
 EMAIL_USE_SSL = False
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'El Piñón <admin@elpinon.almacenlocal.com>')
